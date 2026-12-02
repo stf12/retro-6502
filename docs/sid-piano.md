@@ -22,6 +22,19 @@ ignored until a voice is free.
 Editable parameters: waveform, attack, decay, sustain, release, pulse width, filter mode
 (off / low / band / high), cutoff, resonance, octave.
 
+## The screen
+
+![The SID piano on a C64 PAL: the chord Z C B is held, its three keys are yellow and the voices show G-3, C-3 and E-3](images/sid-piano.png)
+
+- The parameters, each with its value and a bar.
+- The three voices, with the note each one is playing (`C-3`, `F#4`...) or `---`.
+- A keyboard of two octaves and the top C. The letter on each key is the computer key that plays
+  it, so it is also the key map. The keys of the notes that sound turn yellow. The picture shows
+  what *sounds*, not what is pressed: a fourth key with no free voice stays dark, like it stays
+  silent. The top C is on both `,` and `q`; the picture shows `q`.
+  The picture follows the keys, not the octave: with another octave the same keys play other
+  notes, and `z` is always the lowest key of the picture.
+
 ## How it works
 
 - **Keyboard**: the CIA1 key matrix is scanned directly (`$DC00` selects a column, `$DC01` reads
@@ -35,6 +48,11 @@ Editable parameters: waveform, attack, decay, sustain, release, pulse width, fil
   notes of octave 7; lower octaves are the same value shifted right. A4 = 440 Hz is within 0.03 Hz.
 - **Voices**: each pressed key takes a free voice (round robin, so a voice that just entered its
   release phase is not retriggered immediately). Releasing the key clears the gate bit.
+- **Keyboard picture**: the characters are drawn once at start (`draw_kbd`), in reverse video:
+  a white key is a column of reverse spaces, a black key sits in the gap between two white keys.
+  Afterwards only the colour RAM changes (`draw_keys`): each key is coloured once per redraw, so it
+  never flickers. The table `key_x` gives the column of each of the 25 notes, `key_black` tells
+  black keys from white ones, `key_label` is the letter written on each key.
 - **Exit**: `run/stop` stops the raster IRQ, silences the SID and calls the KERNAL
   `IOINIT`, `RESTOR` and `CINT` routines, then returns to BASIC.
 
@@ -42,11 +60,11 @@ Editable parameters: waveform, attack, decay, sustain, release, pulse width, fil
 
 The program was checked in a py65 simulation with a fake CIA key matrix and a logged SID: note
 frequencies in several octaves, three-note chords, voice release, waveform keys, octave limits,
-parameter selection and auto repeat, filter bits and the drawn screen. It has not been run on a
-real C64 or in VICE yet.
+parameter selection and auto repeat, filter bits and the drawn screen, including the colour of
+every key of the picture. The first version (without the keyboard picture) was also run in VICE and
+on a real C64 PAL.
 
 ## Next steps
 
-- 2 octave piano picture that lights up the pressed keys.
 - A tracker: three columns of notes in a pattern, played by the same IRQ.
 - Vibrato, pulse width modulation and a filter sweep driven by the IRQ.

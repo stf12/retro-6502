@@ -83,8 +83,14 @@ P_OCT   = 9                     ; octave of the lower key row, 0-5
 NPARAMS = 10
 
 NKEYS   = 26                    ; piano keys: 13 + 13
+NSEMI   = 25                    ; distinct notes: two octaves and the top C
 FIRST_ROW = 4                   ; screen row of the first parameter
 VOICE_ROW = 16                  ; screen row of voice 1
+
+; The drawn keyboard: 4 rows high, its top-left cell at row KROW, column KX0.
+KROW    = 19
+KX0     = 5
+KEY_ON  = 7                     ; colour of a key that sounds: yellow
 
 ; --- code ---------------------------------------------------------------------
 
@@ -172,6 +178,7 @@ main:
         sta dirty
         jsr draw_params
         jsr draw_voices
+        jsr draw_keys
         jmp main
 
 ; Back to BASIC: stop our IRQ, silence the SID, let the KERNAL reset the
@@ -593,14 +600,98 @@ draw_static:
         PUTS 16, 3, s_v1
         PUTS 17, 3, s_v2
         PUTS 18, 3, s_v3
-        PUTS 19, 5, s_black_up
-        PUTS 20, 4, s_white_up
-        PUTS 21, 5, s_black_low
-        PUTS 22, 4, s_white_low
-        PUTS 20, 23, s_oct_up
-        PUTS 22, 23, s_oct_low
         PUTS 23, 1, s_help1
         PUTS 24, 1, s_help2
+        jmp draw_kbd
+
+; The keyboard picture. A white key is one column wide and 4 rows high, with
+; the computer key to press written at its foot. A black key is one column
+; wide and 2 rows high, it sits in the gap between two white keys, and its
+; letter is at its top. The picture is made of reverse video characters, so
+; the colour RAM alone decides what colour a key has (see draw_keys).
+draw_kbd:
+        ldx #NSEMI-1
+@semi:  jsr key_ptr
+        lda key_black,x
+        bne @black
+        lda #$A0                ; white key: reverse space on 3 rows ...
+        ldy #0
+        sta (dst),y
+        ldy #40
+        sta (dst),y
+        ldy #80
+        sta (dst),y
+        lda key_label,x         ; ... and the letter, in reverse, at the foot
+        ora #$80
+        ldy #120
+        sta (dst),y
+        jmp @next
+@black: lda key_label,x         ; black key: the letter on top, then a block
+        ora #$80
+        ldy #0
+        sta (dst),y
+        lda #$A0
+        ldy #40
+        sta (dst),y
+@next:  dex
+        bpl @semi
+        rts
+
+; dst = the screen address of the top cell of key X (X = 0..24 semitones above
+; the lowest C). X is kept.
+key_ptr:
+        lda key_x,x
+        clc
+        adc #<(SCREEN + KROW*40 + KX0)
+        sta dst
+        lda #>(SCREEN + KROW*40 + KX0)
+        adc #0
+        sta dst+1
+        rts
+
+; Colour the keyboard: yellow for the keys of the notes that sound now, white
+; or grey for the others. The picture shows what is sounding, not what is
+; pressed: a fourth key with no free voice stays dark, like it stays silent.
+draw_keys:
+        ldx #NSEMI-1            ; lit[note] = 1 for the notes that sound
+        lda #0
+@clr:   sta lit,x
+        dex
+        bpl @clr
+        ldx #2
+@voice: ldy voicekey,x
+        bmi @free               ; this voice is not playing
+        lda key_note,y          ; note 0..24 above the lowest C
+        tay
+        lda #1
+        sta lit,y
+@free:  dex
+        bpl @voice
+
+        ldx #NSEMI-1            ; colour each key once, so it never flickers
+@key:   jsr key_ptr
+        lda dst+1
+        clc
+        adc #>(COLORRAM - SCREEN) ; the same cell in colour RAM
+        sta dst+1
+        lda lit,x
+        beq @idle
+        lda #KEY_ON
+        bne @set                ; always taken: KEY_ON is not zero
+@idle:  ldy key_black,x
+        lda idle_col,y
+@set:   ldy #0
+        sta (dst),y
+        ldy #40
+        sta (dst),y
+        ldy key_black,x
+        bne @done               ; a black key is only 2 rows high
+        ldy #80
+        sta (dst),y
+        ldy #120
+        sta (dst),y
+@done:  dex
+        bpl @key
         rts
 
 ; The parameter list: marker, name and value (text or hex digit and bar).
@@ -833,6 +924,25 @@ fmode_names:
 note_names:
         scrcode "c-c#d-d#e-f-f#g-g#a-a#b-"
 
+; The keyboard picture, one entry per note from the lowest C (0) up to the C
+; two octaves above (24). Column of each key relative to KX0: the white keys
+; are 2 columns apart, a black key sits in the column between its neighbours.
+key_x:
+        .byte 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12
+        .byte 14, 15, 16, 17, 18, 20, 21, 22, 23, 24, 25, 26
+        .byte 28
+key_black:                      ; 1 for C#, D#, F#, G#, A#
+        .byte 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0
+        .byte 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0
+        .byte 0
+idle_col:
+        .byte 1, 11             ; white key: white, black key: dark grey
+; The computer key of each note. The upper C is on both "," and "q": the
+; picture shows "q" there.
+key_label:
+        scrcode "zsxdcvgbhnjm"
+        scrcode "q2w3er5t6y7ui"
+
 .macro STR lbl, text
 lbl:    scrcode text
         .byte 0
@@ -844,12 +954,6 @@ lbl:    scrcode text
         STR s_v1, "1:"
         STR s_v2, "2:"
         STR s_v3, "3:"
-        STR s_black_up, "2 3   5 6 7"
-        STR s_white_up, "q w e r t y u i"
-        STR s_black_low, "s d   g h j"
-        STR s_white_low, "z x c v b n m ,"
-        STR s_oct_up, "octave + 1"
-        STR s_oct_low, "octave"
         STR s_help1, "f1 tri f3 saw f5 pulse f7 noise"
         STR s_help2, "+/- octave crsr edit stop quit"
 
@@ -860,6 +964,7 @@ lbl:    scrcode text
 keys:       .res 8              ; keyboard matrix now
 prev:       .res 8              ; ... and in the previous frame
 pk:         .res NKEYS          ; piano keys down
+lit:        .res NSEMI          ; 1 for the notes that sound (for the picture)
 param_val:  .res NPARAMS
 voicekey:   .res 3              ; piano key on each voice, $FF = free
 voicenote:  .res 3              ; semitone each voice is playing
