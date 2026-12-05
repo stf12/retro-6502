@@ -19,14 +19,16 @@
 ; Up to three notes sound at once, one per SID voice. All voices share the
 ; same patch (waveform, ADSR, pulse width, filter).
 ;
-; The tracker screen plays a pattern of 16 rows by 3 voices (one voice per
-; column), 6 frames per row.  The pattern in RAM starts as a copy of the one in
+; The tracker screen plays a pattern of 16 to 64 rows by 3 voices (one voice per
+; column), 6 frames per row to start with.  The pattern in RAM starts as a copy of the one in
 ; the data (pattern_init) and is edited with the keyboard.
 ;   space             play / stop
 ;   cursor keys       move the cursor in the pattern (with SHIFT: up / left)
 ;   piano keys        write that note at the cursor and go down one row
 ;   =                 write a note off     del  clear the cell
 ;   + -               octave of the notes written
+;   f1 f3             faster / slower (frames per row, 1-16)
+;   f5 f7             shorter / longer pattern (16, 32, 48 or 64 rows)
 ;
 ; Structure
 ;   - A raster IRQ at line 250 (once per PAL frame, 50 Hz) replaces the KERNAL
@@ -80,6 +82,8 @@ K_CINT     = $FF81
 dst     = $FB
 src     = $FD
 cdst    = $F9                   ; colour RAM pointer (the RS232 buffers are unused)
+pp      = $F7                   ; a pattern row, for the IRQ ...
+dpp     = $F5                   ; ... and for the drawing (see "Used by the drawing")
 
 ; --- parameters (the editable patch) ------------------------------------------
 
@@ -106,7 +110,10 @@ KX0     = 5
 KEY_ON  = 7                     ; colour of a key that sounds: yellow
 
 ; The tracker screen
-PAT_ROWS = 16                   ; rows in the pattern
+PAGE_ROWS = 16                  ; rows on the screen: a page of the pattern
+MAX_PAGES = 4
+MAX_ROWS = PAGE_ROWS*MAX_PAGES
+MAX_SPEED = 16                  ; frames per row, at most
 TROW0   = 3                     ; screen row of the first pattern row
 C_TEXT  = 13                    ; light green
 C_HELP  = 12                    ; grey: the help lines recede
@@ -146,7 +153,20 @@ start:
         sta audkey
         lda #6
         sta speed               ; frames per pattern row
-        ldx #PAT_ROWS*6-1       ; the pattern we edit starts as the one in ROM
+        lda #1
+        sta npages              ; one page of 16 rows
+        lda #PAGE_ROWS
+        sta plen
+        lda #0                  ; an empty pattern ...
+        tax
+@c1:    sta pat,x
+        inx
+        bne @c1
+        ldx #MAX_ROWS*6-256-1
+@c2:    sta pat+256,x
+        dex
+        bpl @c2
+        ldx #PAGE_ROWS*6-1      ; ... with the one in ROM on the first page
 @pat:   lda pattern_init,x
         sta pat,x
         dex
@@ -455,7 +475,9 @@ handle_tracker:
         bne @stop
         lda #1
         sta playing
-        lda #PAT_ROWS-1         ; the first step lands on row 0 ...
+        lda plen                ; the first step lands on row 0 ...
+        sec
+        sbc #1
         sta prow
         lda speed
         sec
@@ -489,7 +511,77 @@ handle_tracker:
         ldx #P_OCT
         jsr adjust
 @nominus:
-        jmp handle_notes
+        SKIP_UNLESS_NEW 0, $10, @nof1           ; f1 f3: speed, f5 f7: length
+        jsr faster
+@nof1:  SKIP_UNLESS_NEW 0, $20, @nof3
+        jsr slower
+@nof3:  SKIP_UNLESS_NEW 0, $40, @nof5
+        jsr shorter
+@nof5:  SKIP_UNLESS_NEW 0, $08, @nof7
+        jsr longer
+@nof7:  jmp handle_notes
+
+; Speed is the number of frames per row: faster means fewer.
+faster:
+        lda speed
+        cmp #2
+        bcc @r
+        dec speed
+        lda #1
+        sta dirty
+@r:     rts
+
+slower:
+        lda speed
+        cmp #MAX_SPEED
+        bcs @r
+        inc speed
+        lda #1
+        sta dirty
+@r:     rts
+
+; The pattern is 1 to 4 pages of 16 rows.
+shorter:
+        lda npages
+        cmp #2
+        bcc @r
+        dec npages
+        jmp set_length
+@r:     rts
+
+longer:
+        lda npages
+        cmp #MAX_PAGES
+        bcs @r
+        inc npages
+        jmp set_length
+@r:     rts
+
+; plen = rows in the pattern. The cursor and the row being played stay inside.
+set_length:
+        lda npages
+        asl
+        asl
+        asl
+        asl
+        sta plen
+        lda crow
+        cmp plen
+        bcc @c
+        lda plen
+        sec
+        sbc #1
+        sta crow
+@c:     lda prow
+        cmp plen
+        bcc @p
+        lda plen
+        sec
+        sbc #1
+        sta prow
+@p:     lda #1
+        sta dirty
+        rts
 
 ; Cursor keys, with auto repeat. Up/down and left/right are two keys of the
 ; matrix: SHIFT turns them into up and left.
@@ -517,10 +609,11 @@ handle_cursor:
         bne @up
         jsr cursor_down
         rts
-@up:    lda crow
-        sec
+@up:    lda crow                ; row 0 goes to the last row
+        bne @dec
+        lda plen
+@dec:   sec
         sbc #1
-        and #PAT_ROWS-1
         sta crow
         jmp @moved
 @lr:    ldx cvoice
@@ -543,37 +636,31 @@ cursor_down:
         lda crow
         clc
         adc #1
-        and #PAT_ROWS-1
-        sta crow
+        cmp plen
+        bcc @s
+        lda #0                  ; the last row goes to row 0
+@s:     sta crow
         lda #1
         sta dirty
-        rts
-
-; X = offset in the pattern of the cursor's cell: row * 6 + voice * 2.
-cell_offset:
-        lda crow
-        asl
-        sta tmp
-        asl
-        clc
-        adc tmp
-        sta tmp
-        lda cvoice
-        asl
-        clc
-        adc tmp
-        tax
         rts
 
 ; Write the note byte A and the instrument Y in the cursor's cell.
 put_cell:
         sta enote
         sty einst
-        jsr cell_offset
+        ldx crow                ; pp = the cursor's row in the pattern
+        lda pat_lo,x
+        sta pp
+        lda pat_hi,x
+        sta pp+1
+        lda cvoice              ; a cell is 2 bytes
+        asl
+        tay
         lda enote
-        sta pat,x
+        sta (pp),y
+        iny
         lda einst
-        sta pat+1,x
+        sta (pp),y
         lda #1
         sta dirty
         rts
@@ -645,8 +732,10 @@ sequencer:
         sta tick
         inc prow
         lda prow
-        and #PAT_ROWS-1         ; PAT_ROWS is a power of two
-        sta prow
+        cmp plen
+        bcc @row
+        lda #0                  ; back to the top after the last row
+@row:   sta prow
         jsr play_row
         lda #1
         sta dirty
@@ -656,16 +745,15 @@ sequencer:
 ; (0 empty, $FF note off, else semitone + 1 above C0) and an instrument byte
 ; (not used yet: step 4).
 play_row:
-        lda prow                ; poff = prow * 6, the row in the pattern
-        asl
-        sta tmp
-        asl
-        clc
-        adc tmp
-        sta poff
-        ldx #0
-@voice: ldy poff
-        lda pat,y
+        ldx prow                ; pp = this row in the pattern
+        lda pat_lo,x
+        sta pp
+        lda pat_hi,x
+        sta pp+1
+        ldx #0                  ; voice
+        ldy #0                  ; offset of its cell in the row
+@voice: sty poff
+        lda (pp),y
         beq @next               ; empty: the voice goes on
         cmp #$FF
         beq @off
@@ -685,8 +773,9 @@ play_row:
         ldy voice_off,x
         lda ctrlbits            ; gate off: the release phase starts
         sta SID+4,y
-@next:  inc poff
-        inc poff
+@next:  ldy poff
+        iny
+        iny
         inx
         cpx #3
         bne @voice
@@ -1020,10 +1109,9 @@ draw_static_tracker:
         PUTS 2, 21, s_voice3
         PUTS 5, 30, s_speed
         PUTS 6, 30, s_rowp
-        PUTS 6, 36, s_of16
+        PUTS 6, 36, s_slash
         PUTS 7, 30, s_octave
         PUTS 8, 30, s_length
-        PUTS 8, 37, s_16
         jsr help_colour
         HELP 23, 1, k_space, 5, a_playstop
         HELP 23, 18, k_crsr, 4, a_move
@@ -1032,6 +1120,18 @@ draw_static_tracker:
         HELP 24, 15, k_plus, 3, a_oct
         HELP 24, 24, k_eq, 1, a_off
         HELP 24, 31, k_stop, 4, a_quit
+        HELP 10, 30, k_f1, 2, a_faster
+        HELP 11, 30, k_f3, 2, a_slower
+        HELP 12, 30, k_f5, 2, a_shorter
+        HELP 13, 30, k_f7, 2, a_longer
+        lda #C_HELP             ; the four keys of the panel are passive too
+        ldx #9
+@g:     sta COLORRAM+10*40+30,x
+        sta COLORRAM+11*40+30,x
+        sta COLORRAM+12*40+30,x
+        sta COLORRAM+13*40+30,x
+        dex
+        bpl @g
         jmp draw_kbd
 
 ; The tracker screen: pattern, side panel and keyboard.
@@ -1073,6 +1173,12 @@ draw_panel:
         jsr dec2
         stx SCREEN+6*40+34
         sta SCREEN+6*40+35
+        lda plen                ; "04/16" and the length
+        jsr dec2
+        stx SCREEN+6*40+37
+        sta SCREEN+6*40+38
+        stx SCREEN+8*40+37
+        sta SCREEN+8*40+38
         lda param_val+P_OCT
         clc
         adc #$30
@@ -1094,9 +1200,19 @@ putc:
 
 ; The pattern. The row being played is a yellow band in reverse video.
 draw_pattern:
+        lda crow                ; the page that shows the cursor, or the row
+        ldx playing             ; being played while it plays
+        beq @page
+        lda prow
+@page:  and #$F0
+        sta dbase
         lda #0
         sta pidx
-@row:   lda pidx                ; dst/cdst = this row on the screen / in colour RAM
+@row:   lda dbase               ; prr = the row of the pattern drawn on this line
+        clc
+        adc pidx
+        sta prr
+        lda pidx                ; dst/cdst = this row on the screen / in colour RAM
         clc
         adc #TROW0
         tay
@@ -1115,7 +1231,7 @@ draw_pattern:
         sta ccol
         lda playing
         beq @fill
-        lda pidx
+        lda prr
         cmp prow
         bne @fill
         lda #$80
@@ -1132,7 +1248,7 @@ draw_pattern:
         cpy #27
         bne @f
 
-        lda pidx                ; row number, bright every 4th row
+        lda prr                 ; row number, bright every 4th row
         jsr dec2
         pha
         txa
@@ -1145,7 +1261,7 @@ draw_pattern:
         sta (dst),y
         lda rvs
         bne @voices
-        lda pidx
+        lda prr
         and #3
         bne @dim
         lda #1                  ; white
@@ -1157,21 +1273,20 @@ draw_pattern:
         sta (cdst),y
 
 @voices:
-        lda pidx                ; poff = pidx * 6
-        asl
-        sta dtmp
-        asl
-        clc
-        adc dtmp
-        sta dpoff
+        ldx prr                 ; dpp = this row in the pattern
+        lda pat_lo,x
+        sta dpp
+        lda pat_hi,x
+        sta dpp+1
         lda #0
+        sta dpoff
         sta dvt
 @v:     lda rvs                 ; the cell looks like its row ...
         sta cvs
         beq @plain
         lda #KEY_ON
 @plain: sta lock
-        lda pidx                ; ... unless the cursor is on it: white block
+        lda prr                 ; ... unless the cursor is on it: white block
         cmp crow
         bne @nocur
         lda dvt
@@ -1181,13 +1296,14 @@ draw_pattern:
         sta cvs
         lda #1
         sta lock
-@nocur: ldx dvt
-        ldy vcol,x
-        ldx dpoff
-        lda pat,x
+@nocur: ldy dpoff
+        lda (dpp),y
         sta dnote
-        lda pat+1,x
+        iny
+        lda (dpp),y
         sta dinst
+        ldx dvt
+        ldy vcol,x
         lda dnote
         beq @empty
         cmp #$FF
@@ -1255,7 +1371,7 @@ draw_pattern:
 @voff:
         inc pidx
         lda pidx
-        cmp #PAT_ROWS
+        cmp #PAGE_ROWS
         beq @end
         jmp @row
 @end:   rts
@@ -1557,6 +1673,15 @@ row_hi:
         .byte >(SCREEN + r*40)
         .endrepeat
 
+pat_lo:                         ; the address of each row of the pattern
+        .repeat MAX_ROWS, r
+        .byte <(pat + r*6)
+        .endrepeat
+pat_hi:
+        .repeat MAX_ROWS, r
+        .byte >(pat + r*6)
+        .endrepeat
+
 name_off:
         .repeat NPARAMS, i
         .byte i*10
@@ -1617,7 +1742,7 @@ lbl:    scrcode text
 
 ; The starting pattern: 16 rows of 3 cells (one per voice), each cell a note
 ; byte (0 empty, $FF off, else octave*12 + pitch class + 1) and an instrument
-; byte. It is copied to `pat` in RAM at start.
+; byte. It is copied to the first page of `pat` in RAM at start.
 .enum
         N_C
         N_CS
@@ -1710,10 +1835,9 @@ s_empty:
         STR s_voice3, "voice 3"
         STR s_speed, "speed"
         STR s_rowp, "row"
-        STR s_of16, "/16"
+        STR s_slash, "/"
         STR s_octave, "octave"
         STR s_length, "length"
-        STR s_16, "16"
         STR s_play, "> play"
         STR s_stop, "  stop"
 
@@ -1737,6 +1861,14 @@ s_empty:
         STR a_oct, "oct"
         STR k_eq, "="
         STR a_off, "off"
+        STR k_f1, "f1"
+        STR a_faster, "faster"
+        STR k_f3, "f3"
+        STR a_slower, "slower"
+        STR k_f5, "f5"
+        STR a_shorter, "shorter"
+        STR k_f7, "f7"
+        STR a_longer, "longer"
 
 ; --- variables --------------------------------------------------------------------
 
@@ -1773,7 +1905,9 @@ tick:       .res 1              ; frames since the last row
 prow:       .res 1              ; the row being played
 poff:       .res 1              ; play_row: offset of the cell in the pattern
 
-pat:        .res PAT_ROWS*6     ; the pattern being edited
+pat:        .res MAX_ROWS*6     ; the pattern being edited: rows of 3 cells of 2 bytes
+npages:     .res 1              ; its length in pages of 16 rows ...
+plen:       .res 1              ; ... and in rows
 crow:       .res 1              ; cursor: pattern row
 cvoice:     .res 1              ; cursor: voice (column)
 audkey:     .res 1              ; piano key being heard while editing, $FF = none
@@ -1788,6 +1922,8 @@ esemi:      .res 1              ; the note just typed, in semitones above C0
 dtmp:       .res 1
 dvt:        .res 1
 dpoff:      .res 1
+dbase:      .res 1              ; first pattern row of the page on the screen
+prr:        .res 1              ; the pattern row being drawn
 dnote:      .res 1
 dinst:      .res 1
 rvs:        .res 1              ; $80 on the row being played

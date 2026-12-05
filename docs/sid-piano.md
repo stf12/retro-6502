@@ -51,8 +51,9 @@ Editable parameters: waveform, attack, decay, sustain, release, pulse width, fil
 ![The tracker screen: a pattern of 16 rows by 3 voices, the row being played in yellow, the cursor in white, the side panel and the piano keyboard](images/sid-tracker.png)
 
 A tracker is a table of notes that is played from top to bottom. Here the table (the *pattern*)
-has **16 rows** and **3 columns**, one for each SID voice. The program plays one row every 6 frames
-(0.12 s) and starts again from the top after row 15.
+has **3 columns**, one for each SID voice, and **16 to 64 rows** (it starts with 16). The program
+plays one row every 6 frames (0.12 s) to start with, and starts again from the top after the last
+row. The screen shows 16 rows at a time: a *page*. A pattern of 32 rows has two pages, and so on.
 
 What is on the screen:
 
@@ -62,8 +63,12 @@ What is on the screen:
   find your way in the pattern.
 - **The row being played** is a yellow band across the pattern.
 - **The cursor** is a white block on one cell. It is where the next note goes.
-- **The side panel**: `> PLAY` or `  STOP`, the speed (frames per row), the row being played, the
-  octave of the notes you write, the length of the pattern.
+- **The page** on the screen is the one with the cursor. While the pattern plays it is the one with
+  the yellow band, so the screen follows the music. The row numbers (00 to 63) tell which page it
+  is.
+- **The side panel**: `> PLAY` or `  STOP`, the speed (frames per row: the lower, the faster),
+  the row being played out of the length, the octave of the notes you write, the length of the
+  pattern in rows. Under them, in grey, the four keys that change speed and length.
 - **The keyboard** at the bottom is the one of the piano screen: the keys of the notes that sound
   turn yellow. It shows two octaves starting from the octave in the panel; a note outside them
   sounds but does not light a key.
@@ -79,8 +84,12 @@ What is on the screen:
 | `=` | write a note off and go down one row |
 | `del` | clear the cell |
 | `+` `-` | octave of the notes you write (it is the octave of the piano screen) |
+| `f1` `f3` | faster / slower: 1 to 16 frames per row (6 at start; 1 frame is 0.02 s) |
+| `f5` `f7` | shorter / longer pattern: 16, 32, 48 or 64 rows |
 | `return` | go to the piano |
 | `run/stop` | back to BASIC |
+
+The function keys do other things here than on the piano screen, where they choose the waveform.
 
 ### Writing a tune
 
@@ -95,13 +104,14 @@ What is on the screen:
 5. `del` clears a cell you do not want. Use `+` and `-` to write in another octave.
 6. Press `space` to hear the result. You can keep writing while it plays: a note is played when the
    yellow band reaches its row.
+7. Too fast or too slow? `f1` and `f3` change the speed, also while it plays. For a longer tune press
+   `f7`: the pattern grows by 16 rows, the cursor keys take you to the new page.
 
 A chord is a row with a note in each of the three columns. A note that starts in the middle of a
 longer one restarts the sound of that voice, it does not blend with it.
 
 ### What the tracker does not do yet
 
-- The speed (6) and the length (16 rows) cannot be changed.
 - The instrument number is stored and shown, but every voice uses the sound of the piano screen.
   Set the sound on the piano screen, then go to the tracker.
 - The pattern is in memory only: it is lost when you leave the program.
@@ -129,33 +139,18 @@ The two parts talk through a small **shared state** in RAM: the parameters of th
 (`param_val`), the note on each voice (`voicekey`, `voicenote`), the pattern (`pat`), the cursor, the
 current screen and the flags `dirty` and `redraw`.
 
-The program has two parts that run one after the other, never together:
-
-- The **raster interrupt** (IRQ) runs once per frame, 50 times per second, and does all the work
-  that must be on time: it reads the keyboard, runs the controls of the current screen and
-  writes the SID. On the tracker screen it also runs the **sequencer**.
-- The **main loop** only draws. It does nothing until the IRQ has changed something (the flag
-  `dirty`), then redraws the current screen. A redraw can take longer than a frame: the music
-  does not wait for it.
-
-The two parts talk through a small **shared state** in RAM: the parameters of the sound
-(`param_val`), the note on each voice (`voicekey`, `voicenote`), the pattern (`pat`), the cursor, the
-current screen and the flags `dirty` and `redraw`.
-
-The diagram shows the routines. Its source is `images/sid-blocks.mmd` (Mermaid): to draw it again
-after a change, `mmdc -i docs/images/sid-blocks.mmd -o docs/images/sid-blocks.svg -s 2`.
-
 ## 2.2 Memory
 
-The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 4 KB: roughly
-3.3 KB of code, 0.85 KB of constant data (`RODATA`: tables, texts, the starting pattern) and
-220 bytes of variables (`BSS`). The screen is the normal text screen at `$0400` with its colour
-RAM at `$D800`. Two pointers in zero page (`dst` at `$FB`, `src` at `$FD`) and a third (`cdst` at
-`$F9`, the colour RAM pointer) are used by the drawing routines; they are free because the KERNAL
-only uses those locations for the RS232 buffers.
+The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 4.7 KB: roughly
+3.7 KB of code, 1 KB of constant data (`RODATA`: tables, texts, the starting pattern) and
+512 bytes of variables (`BSS`), 384 of them for the pattern. The screen is the normal text screen at `$0400` with its colour
+RAM at `$D800`. Zero page pointers: `dst` (`$FB`) and `src` (`$FD`) for the text, `cdst` (`$F9`) for the colour RAM,
+`pp` (`$F7`) and `dpp` (`$F5`) for a row of the pattern. They are free because the KERNAL only uses
+those locations for the RS232 buffers and the keyboard decoder, and the program has taken over
+the interrupt.
 
-`BSS` is not cleared at load: `start` sets what it needs. The pattern in RAM (`pat`, 96 bytes)
-is a copy of `pattern_init` in `RODATA`, made at start.
+`BSS` is not cleared at load: `start` sets what it needs. The pattern in RAM (`pat`, 384 bytes
+for 64 rows) is cleared at start and its first page is a copy of `pattern_init` in `RODATA`.
 
 ## 2.3 The raster interrupt
 
@@ -202,22 +197,27 @@ The cursor keys have their own auto repeat (15 frames of delay, then one step ev
 
 ### The pattern
 
-`pat` is 16 rows of 3 cells, 6 bytes per row, 2 bytes per cell:
+`pat` is up to 64 rows (`MAX_ROWS`) of 3 cells, 6 bytes per row, 2 bytes per cell. The length is
+`plen` rows, always a whole number of pages of 16 (`npages`, 1 to 4):
 
 | Byte | Meaning |
 |------|---------|
 | note | `0` empty, `$FF` note off, otherwise *semitones above C0* + 1 (C-3 is 37) |
 | instrument | a number, stored and drawn but not used yet |
 
-The offset of a cell is `row * 6 + voice * 2`. `cell_offset` computes it for the cursor.
+A cell is at `row * 6 + voice * 2`. With 64 rows the offset does not fit in a byte, so the code
+does not index `pat` directly: the tables `pat_lo` and `pat_hi` give the address of each row, the
+routine puts it in a zero page pointer (`pp`) and reads the cell with `lda (pp),y`, where Y is the
+voice times 2. The IRQ uses `pp`, the drawing routines use their own `dpp`, for the reason given in
+2.9.
 
 ### The sequencer
 
 `sequencer` runs every frame while the tracker screen is up. If `playing` is set it counts frames
-in `tick`; when `tick` reaches `speed` it goes to the next row (`prow`, wrapping at 16), calls
+in `tick`; when `tick` reaches `speed` it goes to the next row (`prow`, back to 0 after row `plen - 1`), calls
 `play_row` and sets `dirty` so the yellow band moves.
 
-`space` starts it with `prow = 15` and `tick = speed - 1`: the very same frame advances to row 0, so
+`space` starts it with `prow = plen - 1` and `tick = speed - 1`: the very same frame advances to row 0, so
 there is no delay before the first row.
 
 `play_row` looks at the 3 cells of the row:
@@ -234,8 +234,11 @@ uses that to know which voices sound.
 
 ### Editing
 
-`handle_tracker` calls `handle_cursor` (the cursor, with auto repeat), reads `del`, `=`, `+` and
-`-`, and `handle_notes` for the piano keys. A new piano key becomes a note in the cursor's cell
+`handle_tracker` calls `handle_cursor` (the cursor, with auto repeat), reads `del`, `=`, `+`, `-`
+and the four keys of speed and length, and `handle_notes` for the piano keys. `faster` and `slower`
+change `speed` between 1 and 16 (`MAX_SPEED`). `shorter` and `longer` change `npages`; `set_length`
+then computes `plen` and keeps the cursor and the row being played inside the new length. The
+cursor wraps at `plen`. A new piano key becomes a note in the cursor's cell
 (`put_cell`) and the cursor goes down (`cursor_down`). When the pattern is not playing, the note is
 also started on the cursor's voice (`audkey`, `audvoice`) and released when the key goes up, so the
 person hears what is written. When it plays, the sequencer is the only one that touches the
@@ -243,7 +246,10 @@ voices.
 
 ### Drawing
 
-`draw_pattern` writes the 16 rows. Each cell is built by `putc`, which writes a character and
+`draw_pattern` writes the 16 lines of the screen. First it picks the page: the one of the row
+being played while it plays, otherwise the one of the cursor (`dbase` is the first row of the page,
+`prr` the row drawn on the line, which is the number shown, the cursor and the yellow band are
+compared with). Each cell is built by `putc`, which writes a character and
 its colour. A cell has three looks:
 
 - normal: note in light green, instrument in cyan, empty in grey, note off in cyan;
@@ -281,7 +287,8 @@ controls.
 The main loop is interrupted every frame. The IRQ routines use `tmp` and `vtmp` as scratch bytes;
 if the drawing routines used them too, an interrupt in the middle of a redraw could change a value
 (for example the number of cells of a bar) and draw it wrong. So the drawing routines have their
-own scratch bytes (`dtmp`, `dvt`, `dpoff`, `dnote`, `dinst`, `rvs`, `cvs`, `lock`, `ccol`).
+own scratch bytes (`dtmp`, `dvt`, `dpoff`, `dnote`, `dinst`, `dbase`, `prr`, `rvs`, `cvs`, `lock`,
+`ccol`) and their own pointer to a row of the pattern (`dpp`, while the IRQ uses `pp`).
 
 ## 2.10 Exit
 
@@ -300,7 +307,10 @@ and colour RAM read back after each frame:
   note off rows, the timing (6 frames per row for 64 frames), the yellow band, the lit keys, the
   switch between the screens, the cursor (moves, wraps, SHIFT, auto repeat), writing notes from
   both key rows, hearing and releasing them, `=`, `del`, the octave, and playing back what was
-  written.
+  written; the speed (limits 1 and 16, the real timing with 3 frames per row), the length (16 to 64,
+  limits, the cursor wrapping on 32 rows, the cursor and the row being played clamped when the
+  pattern is shortened), the second page (row numbers, the cursor, the screen following the music)
+  and a note written on row 20 heard exactly 120 frames after the start.
 
 The first version of the piano (without the keyboard picture) was also run in VICE and on a real
 C64 PAL.
@@ -309,6 +319,6 @@ C64 PAL.
 
 # Next steps
 
-- Tracker step 3: the speed and the length of the pattern, saving the pattern.
+- Saving and loading a pattern (disk, or the cartridge).
 - Tracker step 4: instruments (the patch of the piano screen, several of them).
 - Vibrato, pulse width modulation and a filter sweep driven by the IRQ.
