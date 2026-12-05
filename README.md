@@ -161,6 +161,39 @@ Add `GFX_PNG=build/screen.png` to save the final screen. The window opens
 at the first access to the graphics, so text programs never open one, and
 stays open after the program ends: close it or press Esc.
 
+### Pictures
+
+The chip has no "pixel" command, so a picture is drawn as horizontal strips
+of one colour, one `fill_rect` each. `tools/img2gfx.py` does the conversion
+(it needs pygame-ce, which `make setup` installs): it fits the picture on
+the 320x200 screen, stretches contrast and saturation (the C64 palette is
+dull: red comes out as salmon otherwise), and picks the nearest of the 16
+colours for every block, with Floyd-Steinberg dithering. `chiplab/photo.s`
+reads the strips and draws them with the graphics library.
+
+```bash
+make photo-data IMG=~/Pictures/me.png   # chiplab/photo.gfx + build/photo-preview.png
+make run PROG=photo CYCLES=0            # draw it on the board
+```
+
+Look at `build/photo-preview.png` first: it is exactly what the chip will
+draw. The repository comes with a picture already converted, so the second
+command works as it is. The default is 160x100 blocks of 2x2 pixels: about
+9500 strips at 91 cycles each, so about 17 minutes at 0.86 kHz. Options go in
+`IMG_ARGS`, e.g. `make photo-data IMG=me.png IMG_ARGS="--scale 4"`:
+
+| Option | Effect |
+|---|---|
+| `--scale N` | block size in pixels: 1 (full detail), 2 (default), 4, 5, 8, 10. Bigger is coarser and much faster |
+| `--dither none --clean 2` | flat areas instead of dots: far fewer strips, a poster look |
+| `--sat X`, `--cut P` | saturation boost (default 1.6); % of the darkest and brightest values ignored when stretching contrast (default 1) |
+| `--fit` | `contain` (default, bars around), `cover` (fills the screen, crops), `stretch` |
+| `--bg N` | colour of the bars (default 0, black) |
+
+The strips must fit in the 32 KB ROM of the image: the script says so if
+they do not. At full detail with dithering a photo does not fit and would
+take hours, which is why 2x2 blocks are the default.
+
 Single-file programs in `chiplab/` are linked with the library
 (`build/chiplab/chiplab.lib`, made with `ar65`): ld65 takes only the
 modules a program uses, so `hello.bin` gets no graphics code.
