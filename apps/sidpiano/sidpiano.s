@@ -20,9 +20,13 @@
 ; same patch (waveform, ADSR, pulse width, filter).
 ;
 ; The tracker screen plays a pattern of 16 rows by 3 voices (one voice per
-; column), 6 frames per row.  Step 1: the pattern is fixed (see "pattern" in the
-; data) and only play/stop works.
+; column), 6 frames per row.  The pattern in RAM starts as a copy of the one in
+; the data (pattern_init) and is edited with the keyboard.
 ;   space             play / stop
+;   cursor keys       move the cursor in the pattern (with SHIFT: up / left)
+;   piano keys        write that note at the cursor and go down one row
+;   =                 write a note off     del  clear the cell
+;   + -               octave of the notes written
 ;
 ; Structure
 ;   - A raster IRQ at line 250 (once per PAL frame, 50 Hz) replaces the KERNAL
@@ -136,8 +140,17 @@ start:
         sta tick
         sta prow
         sta redraw
+        sta crow
+        sta cvoice
+        lda #$FF
+        sta audkey
         lda #6
         sta speed               ; frames per pattern row
+        ldx #PAT_ROWS*6-1       ; the pattern we edit starts as the one in ROM
+@pat:   lda pattern_init,x
+        sta pat,x
+        dex
+        bpl @pat
         lda #1
         sta dirty
         lda #$FF
@@ -304,6 +317,18 @@ scan_piano:
 
 ; Keys that work on both screens: return switches screen, run/stop leaves.
 handle_global:
+        ; shiftflag = 1 while either SHIFT key is down
+        lda keys+1
+        and #$80                ; left shift
+        sta tmp
+        lda keys+6
+        and #$10                ; right shift
+        ora tmp
+        beq @noshift
+        lda #1
+@noshift:
+        sta shiftflag
+
         SKIP_UNLESS_NEW 0, $02, @noreturn
         lda screen
         eor #1
@@ -321,18 +346,6 @@ handle_global:
         rts
 
 handle_ui:
-        ; shiftflag = 1 while either SHIFT key is down
-        lda keys+1
-        and #$80                ; left shift
-        sta tmp
-        lda keys+6
-        and #$10                ; right shift
-        ora tmp
-        beq @noshift
-        lda #1
-@noshift:
-        sta shiftflag
-
         ; f1 f3 f5 f7 select the waveform
         ldx #3
 @wk:    ldy wavekey_col,x
@@ -434,9 +447,10 @@ changed:
 
 ; --- tracker --------------------------------------------------------------------
 
-; Tracker screen controls: space starts and stops the pattern.
+; Tracker screen controls.
 handle_tracker:
-        SKIP_UNLESS_NEW 7, $10, @nospace
+        jsr scan_piano
+        SKIP_UNLESS_NEW 7, $10, @nospace        ; space: play / stop
         lda playing
         bne @stop
         lda #1
@@ -452,6 +466,170 @@ handle_tracker:
 @chg:   lda #1
         sta dirty
 @nospace:
+        jsr handle_cursor
+
+        SKIP_UNLESS_NEW 0, $01, @nodel          ; del: clear the cell
+        lda #0
+        tay
+        jsr put_cell
+@nodel:
+        SKIP_UNLESS_NEW 6, $20, @nooff          ; =: note off
+        lda #$FF
+        ldy #0
+        jsr put_cell
+        jsr cursor_down
+@nooff:
+        SKIP_UNLESS_NEW 5, $01, @noplus         ; + and -: octave of the notes
+        lda #1
+        ldx #P_OCT
+        jsr adjust
+@noplus:
+        SKIP_UNLESS_NEW 5, $08, @nominus
+        lda #$FF
+        ldx #P_OCT
+        jsr adjust
+@nominus:
+        jmp handle_notes
+
+; Cursor keys, with auto repeat. Up/down and left/right are two keys of the
+; matrix: SHIFT turns them into up and left.
+handle_cursor:
+        lda keys
+        and #$84                ; bit 7: cursor up/down, bit 2: cursor left/right
+        beq @done
+        sta tmp
+        lda prev
+        and #$84
+        eor #$FF
+        and tmp                 ; the keys that went down in this frame
+        beq @held
+        lda #15                 ; delay before the repeat starts
+        sta repeat
+        bne @fire               ; always taken
+@held:  dec repeat
+        bne @done
+        lda #3                  ; repeat rate
+        sta repeat
+@fire:  lda keys
+        and #$80
+        beq @lr
+        lda shiftflag
+        bne @up
+        jsr cursor_down
+        rts
+@up:    lda crow
+        sec
+        sbc #1
+        and #PAT_ROWS-1
+        sta crow
+        jmp @moved
+@lr:    ldx cvoice
+        lda shiftflag
+        bne @left
+        inx
+        cpx #3
+        bcc @st
+        ldx #0
+        beq @st                 ; always taken
+@left:  dex
+        bpl @st
+        ldx #2
+@st:    stx cvoice
+@moved: lda #1
+        sta dirty
+@done:  rts
+
+cursor_down:
+        lda crow
+        clc
+        adc #1
+        and #PAT_ROWS-1
+        sta crow
+        lda #1
+        sta dirty
+        rts
+
+; X = offset in the pattern of the cursor's cell: row * 6 + voice * 2.
+cell_offset:
+        lda crow
+        asl
+        sta tmp
+        asl
+        clc
+        adc tmp
+        sta tmp
+        lda cvoice
+        asl
+        clc
+        adc tmp
+        tax
+        rts
+
+; Write the note byte A and the instrument Y in the cursor's cell.
+put_cell:
+        sta enote
+        sty einst
+        jsr cell_offset
+        lda enote
+        sta pat,x
+        lda einst
+        sta pat+1,x
+        lda #1
+        sta dirty
+        rts
+
+; The piano keys write notes. When the pattern is not playing the new note is
+; also heard on the cursor's voice for as long as the key is down.
+handle_notes:
+        lda audkey              ; release of the note being heard
+        bmi @loop
+        tay
+        lda pk,y
+        bne @loop               ; still down
+        ldx audvoice
+        lda #$FF
+        sta voicekey,x
+        sta audkey
+        ldy voice_off,x
+        lda ctrlbits            ; gate off: the release phase starts
+        sta SID+4,y
+        lda #1
+        sta dirty
+@loop:  lda #NKEYS-1
+        sta ky
+@k:     ldy ky
+        ldx key_col,y
+        lda keys,x
+        and key_mask,y
+        beq @next
+        lda prev,x
+        and key_mask,y
+        bne @next               ; not a new key
+        ldx param_val+P_OCT     ; the note, in semitones above C0
+        lda oct12,x
+        clc
+        adc key_note,y
+        sta esemi
+        clc
+        adc #1                  ; the pattern stores the semitone + 1
+        ldy #1                  ; instrument 1 (until step 4)
+        jsr put_cell
+        lda playing
+        bne @step               ; the sequencer plays it: no need to hear it now
+        ldx cvoice
+        ldy voice_off,x
+        lda ctrlbits            ; gate off first, so the envelope restarts
+        sta SID+4,y
+        lda esemi
+        jsr play_note
+        lda #0
+        sta voicekey,x          ; busy
+        stx audvoice
+        lda ky
+        sta audkey
+@step:  jsr cursor_down
+@next:  dec ky
+        bpl @k
         rts
 
 ; Called every frame while the tracker screen is up: count frames, and every
@@ -487,7 +665,7 @@ play_row:
         sta poff
         ldx #0
 @voice: ldy poff
-        lda pattern,y
+        lda pat,y
         beq @next               ; empty: the voice goes on
         cmp #$FF
         beq @off
@@ -526,6 +704,8 @@ stop_voices:
         bpl @v
         lda #0
         sta playing
+        lda #$FF
+        sta audkey
         lda #1
         sta dirty
         rts
@@ -829,8 +1009,9 @@ draw_static_tracker:
         bpl @val
         sta COLORRAM+5*40+37
         sta COLORRAM+5*40+38
-        sta COLORRAM+7*40+37
         sta COLORRAM+7*40+38
+        sta COLORRAM+8*40+37
+        sta COLORRAM+8*40+38
 
         PUTS 0, 7, s_ttitle
         PUTS 2, 1, s_row
@@ -840,12 +1021,17 @@ draw_static_tracker:
         PUTS 5, 30, s_speed
         PUTS 6, 30, s_rowp
         PUTS 6, 36, s_of16
-        PUTS 7, 30, s_length
-        PUTS 7, 37, s_16
+        PUTS 7, 30, s_octave
+        PUTS 8, 30, s_length
+        PUTS 8, 37, s_16
         jsr help_colour
         HELP 23, 1, k_space, 5, a_playstop
+        HELP 23, 18, k_crsr, 4, a_move
+        HELP 23, 29, k_del, 3, a_clear
         HELP 24, 1, k_return, 6, a_piano
-        HELP 24, 15, k_stop, 4, a_quit
+        HELP 24, 15, k_plus, 3, a_oct
+        HELP 24, 24, k_eq, 1, a_off
+        HELP 24, 31, k_stop, 4, a_quit
         jmp draw_kbd
 
 ; The tracker screen: pattern, side panel and keyboard.
@@ -887,18 +1073,23 @@ draw_panel:
         jsr dec2
         stx SCREEN+6*40+34
         sta SCREEN+6*40+35
+        lda param_val+P_OCT
+        clc
+        adc #$30
+        sta SCREEN+7*40+38
         rts
 
-; Put screen code A at column Y of the current row, in the current colour
-; (ccol) or, on the row being played, in reverse video on yellow. Y moves on.
+; Put screen code A at column Y of the current row, in the colour ccol; on the
+; row being played (yellow) and on the cursor (white) in reverse video and in
+; the colour lock instead. Y moves on.
 putc:
-        ora rvs
+        ora cvs
         sta (dst),y
-        lda rvs
-        bne @same               ; the row's colour was already set
+        lda lock                ; the played row and the cursor force a colour
+        bne @set
         lda ccol
-        sta (cdst),y
-@same:  iny
+@set:   sta (cdst),y
+        iny
         rts
 
 ; The pattern. The row being played is a yellow band in reverse video.
@@ -975,12 +1166,27 @@ draw_pattern:
         sta dpoff
         lda #0
         sta dvt
-@v:     ldx dvt
+@v:     lda rvs                 ; the cell looks like its row ...
+        sta cvs
+        beq @plain
+        lda #KEY_ON
+@plain: sta lock
+        lda pidx                ; ... unless the cursor is on it: white block
+        cmp crow
+        bne @nocur
+        lda dvt
+        cmp cvoice
+        bne @nocur
+        lda #$80
+        sta cvs
+        lda #1
+        sta lock
+@nocur: ldx dvt
         ldy vcol,x
         ldx dpoff
-        lda pattern,x
+        lda pat,x
         sta dnote
-        lda pattern+1,x
+        lda pat+1,x
         sta dinst
         lda dnote
         beq @empty
@@ -1409,8 +1615,9 @@ lbl:    scrcode text
         .byte 0
 .endmacro
 
-; The pattern: 16 rows of 3 cells (one per voice), each cell a note byte (0
-; empty, $FF off, else octave*12 + pitch class + 1) and an instrument byte.
+; The starting pattern: 16 rows of 3 cells (one per voice), each cell a note
+; byte (0 empty, $FF off, else octave*12 + pitch class + 1) and an instrument
+; byte. It is copied to `pat` in RAM at start.
 .enum
         N_C
         N_CS
@@ -1435,7 +1642,7 @@ lbl:    scrcode text
         .byte $FF, 0
 .endmacro
 
-pattern:
+pattern_init:
         NOTE 3, N_C, 1        ; 00
         EMPTY
         NOTE 4, N_E, 2
@@ -1504,6 +1711,7 @@ s_empty:
         STR s_speed, "speed"
         STR s_rowp, "row"
         STR s_of16, "/16"
+        STR s_octave, "octave"
         STR s_length, "length"
         STR s_16, "16"
         STR s_play, "> play"
@@ -1523,6 +1731,12 @@ s_empty:
         STR a_quit, "quit"
         STR k_space, "space"
         STR a_playstop, "play/stop"
+        STR a_move, "move"
+        STR k_del, "del"
+        STR a_clear, "clear"
+        STR a_oct, "oct"
+        STR k_eq, "="
+        STR a_off, "off"
 
 ; --- variables --------------------------------------------------------------------
 
@@ -1559,6 +1773,16 @@ tick:       .res 1              ; frames since the last row
 prow:       .res 1              ; the row being played
 poff:       .res 1              ; play_row: offset of the cell in the pattern
 
+pat:        .res PAT_ROWS*6     ; the pattern being edited
+crow:       .res 1              ; cursor: pattern row
+cvoice:     .res 1              ; cursor: voice (column)
+audkey:     .res 1              ; piano key being heard while editing, $FF = none
+audvoice:   .res 1              ; ... and its voice
+ky:         .res 1              ; handle_notes: piano key being looked at
+enote:      .res 1
+einst:      .res 1
+esemi:      .res 1              ; the note just typed, in semitones above C0
+
 ; Used by the drawing routines only (the main loop). The IRQ has tmp and vtmp:
 ; sharing them would let an interrupt change a value in the middle of a redraw.
 dtmp:       .res 1
@@ -1567,4 +1791,6 @@ dpoff:      .res 1
 dnote:      .res 1
 dinst:      .res 1
 rvs:        .res 1              ; $80 on the row being played
+cvs:        .res 1              ; $80 on a cell shown in reverse video
+lock:       .res 1              ; colour forced on a cell (yellow row, white cursor)
 ccol:       .res 1              ; colour for putc

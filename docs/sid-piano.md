@@ -39,16 +39,30 @@ Editable parameters: waveform, attack, decay, sustain, release, pulse width, fil
 ## The tracker
 
 `return` switches to the tracker screen: a pattern of 16 rows by 3 voices, one voice per column.
-This is step 1: the pattern is fixed (the `pattern` table in the source) and `space` plays and
-stops it. Editing, the speed and the instruments come in the next steps.
+The pattern starts as a copy of the `pattern_init` table in the source and is edited with the
+keyboard. The speed and the instruments come in the next steps.
+
+| Keys | Action |
+|------|--------|
+| `space` | play / stop |
+| cursor keys | move the cursor (with SHIFT: up and left), with auto repeat; the edges wrap |
+| the piano keys (`z s x d c v ...`) | write that note at the cursor and go down one row |
+| `=` | write a note off and go down one row |
+| `del` | clear the cell |
+| `+` `-` | octave of the notes you write (the same octave as the piano screen) |
 
 - Each cell is a note (`C-3`), an instrument number, `--- -` for empty (the voice goes on) or
   `=== -` for note off (the gate closes and the release phase starts).
 - The row being played is a yellow band, and the side panel shows `> PLAY` or `  STOP`, the speed
   (frames per row, 6 for now) and the current row.
+- The cursor is a white block on one cell, on top of the yellow band when it is on the row being
+  played.
+- When the pattern is not playing, a note you write is also heard on the cursor's voice for as long
+  as the key is down. While it plays you only write: the sequencer plays the note when it reaches
+  the row.
 - The piano keyboard at the bottom is the same picture: it lights the notes that sound. Its
-  position follows the `octave` parameter of the piano screen (3 by default), so notes outside
-  the two octaves it shows are played but not lit.
+  position follows the `octave` (3 by default), so notes outside the two octaves it shows are
+  played but not lit.
 - The two help lines at the bottom are grey on purpose: they are passive, the live part of the
   screen is green, white and yellow.
 - Playing: the same IRQ that scans the keys counts frames. Every `speed` frames it plays the next
@@ -56,8 +70,10 @@ stops it. Editing, the speed and the instruments come in the next steps.
   envelope restarts even when the voice was still sounding.
 - All voices use the patch of the piano screen. The instrument number is stored and drawn but not
   used yet.
-- The piano keys and the parameters are off on the tracker screen, and the voices are silenced
-  when the screen changes.
+- The parameters of the piano screen cannot be edited on the tracker screen, and the voices are
+  silenced when the screen changes.
+- The pattern lives in RAM (`pat`, 96 bytes: 16 rows of 3 cells, a note byte and an instrument
+  byte each). It is lost when you leave the program: saving comes later.
 
 ## How it works
 
@@ -90,12 +106,13 @@ frequencies in several octaves, three-note chords, voice release, waveform keys,
 parameter selection and auto repeat, filter bits and the drawn screen, including the colour of
 every key of the picture. The tracker was checked the same way: the notes and frequencies of the
 rows, the gate off and on of a repeated note, the note off rows, the timing (6 frames per row for
-64 frames), the yellow band, the lit keys and the switch between the screens. The first version (without the keyboard picture) was also run in VICE and
+64 frames), the yellow band, the lit keys and the switch between the screens, and then the
+cursor (moves, wraps, SHIFT, auto repeat), writing notes from both key rows, hearing and releasing
+them, `=`, `del`, the octave and playing back what was written. The first version (without the keyboard picture) was also run in VICE and
 on a real C64 PAL.
 
 ## Next steps
 
-- Tracker step 2: a cursor and editing of notes with the piano keys.
-- Tracker step 3: speed, and patterns longer than 16 rows.
+- Tracker step 3: speed, and patterns longer than 16 rows. Saving the pattern.
 - Tracker step 4: instruments (the patch of the piano screen, several of them).
 - Vibrato, pulse width modulation and a filter sweep driven by the IRQ.
