@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 610" width="1000" height="610" font-family="Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+<rect width="1000" height="610" fill="white"/>
+<rect x="20" y="50" width="170" height="64" rx="6" fill="#d4e4fb" stroke="#555" stroke-width="1.5"/>
+<text x="105.0" y="77.7" text-anchor="middle" font-size="12" font-weight="bold">Keyboard</text>
+<text x="105.0" y="94.7" text-anchor="middle" font-size="12">CIA1 matrix $DC00/$DC01</text>
+<rect x="20" y="160" width="170" height="64" rx="6" fill="#d4e4fb" stroke="#555" stroke-width="1.5"/>
+<text x="105.0" y="187.7" text-anchor="middle" font-size="12" font-weight="bold">VIC-II raster</text>
+<text x="105.0" y="204.7" text-anchor="middle" font-size="12">line 250, 50 Hz</text>
+<rect x="240" y="20" width="560" height="340" rx="10" fill="#fff7dc" stroke="#b8a24a" stroke-width="1.5"/>
+<text x="520" y="42" text-anchor="middle" font-size="14" font-weight="bold">Raster IRQ, once per frame (50 Hz)</text>
+<rect x="262" y="58" width="150" height="46" rx="6" fill="#f0f0f0" stroke="#555" stroke-width="1.5"/>
+<text x="337.0" y="76.7" text-anchor="middle" font-size="12" font-weight="bold">scan_keys</text>
+<text x="337.0" y="93.7" text-anchor="middle" font-size="12">reads the keys</text>
+<rect x="452" y="58" width="326" height="46" rx="6" fill="#f0f0f0" stroke="#555" stroke-width="1.5"/>
+<text x="615.0" y="76.7" text-anchor="middle" font-size="12" font-weight="bold">handle_global</text>
+<text x="615.0" y="93.7" text-anchor="middle" font-size="12">RETURN switches screen, RUN/STOP quits</text>
+<path d="M412,81 L450,81" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="262" y="150" width="250" height="176" rx="6" fill="#f0f0f0" stroke="#555" stroke-width="1.5"/>
+<text x="387.0" y="216.7" text-anchor="middle" font-size="12" font-weight="bold">Piano screen</text>
+<text x="387.0" y="233.7" text-anchor="middle" font-size="12">handle_ui: parameters, waveform, octave</text>
+<text x="387.0" y="250.7" text-anchor="middle" font-size="12">scan_piano, update_voices:</text>
+<text x="387.0" y="267.7" text-anchor="middle" font-size="12">a free voice for each key down</text>
+<rect x="528" y="150" width="250" height="176" rx="6" fill="#c9ecc0" stroke="#555" stroke-width="1.5"/>
+<text x="653.0" y="208.2" text-anchor="middle" font-size="12" font-weight="bold">Tracker screen</text>
+<text x="653.0" y="225.2" text-anchor="middle" font-size="12">handle_tracker: cursor, notes,</text>
+<text x="653.0" y="242.2" text-anchor="middle" font-size="12">SPACE, del, =, octave</text>
+<text x="653.0" y="259.2" text-anchor="middle" font-size="12">sequencer: one row every 6 frames</text>
+<text x="653.0" y="276.2" text-anchor="middle" font-size="12">play_row: the 3 cells of the row</text>
+<path d="M565,104 L565,125 L387,125 L387,148" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M665,104 L665,125 L653,125 L653,148" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="300" y="120" text-anchor="start" font-size="12" fill="#333" font-style="italic">screen = 0</text>
+<text x="700" y="120" text-anchor="start" font-size="12" fill="#333" font-style="italic">screen = 1</text>
+<path d="M190,82 L240,82" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<path d="M190,192 L240,192" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="215" y="176" text-anchor="middle" font-size="12" fill="#333" font-style="italic">IRQ</text>
+<rect x="860" y="150" width="120" height="76" rx="6" fill="#d4e4fb" stroke="#555" stroke-width="1.5"/>
+<text x="920.0" y="183.7" text-anchor="middle" font-size="12" font-weight="bold">SID chip</text>
+<text x="920.0" y="200.7" text-anchor="middle" font-size="12">$D400-$D418</text>
+<path d="M778,200 L858,200" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="818" y="192" text-anchor="middle" font-size="12" fill="#333" font-style="italic">play_note</text>
+<path d="M387,326 L387,342 L920,342 L920,228" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="1000" y="378" text-anchor="end" font-size="12" fill="#333" font-style="italic">play_note, apply_patch</text>
+<rect x="262" y="400" width="200" height="64" rx="6" fill="#fbe3cc" stroke="#555" stroke-width="1.5"/>
+<text x="362.0" y="427.7" text-anchor="middle" font-size="12" font-weight="bold">pat</text>
+<text x="362.0" y="444.7" text-anchor="middle" font-size="12">16 rows x 3 cells (96 bytes)</text>
+<rect x="500" y="400" width="300" height="64" rx="6" fill="#fbe3cc" stroke="#555" stroke-width="1.5"/>
+<text x="650.0" y="419.2" text-anchor="middle" font-size="12" font-weight="bold">Shared state</text>
+<text x="650.0" y="436.2" text-anchor="middle" font-size="12">param_val, voicekey, voicenote,</text>
+<text x="650.0" y="453.2" text-anchor="middle" font-size="12">screen, dirty, redraw</text>
+<path d="M360,360 L360,398" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="372" y="384" text-anchor="start" font-size="12" fill="#333" font-style="italic">edit / read</text>
+<path d="M650,360 L650,398" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="662" y="384" text-anchor="start" font-size="12" fill="#333" font-style="italic">write</text>
+<rect x="262" y="520" width="538" height="64" rx="6" fill="#f0f0f0" stroke="#555" stroke-width="1.5"/>
+<text x="531.0" y="547.7" text-anchor="middle" font-size="12" font-weight="bold">Main loop: draws only when dirty is set</text>
+<text x="531.0" y="564.7" text-anchor="middle" font-size="12">draw_params, draw_voices, draw_pattern, draw_panel, draw_keys</text>
+<path d="M362,464 L362,518" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="374" y="498" text-anchor="start" font-size="12" fill="#333" font-style="italic">read</text>
+<path d="M650,464 L650,518" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="662" y="498" text-anchor="start" font-size="12" fill="#333" font-style="italic">dirty, read</text>
+<rect x="860" y="520" width="120" height="64" rx="6" fill="#d4e4fb" stroke="#555" stroke-width="1.5"/>
+<text x="920.0" y="547.7" text-anchor="middle" font-size="12" font-weight="bold">Screen</text>
+<text x="920.0" y="564.7" text-anchor="middle" font-size="12">$0400 + colour RAM</text>
+<path d="M800,552 L858,552" fill="none" stroke="#333" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="829" y="544" text-anchor="middle" font-size="12" fill="#333" font-style="italic">draw</text>
+<rect x="20" y="520" width="14" height="14" fill="#d4e4fb" stroke="#555"/><text x="42" y="532" font-size="12">hardware</text>
+<rect x="20" y="542" width="14" height="14" fill="#f0f0f0" stroke="#555"/><text x="42" y="554" font-size="12">code</text>
+<rect x="20" y="564" width="14" height="14" fill="#fbe3cc" stroke="#555"/><text x="42" y="576" font-size="12">data in RAM</text>
+<rect x="120" y="542" width="14" height="14" fill="#c9ecc0" stroke="#555"/><text x="142" y="554" font-size="12">tracker</text>
+</svg>
