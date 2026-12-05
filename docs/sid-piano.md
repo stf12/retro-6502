@@ -1,7 +1,7 @@
 # SID piano (Commodore 64, PAL)
 
-A music program for the C64 with two screens: a **piano** to play live and edit the sound, and a
-**tracker** to write a short tune and play it back.
+A music program for the C64 with two screens: a **piano** to play live and edit the sounds (8
+*instruments*), and a **tracker** to write a tune and play it back, each note with its instrument.
 
 Source: `apps/sidpiano/sidpiano.s`. Build with `make sidpiano`, try it with `make sidpiano-run`
 (VICE) or copy `build/sidpiano.prg` to the real machine and `RUN` it.
@@ -20,7 +20,9 @@ goes back to BASIC.
 
 ![The SID piano on a C64 PAL: the chord Z C B is held, its three keys are yellow and the voices show G-3, C-3 and E-3](images/sid-piano.png)
 
-- The **parameters** of the sound, each with its value and a bar.
+- The **parameters** of the sound, each with its value and a bar. The first one is the
+  **instrument** (1 to 8): the other six that follow it (waveform to pulse width) are the sound of
+  that instrument, so changing them changes that instrument.
 - The three **voices**, with the note each one is playing (`C-3`, `F#4`...) or `---`.
 - A **keyboard** of two octaves and the top C. The letter on each key is the computer key that
   plays it, so it is also the key map. The keys of the notes that sound turn yellow. The picture
@@ -37,14 +39,17 @@ goes back to BASIC.
 | `+` `-` | octave up / down (0-5) |
 | cursor up / down | select a parameter (with SHIFT: the other way) |
 | cursor left / right | change it, with auto repeat (with SHIFT: the other way) |
+| `ctrl` + `1` ... `8` | choose the instrument (the same as the first parameter) |
 | `return` | go to the tracker |
 | `run/stop` | back to BASIC |
 
-Up to three notes sound at once, one per SID voice, all with the same patch. A fourth key is
-ignored until a voice is free.
+Up to three notes sound at once, one per SID voice, all with the instrument chosen. A fourth key is
+ignored until a voice is free. While `ctrl` is down the piano keys are silent (`2 3 5 6 7` are
+also digits).
 
-Editable parameters: waveform, attack, decay, sustain, release, pulse width, filter mode
-(off / low / band / high), cutoff, resonance, octave.
+Parameters: instrument, waveform, attack, decay, sustain, release, pulse width, filter mode
+(off / low / band / high), cutoff, resonance, octave. Waveform to pulse width belong to the
+instrument; filter, cutoff, resonance and octave do not (see 1.3).
 
 ## 1.2 The tracker screen
 
@@ -67,8 +72,9 @@ What is on the screen:
   the yellow band, so the screen follows the music. The row numbers (00 to 63) tell which page it
   is.
 - **The side panel**: `> PLAY` or `  STOP`, the speed (frames per row: the lower, the faster),
-  the row being played out of the length, the octave of the notes you write, the length of the
-  pattern in rows. Under them, in grey, the four keys that change speed and length.
+  the row being played out of the length, the octave and the **instrument** of the notes you
+  write, the length of the pattern in rows. Under them, in grey, the keys that change speed,
+  length and instrument.
 - **The keyboard** at the bottom is the one of the piano screen: the keys of the notes that sound
   turn yellow. It shows two octaves starting from the octave in the panel; a note outside them
   sounds but does not light a key.
@@ -84,6 +90,7 @@ What is on the screen:
 | `=` | write a note off and go down one row |
 | `del` | clear the cell |
 | `+` `-` | octave of the notes you write (it is the octave of the piano screen) |
+| `ctrl` + `1` ... `8` | the instrument of the notes you write (shown in the panel) |
 | `f1` `f3` | faster / slower: 1 to 16 frames per row (6 at start; 1 frame is 0.02 s) |
 | `f5` `f7` | shorter / longer pattern: 16, 32, 48 or 64 rows |
 | `return` | go to the piano |
@@ -101,7 +108,8 @@ The function keys do other things here than on the piano screen, where they choo
    column.
 4. To end a note press `=`: it writes a note off. Without it the note goes on until the next note
    of that voice.
-5. `del` clears a cell you do not want. Use `+` and `-` to write in another octave.
+5. `del` clears a cell you do not want. Use `+` and `-` to write in another octave, and
+   `ctrl` + `1` ... `8` to write with another instrument: the number is shown after the note.
 6. Press `space` to hear the result. You can keep writing while it plays: a note is played when the
    yellow band reaches its row.
 7. Too fast or too slow? `f1` and `f3` change the speed, also while it plays. For a longer tune press
@@ -112,11 +120,37 @@ longer one restarts the sound of that voice, it does not blend with it.
 
 ### What the tracker does not do yet
 
-- The instrument number is stored and shown, but every voice uses the sound of the piano screen.
-  Set the sound on the piano screen, then go to the tracker.
+- The instruments cannot be edited on the tracker screen: edit them on the piano screen.
+- The instrument of a cell cannot be changed without writing the note again.
 - The pattern is in memory only: it is lost when you leave the program.
 - On the tracker screen the parameters of the sound cannot be edited, and the voices are silenced
   when you change screen.
+
+## 1.3 Instruments
+
+An instrument is a sound: a waveform, an envelope (attack, decay, sustain, release) and the width of
+the pulse. There are 8. Each note in the pattern remembers its instrument (the digit after the
+note), and when the note is played the voice takes that sound. A pattern can use all 8, even in one
+row: voice 1 a bass, voice 2 a chord, voice 3 a lead.
+
+| # | Sound | Waveform | A / D / S / R | Pulse width |
+|---|-------|----------|---------------|-------------|
+| 1 | pulse, the sound the program had | pulse | 0 / 9 / 4 / 6 | 8 |
+| 2 | sawtooth lead | sawtooth | 0 / 8 / 6 / 5 | 8 |
+| 3 | soft triangle | triangle | 2 / 8 / 8 / 8 | 8 |
+| 4 | noise hit | noise | 0 / 5 / 0 / 4 | 8 |
+| 5 | thin, plucked pulse | pulse | 0 / 6 / 0 / 5 | 3 |
+| 6 | slow, wide pulse | pulse | 6 / 9 / 10 / 9 | 10 |
+| 7 | sawtooth bass | sawtooth | 0 / 7 / 8 / 4 | 8 |
+| 8 | triangle bass | triangle | 0 / 6 / 10 / 5 | 8 |
+
+To change an instrument: on the piano screen choose it (`ctrl` + digit, or the first parameter with
+`left` / `right`), change waveform, envelope or pulse width and play to hear it. Everything that
+uses it changes: if the melody uses instrument 2, it gets the new sound. Instruments are in
+memory only, like the pattern: they are back to this table when the program starts.
+
+Not part of an instrument: the **filter** (mode, cutoff, resonance) is the same for all voices, it is
+a single filter in the SID, and the **octave**.
 
 ---
 
@@ -137,20 +171,22 @@ The program has two parts that run one after the other, never together:
 
 The two parts talk through a small **shared state** in RAM: the parameters of the sound
 (`param_val`), the note on each voice (`voicekey`, `voicenote`), the pattern (`pat`), the cursor, the
-current screen and the flags `dirty` and `redraw`.
+current screen, the instruments and the flags `dirty` and `redraw`.
 
 ## 2.2 Memory
 
-The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 4.7 KB: roughly
-3.7 KB of code, 1 KB of constant data (`RODATA`: tables, texts, the starting pattern) and
-512 bytes of variables (`BSS`), 384 of them for the pattern. The screen is the normal text screen at `$0400` with its colour
+The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 5.1 KB: roughly
+4 KB of code, 1.1 KB of constant data (`RODATA`: tables, texts, the starting pattern and
+instruments) and 570 bytes of variables (`BSS`), 384 of them for the pattern and 48 for the
+instruments. The screen is the normal text screen at `$0400` with its colour
 RAM at `$D800`. Zero page pointers: `dst` (`$FB`) and `src` (`$FD`) for the text, `cdst` (`$F9`) for the colour RAM,
 `pp` (`$F7`) and `dpp` (`$F5`) for a row of the pattern. They are free because the KERNAL only uses
 those locations for the RS232 buffers and the keyboard decoder, and the program has taken over
 the interrupt.
 
 `BSS` is not cleared at load: `start` sets what it needs. The pattern in RAM (`pat`, 384 bytes
-for 64 rows) is cleared at start and its first page is a copy of `pattern_init` in `RODATA`.
+for 64 rows) is cleared at start and its first page is a copy of `pattern_init` in `RODATA`. The
+instruments (`inst_tab`) are a copy of `inst_default`.
 
 ## 2.3 The raster interrupt
 
@@ -185,8 +221,12 @@ The cursor keys have their own auto repeat (15 frames of delay, then one step ev
   twelve notes of octave 7; lower octaves are the same value shifted right. A4 = 440 Hz is within
   0.03 Hz. A note is a number of semitones above C0, so `play_note` divides it by 12 (octave and
   pitch class), looks the pitch class up and shifts.
-- **The patch**: waveform, attack, decay, sustain, release, pulse width and the filter are written
-  by `apply_patch` to the three voices and the filter registers. All voices share it.
+- **The patch**: waveform, attack, decay, sustain, release and pulse width are the sound of an
+  instrument (see "Instruments" in 2.6); the filter is global. `apply_patch` writes the instrument being edited to
+  the three voices and the filter to its registers; it runs when something changed
+  (`patchdirty`), on the piano screen. The waveform bits of each voice are kept in `vctrl`, one
+  byte for each voice, because on the tracker the voices can have different instruments: every
+  gate-on and gate-off write uses the `vctrl` of its voice.
 - **Starting a note**: `play_note` (note in A, voice in X) writes the frequency and then the control
   register with the gate bit on. The piano and the tracker both use it.
 - **Piano voices**: each pressed key takes a free voice (round robin, so a voice that just entered
@@ -203,13 +243,38 @@ The cursor keys have their own auto repeat (15 frames of delay, then one step ev
 | Byte | Meaning |
 |------|---------|
 | note | `0` empty, `$FF` note off, otherwise *semitones above C0* + 1 (C-3 is 37) |
-| instrument | a number, stored and drawn but not used yet |
+| instrument | 1 to 8, the instrument the note was written with (0 on an empty or note off cell) |
 
 A cell is at `row * 6 + voice * 2`. With 64 rows the offset does not fit in a byte, so the code
 does not index `pat` directly: the tables `pat_lo` and `pat_hi` give the address of each row, the
 routine puts it in a zero page pointer (`pp`) and reads the cell with `lda (pp),y`, where Y is the
 voice times 2. The IRQ uses `pp`, the drawing routines use their own `dpp`, for the reason given in
 2.9.
+
+### Instruments
+
+An instrument is 6 bytes: waveform (0-3, an index into `wave_ctrl`), attack, decay, sustain,
+release and pulse width, the parameters `P_WAVE` to `P_PW`. The 8 are in `inst_tab` (48 bytes).
+
+The piano screen edits parameters in `param_val`, one byte each, with the same code for all of
+them. So the instrument being edited is kept **twice**: in `inst_tab`, and as a copy in
+`param_val` (`P_WAVE` to `P_PW`, next to each other so they can be copied as a block).
+`inst_cur` says which instrument `param_val` holds. The first parameter, `P_INST`, is the one chosen.
+
+`sync_inst` keeps them together. When `P_INST` is not `inst_cur` it copies `param_val` back to
+`inst_tab` for the instrument that is left (`store_inst`), then loads the new one into `param_val`
+(`load_inst`). When it is the same it only copies `param_val` to `inst_tab`, so the table always
+holds what was edited. `apply_patch` calls it first, so every change on the piano screen is in the
+table the same frame. `select_inst` (the `ctrl` + digit keys) sets `P_INST` and calls it at once.
+
+On the tracker the table is the only source: `load_voice` (voice in X, instrument in A) reads one
+entry, sets `vctrl` for that voice and writes attack/decay, sustain/release and pulse width
+to the voice's registers. `play_row` calls it for each note with the instrument byte of the cell;
+`handle_notes` calls it with `inst_cur` for the note heard while writing.
+
+The `ctrl` + digit keys are in `handle_global`, so they work on both screens. While `ctrl` is down
+`ctrlflag` is set: `scan_piano` reports no key and `handle_notes` does nothing, so that `2 3 5 6 7`
+are not also notes. The matrix position of the digits is in `digit_col` and `digit_mask`.
 
 ### The sequencer
 
@@ -224,7 +289,8 @@ there is no delay before the first row.
 
 - empty: nothing, the voice goes on;
 - note off: the gate bit goes off, the release phase starts, `voicekey` becomes `$FF`;
-- note: the gate goes **off first**, then `play_note` sets the frequency and the gate on again. The
+- note: the gate goes **off first**, then the voice gets the instrument of the cell
+  (`load_voice`), then `play_note` sets the frequency and the gate on again. The
   gate must really go from 0 to 1 for the envelope to restart: a new note on a voice that was
   still sounding would otherwise glide without a new attack. Between the two writes there is the
   code that computes the frequency, which is plenty of time for the SID to see the edge.
@@ -276,8 +342,9 @@ characters of the next screen.
 
 ## 2.8 Switching screens
 
-`return` toggles `screen`, silences the voices (`stop_voices`: gate off, sequencer stopped) and sets
-`redraw`. The main loop sees `redraw`, calls `draw_screen` (the KERNAL clear-screen routine plus
+`return` toggles `screen`, silences the voices (`stop_voices`: gate off, sequencer stopped), sets
+`redraw` and `patchdirty` (so that, on the piano screen, `apply_patch` gives the instrument being
+edited back to the voices after the tracker used other ones). The main loop sees `redraw`, calls `draw_screen` (the KERNAL clear-screen routine plus
 the fixed part of the new screen: titles, labels, help lines, colour RAM) and then draws the
 changing part. The piano and the tracker share the keyboard picture and the voices, but not their
 controls.
@@ -311,6 +378,12 @@ and colour RAM read back after each frame:
   limits, the cursor wrapping on 32 rows, the cursor and the row being played clamped when the
   pattern is shortened), the second page (row numbers, the cursor, the screen following the music)
   and a note written on row 20 heard exactly 120 frames after the start.
+- **Instruments**: the first parameter, the six values loaded when the instrument changes and kept
+  when it changes back, `ctrl` + digit on both screens (and the piano keys silent), a note on the
+  piano with the waveform of the instrument, a note written with the instrument chosen, the
+  envelope, pulse width and waveform registers of each voice at each row (voices with different
+  instruments in the same row), a note off with the waveform of its own voice, and the instrument
+  being edited on the voices again after the tracker.
 
 The first version of the piano (without the keyboard picture) was also run in VICE and on a real
 C64 PAL.
@@ -320,5 +393,6 @@ C64 PAL.
 # Next steps
 
 - Saving and loading a pattern (disk, or the cartridge).
-- Tracker step 4: instruments (the patch of the piano screen, several of them).
+- Edit the instruments on the tracker screen, and the filter per instrument (for example a
+  cutoff that moves with the envelope).
 - Vibrato, pulse width modulation and a filter sweep driven by the IRQ.

@@ -16,8 +16,9 @@
 ;   return            switch between the piano and the tracker screen
 ;   run/stop          back to BASIC
 ;
-; Up to three notes sound at once, one per SID voice. All voices share the
-; same patch (waveform, ADSR, pulse width, filter).
+; Up to three notes sound at once, one per SID voice. A note is played with an
+; instrument: waveform, ADSR and pulse width, 8 of them, edited on the piano
+; screen. The filter is the same for every voice.
 ;
 ; The tracker screen plays a pattern of 16 to 64 rows by 3 voices (one voice per
 ; column), 6 frames per row to start with.  The pattern in RAM starts as a copy of the one in
@@ -27,6 +28,7 @@
 ;   piano keys        write that note at the cursor and go down one row
 ;   =                 write a note off     del  clear the cell
 ;   + -               octave of the notes written
+;   ctrl + 1-8        the instrument used for the notes written (also on the piano)
 ;   f1 f3             faster / slower (frames per row, 1-16)
 ;   f5 f7             shorter / longer pattern (16, 32, 48 or 64 rows)
 ;
@@ -87,21 +89,25 @@ dpp     = $F5                   ; ... and for the drawing (see "Used by the draw
 
 ; --- parameters (the editable patch) ------------------------------------------
 
-P_WAVE  = 0                     ; 0 tri, 1 saw, 2 pulse, 3 noise
-P_ATK   = 1
-P_DEC   = 2
-P_SUS   = 3
-P_REL   = 4
-P_PW    = 5                     ; pulse width, 8 = 50 %
-P_FMODE = 6                     ; 0 off, 1 low pass, 2 band pass, 3 high pass
-P_CUT   = 7
-P_RES   = 8
-P_OCT   = 9                     ; octave of the lower key row, 0-5
-NPARAMS = 10
+P_INST  = 0                     ; the instrument being edited, 0-7 (shown 1-8)
+; the six parameters of an instrument, in this order (they are copied as a block)
+P_WAVE  = 1                     ; 0 tri, 1 saw, 2 pulse, 3 noise
+P_ATK   = 2
+P_DEC   = 3
+P_SUS   = 4
+P_REL   = 5
+P_PW    = 6                     ; pulse width, 8 = 50 %
+P_FMODE = 7                     ; 0 off, 1 low pass, 2 band pass, 3 high pass
+P_CUT   = 8
+P_RES   = 9
+P_OCT   = 10                    ; octave of the lower key row, 0-5
+NPARAMS = 11
+NINST   = 8                     ; instruments
+INST_SIZE = 6                   ; bytes of an instrument: P_WAVE to P_PW
 
 NKEYS   = 26                    ; piano keys: 13 + 13
 NSEMI   = 25                    ; distinct notes: two octaves and the top C
-FIRST_ROW = 4                   ; screen row of the first parameter
+FIRST_ROW = 3                   ; screen row of the first parameter
 VOICE_ROW = 16                  ; screen row of voice 1
 
 ; The drawn keyboard: 4 rows high, its top-left cell at row KROW, column KX0.
@@ -149,6 +155,7 @@ start:
         sta redraw
         sta crow
         sta cvoice
+        sta inst_cur            ; instrument 1
         lda #$FF
         sta audkey
         lda #6
@@ -178,7 +185,12 @@ start:
         sta voicekey+1
         sta voicekey+2
 
-        ; load the default patch
+        ; the 8 instruments, and the parameters (instrument 1 is being edited)
+        ldx #NINST*INST_SIZE-1
+@ins:   lda inst_default,x
+        sta inst_tab,x
+        dex
+        bpl @ins
         ldx #NPARAMS-1
 @def:   lda param_default,x
         sta param_val,x
@@ -315,6 +327,13 @@ scan_keys:
 ; pk[k] is non zero when piano key k is down.
 scan_piano:
         ldy #NKEYS-1
+        lda ctrlflag
+        beq @k
+        lda #0                  ; CTRL is down: no piano key
+@z:     sta pk,y
+        dey
+        bpl @z
+        rts
 @k:     ldx key_col,y
         lda keys,x
         and key_mask,y
@@ -349,6 +368,28 @@ handle_global:
 @noshift:
         sta shiftflag
 
+        ; ctrlflag = CTRL is down: the keys 1 to 8 choose the instrument and the
+        ; piano keys are silent
+        lda keys+7
+        and #$04
+        sta ctrlflag
+        beq @noctrl
+        ldx #NINST-1
+@dig:   ldy digit_col,x
+        lda keys,y
+        and digit_mask,x
+        beq @dnext
+        lda prev,y
+        and digit_mask,x
+        bne @dnext
+        txa
+        pha                     ; select_inst uses X
+        jsr select_inst
+        pla
+        tax
+@dnext: dex
+        bpl @dig
+@noctrl:
         SKIP_UNLESS_NEW 0, $02, @noreturn
         lda screen
         eor #1
@@ -356,6 +397,7 @@ handle_global:
         jsr stop_voices         ; nothing keeps sounding across screens
         lda #1
         sta redraw
+        sta patchdirty          ; the piano plays the instrument being edited
 @noreturn:
         lda keys+7
         and #$80
@@ -463,6 +505,102 @@ changed:
         lda #1
         sta dirty
         sta patchdirty
+        rts
+
+; --- instruments ----------------------------------------------------------------
+
+; An instrument is the 6 bytes P_WAVE to P_PW. The 8 are in inst_tab; the one
+; being edited is also in param_val, which the piano screen changes. inst_cur is
+; the instrument that param_val holds.
+
+; Choose instrument A (0-7).
+select_inst:
+        sta param_val+P_INST
+        jsr sync_inst
+        lda #1
+        sta dirty
+        sta patchdirty
+        rts
+
+; Make the instrument in param_val+P_INST the one in param_val: what was edited
+; goes back to the table, then the new one is loaded.
+sync_inst:
+        lda param_val+P_INST
+        cmp inst_cur
+        beq store_inst          ; the same one: just keep what was edited
+        pha
+        jsr store_inst
+        pla
+        sta inst_cur
+        ; falls into load_inst
+
+; param_val  <-  instrument inst_cur
+load_inst:
+        lda inst_cur
+        jsr inst_offset
+        ldy #0
+@l:     lda inst_tab,x
+        sta param_val+P_WAVE,y
+        inx
+        iny
+        cpy #INST_SIZE
+        bne @l
+        rts
+
+; param_val  ->  instrument inst_cur
+store_inst:
+        lda inst_cur
+        jsr inst_offset
+        ldy #0
+@s:     lda param_val+P_WAVE,y
+        sta inst_tab,x
+        inx
+        iny
+        cpy #INST_SIZE
+        bne @s
+        rts
+
+; X = A * INST_SIZE: where instrument A starts in inst_tab.
+inst_offset:
+        asl
+        sta tmp
+        asl
+        clc
+        adc tmp                 ; * 6
+        tax
+        rts
+
+; Give voice X the instrument A (0-7): waveform bits, envelope and pulse
+; width. Keeps X.
+load_voice:
+        stx lv
+        jsr inst_offset         ; X = offset in inst_tab
+        ldy inst_tab,x          ; waveform 0-3
+        lda wave_ctrl,y
+        ldy lv
+        sta vctrl,y
+        lda voice_off,y
+        sta voff
+        ldy voff
+        lda inst_tab+1,x        ; attack, decay
+        asl
+        asl
+        asl
+        asl
+        ora inst_tab+2,x
+        sta SID+5,y
+        lda inst_tab+3,x        ; sustain, release
+        asl
+        asl
+        asl
+        asl
+        ora inst_tab+4,x
+        sta SID+6,y
+        lda #0
+        sta SID+2,y
+        lda inst_tab+5,x        ; pulse width
+        sta SID+3,y
+        ldx lv
         rts
 
 ; --- tracker --------------------------------------------------------------------
@@ -678,11 +816,14 @@ handle_notes:
         sta voicekey,x
         sta audkey
         ldy voice_off,x
-        lda ctrlbits            ; gate off: the release phase starts
+        lda vctrl,x             ; gate off: the release phase starts
         sta SID+4,y
         lda #1
         sta dirty
-@loop:  lda #NKEYS-1
+@loop:  lda ctrlflag            ; CTRL + 1-8 choose the instrument, no notes
+        beq @go
+        rts
+@go:    lda #NKEYS-1
         sta ky
 @k:     ldy ky
         ldx key_col,y
@@ -699,14 +840,17 @@ handle_notes:
         sta esemi
         clc
         adc #1                  ; the pattern stores the semitone + 1
-        ldy #1                  ; instrument 1 (until step 4)
+        ldy inst_cur            ; the instrument chosen, shown 1-8
+        iny
         jsr put_cell
         lda playing
         bne @step               ; the sequencer plays it: no need to hear it now
         ldx cvoice
         ldy voice_off,x
-        lda ctrlbits            ; gate off first, so the envelope restarts
+        lda vctrl,x             ; gate off first, so the envelope restarts
         sta SID+4,y
+        lda inst_cur
+        jsr load_voice
         lda esemi
         jsr play_note
         lda #0
@@ -761,8 +905,15 @@ play_row:
         sbc #1                  ; absolute semitone
         pha
         ldy voice_off,x
-        lda ctrlbits            ; gate off first, so the envelope restarts
+        lda vctrl,x             ; gate off first, so the envelope restarts
         sta SID+4,y
+        ldy poff                ; the instrument of the cell goes to the voice
+        iny
+        lda (pp),y
+        sec
+        sbc #1
+        and #NINST-1
+        jsr load_voice
         pla
         jsr play_note
         lda #0
@@ -771,7 +922,7 @@ play_row:
 @off:   lda #$FF
         sta voicekey,x
         ldy voice_off,x
-        lda ctrlbits            ; gate off: the release phase starts
+        lda vctrl,x             ; gate off: the release phase starts
         sta SID+4,y
 @next:  ldy poff
         iny
@@ -787,7 +938,7 @@ stop_voices:
 @v:     lda #$FF
         sta voicekey,x
         ldy voice_off,x
-        lda ctrlbits
+        lda vctrl,x
         sta SID+4,y
         dex
         bpl @v
@@ -804,9 +955,10 @@ stop_voices:
 ; Write the patch to the SID: envelope, pulse width and control register of
 ; every voice, then the filter and the volume.
 apply_patch:
+        jsr sync_inst           ; the instrument chosen is the one being edited
         ldx param_val+P_WAVE
         lda wave_ctrl,x
-        sta ctrlbits
+        sta ctrl_val
 
         lda param_val+P_ATK     ; attack/decay and sustain/release bytes
         asl
@@ -824,7 +976,9 @@ apply_patch:
         sta sr_val
 
         ldx #2
-@voice: ldy voice_off,x
+@voice: lda ctrl_val
+        sta vctrl,x             ; the waveform bits this voice uses
+        ldy voice_off,x
         lda ad_val
         sta SID+5,y
         lda sr_val
@@ -833,7 +987,7 @@ apply_patch:
         sta SID+2,y             ; pulse width, low byte
         lda param_val+P_PW
         sta SID+3,y             ; pulse width, high nibble
-        lda ctrlbits            ; a sounding voice keeps its gate on
+        lda ctrl_val            ; a sounding voice keeps its gate on
         ldy voicekey,x
         bmi @idle
         ora #$01
@@ -876,7 +1030,7 @@ update_voices:
         lda #$FF
         sta voicekey,x
         ldy voice_off,x
-        lda ctrlbits            ; gate off: the release phase starts
+        lda vctrl,x             ; gate off: the release phase starts
         sta SID+4,y
         lda #1
         sta dirty
@@ -969,7 +1123,7 @@ play_note:
         sta SID,y
         lda fh
         sta SID+1,y
-        lda ctrlbits
+        lda vctrl,x
         ora #$01                ; gate on: attack starts
         sta SID+4,y
         pla
@@ -1074,6 +1228,7 @@ draw_static:
         HELP 23, 25, k_crsr, 4, a_edit
         HELP 24, 1, k_return, 6, a_tracker
         HELP 24, 17, k_stop, 4, a_quit
+        HELP 24, 27, k_ctrl, 4, a_inst18
         jmp draw_kbd
 
 ; Everything that never changes on the tracker screen.
@@ -1099,8 +1254,9 @@ draw_static_tracker:
         sta COLORRAM+5*40+37
         sta COLORRAM+5*40+38
         sta COLORRAM+7*40+38
-        sta COLORRAM+8*40+37
         sta COLORRAM+8*40+38
+        sta COLORRAM+9*40+37
+        sta COLORRAM+9*40+38
 
         PUTS 0, 7, s_ttitle
         PUTS 2, 1, s_row
@@ -1111,7 +1267,8 @@ draw_static_tracker:
         PUTS 6, 30, s_rowp
         PUTS 6, 36, s_slash
         PUTS 7, 30, s_octave
-        PUTS 8, 30, s_length
+        PUTS 8, 30, s_instr
+        PUTS 9, 30, s_length
         jsr help_colour
         HELP 23, 1, k_space, 5, a_playstop
         HELP 23, 18, k_crsr, 4, a_move
@@ -1120,16 +1277,20 @@ draw_static_tracker:
         HELP 24, 15, k_plus, 3, a_oct
         HELP 24, 24, k_eq, 1, a_off
         HELP 24, 31, k_stop, 4, a_quit
-        HELP 10, 30, k_f1, 2, a_faster
-        HELP 11, 30, k_f3, 2, a_slower
-        HELP 12, 30, k_f5, 2, a_shorter
-        HELP 13, 30, k_f7, 2, a_longer
-        lda #C_HELP             ; the four keys of the panel are passive too
+        HELP 11, 30, k_f1, 2, a_faster
+        HELP 12, 30, k_f3, 2, a_slower
+        HELP 13, 30, k_f5, 2, a_shorter
+        HELP 14, 30, k_f7, 2, a_longer
+        HELP 15, 30, k_ctrl, 4, a_18
+        PUTS 16, 30, s_instrument
+        lda #C_HELP             ; the keys of the panel are passive too
         ldx #9
-@g:     sta COLORRAM+10*40+30,x
-        sta COLORRAM+11*40+30,x
+@g:     sta COLORRAM+11*40+30,x
         sta COLORRAM+12*40+30,x
         sta COLORRAM+13*40+30,x
+        sta COLORRAM+14*40+30,x
+        sta COLORRAM+15*40+30,x
+        sta COLORRAM+16*40+30,x
         dex
         bpl @g
         jmp draw_kbd
@@ -1177,12 +1338,16 @@ draw_panel:
         jsr dec2
         stx SCREEN+6*40+37
         sta SCREEN+6*40+38
-        stx SCREEN+8*40+37
-        sta SCREEN+8*40+38
+        stx SCREEN+9*40+37
+        sta SCREEN+9*40+38
         lda param_val+P_OCT
         clc
         adc #$30
         sta SCREEN+7*40+38
+        lda inst_cur            ; the instrument for the notes written, 1-8
+        clc
+        adc #$31
+        sta SCREEN+8*40+38
         rts
 
 ; Put screen code A at column Y of the current row, in the colour ccol; on the
@@ -1510,6 +1675,8 @@ draw_params:
         bne @name
 
         ldx pidx
+        cpx #P_INST
+        beq @inst
         cpx #P_WAVE
         beq @wave
         cpx #P_FMODE
@@ -1532,6 +1699,12 @@ draw_params:
         inx
         cpx #15
         bne @bar
+        jmp @next
+@inst:  lda param_val+P_INST    ; shown 1-8
+        clc
+        adc #$31
+        ldy #14
+        sta (dst),y
         jmp @next
 @wave:  ldy param_val+P_WAVE
         ldx wave_off,y
@@ -1644,9 +1817,26 @@ fmode_bits:
         .byte $00, $10, $20, $40
 
 param_max:
-        .byte 3, 15, 15, 15, 15, 15, 3, 15, 15, 5
-param_default:
-        .byte 2, 0, 9, 4, 6, 8, 0, 8, 4, 3
+        .byte NINST-1, 3, 15, 15, 15, 15, 15, 3, 15, 15, 5
+param_default:                  ; (the six of the instrument are those of instrument 1)
+        .byte 0, 2, 0, 9, 4, 6, 8, 0, 8, 4, 3
+
+; The 8 instruments: waveform, attack, decay, sustain, release, pulse width.
+inst_default:
+        .byte 2, 0, 9, 4, 6, 8  ; 1  pulse
+        .byte 1, 0, 8, 6, 5, 8  ; 2  sawtooth lead
+        .byte 0, 2, 8, 8, 8, 8  ; 3  soft triangle
+        .byte 3, 0, 5, 0, 4, 8  ; 4  noise hit
+        .byte 2, 0, 6, 0, 5, 3  ; 5  thin, plucked pulse
+        .byte 2, 6, 9, 10, 9, 10 ; 6  slow wide pulse
+        .byte 1, 0, 7, 8, 4, 8  ; 7  sawtooth bass
+        .byte 0, 0, 6, 10, 5, 8 ; 8  triangle bass
+
+; ctrl + 1 ... 8: the matrix position of the keys
+digit_col:
+        .byte 7, 7, 1, 1, 2, 2, 3, 3
+digit_mask:
+        .byte $01, $08, $01, $08, $01, $08, $01, $08
 
 voice_off:
         .byte 0, 7, 14
@@ -1687,6 +1877,7 @@ name_off:
         .byte i*10
         .endrepeat
 param_names:
+        scrcode "instrument"
         scrcode "waveform  "
         scrcode "attack    "
         scrcode "decay     "
@@ -1837,6 +2028,8 @@ s_empty:
         STR s_rowp, "row"
         STR s_slash, "/"
         STR s_octave, "octave"
+        STR s_instr, "instr"
+        STR s_instrument, "instrument"
         STR s_length, "length"
         STR s_play, "> play"
         STR s_stop, "  stop"
@@ -1869,6 +2062,9 @@ s_empty:
         STR a_shorter, "shorter"
         STR k_f7, "f7"
         STR a_longer, "longer"
+        STR k_ctrl, "ctrl"
+        STR a_18, "1-8"
+        STR a_inst18, "inst 1-8"
 
 ; --- variables --------------------------------------------------------------------
 
@@ -1888,7 +2084,13 @@ repeat:     .res 1
 quit:       .res 1
 dirty:      .res 1              ; the screen needs a redraw
 patchdirty: .res 1              ; the SID needs the patch again
-ctrlbits:   .res 1              ; waveform bits of the control register
+vctrl:      .res 3              ; waveform bits of the control register of each voice
+ctrl_val:   .res 1              ; ... of the instrument being edited
+ctrlflag:   .res 1              ; CTRL is down
+inst_tab:   .res NINST*INST_SIZE ; the instruments
+inst_cur:   .res 1              ; the instrument that param_val holds
+lv:         .res 1              ; load_voice: the voice
+voff:       .res 1              ; ... and its offset in the SID
 ad_val:     .res 1
 sr_val:     .res 1
 fl:         .res 1
