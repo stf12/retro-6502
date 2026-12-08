@@ -175,6 +175,12 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · flappy: demo in VICE (plays by itself)",
+      "type": "shell",
+      "command": "make flappy-demo-run",
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",

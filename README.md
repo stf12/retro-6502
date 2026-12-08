@@ -218,24 +218,26 @@ arithmetic itself. On the C64 it is instant.
 
 ## Flappy (C64 game)
 
-A Flappy Bird style game for the C64 (PAL), written step by step. Step 1 is
-done: the bird hovers, falls under gravity, flaps and dies on the ground.
-Pipes, score and sound come next.
+A Flappy Bird style game for the C64 (PAL), written step by step.
+Done so far: the bird (step 1: gravity, flaps, death on the ground) and
+the pipes (step 2: smooth scrolling, random gaps). Collisions, score and
+sound come next.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · flappy: build* | `make flappy` | builds `build/flappy.prg` |
 | Tasks → *C64 · flappy: run in VICE* | `make flappy-run` | opens it in VICE |
+| Tasks → *C64 · flappy: demo in VICE (plays by itself)* | `make flappy-demo-run` | builds `build/flappy-demo.prg` and opens it |
 
 Flap with fire (or up) on a joystick in port 2, or with `space`;
 `run/stop` goes back to BASIC. On the real machine, copy `build/flappy.prg`
 to the Kung Fu Flash SD card and pick it from the menu.
 
-![Flappy: the bird hovering over the grass, waiting for the first flap](docs/images/flappy.png)
+![Flappy: the bird flying between scrolling pipes over grass and sand](docs/images/flappy.png)
 
-How it works (raster IRQ, 8.8 fixed-point physics, the multicolour sprite,
-reading joystick and keyboard straight from the CIA):
-[docs/flappy.md](docs/flappy.md).
+How it works (raster IRQ, 8.8 fixed-point physics, fine and coarse
+scrolling racing the beam, multicolour characters and sprite, reading
+joystick and keyboard straight from the CIA): [docs/flappy.md](docs/flappy.md).
 
 ## Apple I version
 
