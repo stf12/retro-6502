@@ -178,11 +178,38 @@ current screen, the instruments and the flags `dirty` and `redraw`.
 The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 5.1 KB: roughly
 4 KB of code, 1.1 KB of constant data (`RODATA`: tables, texts, the starting pattern and
 instruments) and 570 bytes of variables (`BSS`), 384 of them for the pattern and 48 for the
-instruments. The screen is the normal text screen at `$0400` with its colour
-RAM at `$D800`. Zero page pointers: `dst` (`$FB`) and `src` (`$FD`) for the text, `cdst` (`$F9`) for the colour RAM,
-`pp` (`$F7`) and `dpp` (`$F5`) for a row of the pattern. They are free because the KERNAL only uses
-those locations for the RS232 buffers and the keyboard decoder, and the program has taken over
-the interrupt.
+instruments. The screen is the normal text screen at `$0400` with its colour RAM at `$D800`.
+
+### Zero page pointers
+
+The 6502 has no 16-bit registers. To read or write at an address that changes at run time (a
+screen position, a row of the pattern) the program keeps the address in two consecutive bytes in
+zero page, low byte first, and uses the *indirect indexed* addressing mode:
+
+```
+lda (src),y     ; read from  (address stored in src/src+1) + Y
+sta (dst),y     ; write to   (address stored in dst/dst+1) + Y
+```
+
+This mode only works with a pointer in zero page. For example, with `dst` = `$0400` (`dst` =
+`$00`, `dst+1` = `$04`) and Y = 5, `sta (dst),y` writes to `$0405`. The routine that copies a text
+sets `src` to the string in `RODATA` and `dst` to a screen position, then loops `lda (src),y` /
+`sta (dst),y` while Y counts the characters.
+
+| Pointer | Address | Points to |
+|---|---|---|
+| `dst` | `$FB`-`$FC` | where to write on the screen (`$0400`...) |
+| `src` | `$FD`-`$FE` | the text to copy |
+| `cdst` | `$F9`-`$FA` | where to write in the colour RAM (`$D800`...) |
+| `pp` | `$F7`-`$F8` | a row of the pattern, used by the IRQ (sequencer) |
+| `dpp` | `$F5`-`$F6` | a row of the pattern, used by the drawing code |
+
+These locations are free because the KERNAL only uses them for the RS232 buffers and the
+keyboard decoder: the program does not use RS232 and has taken over the interrupt, so the KERNAL
+keyboard scan never runs. `IOINIT`, `RESTOR` and `CINT` restore the system on exit.
+
+The IRQ can interrupt the drawing code at any moment, so the two never share a pointer: `pp` is
+the IRQ's and `dpp` is the drawing's (see 2.9).
 
 `BSS` is not cleared at load: `start` sets what it needs. The pattern in RAM (`pat`, 384 bytes
 for 64 rows) is cleared at start and its first page is a copy of `pattern_init` in `RODATA`. The
@@ -362,7 +389,37 @@ own scratch bytes (`dtmp`, `dvt`, `dpoff`, `dnote`, `dinst`, `dbase`, `prr`, `rv
 `run/stop` stops the raster IRQ, silences the SID and calls the KERNAL `IOINIT`, `RESTOR` and
 `CINT` routines, then returns to BASIC.
 
-## 2.11 Testing without hardware
+## 2.11 Addresses used by the program
+
+All the hardware and system addresses are defined at the top of `sidpiano.s`. Good places to look
+them up: the *Commodore 64 Programmer's Reference Guide*, *Mapping the Commodore 64* (Sheldon
+Leemon, COMPUTE!, 1984), the C64-Wiki memory map and <https://www.pagetable.com/c64ref>, which also
+has the KERNAL ROM disassembly.
+
+| Address | Name | What the program does with it |
+|---|---|---|
+| `$0314`-`$0315` | `IRQ_VECTOR` | RAM vector the KERNAL IRQ jumps through. Set to `irq` at start, restored on exit. |
+| `$0400`-`$07E7` | `SCREEN` | Text screen, written directly. |
+| `$D400`-`$D414` | `SID` | Three voices, 7 registers each (frequency, pulse width, control, AD, SR). |
+| `$D415`-`$D416` | `SID_FCLO`, `SID_FCHI` | Filter cutoff. |
+| `$D417` | `SID_RES` | Filter resonance and voice routing. |
+| `$D418` | `SID_MODE` | Filter mode and volume. |
+| `$D011` | `VIC_CTRL1` | Bit 7 is bit 8 of the raster line: cleared, so the line is below 256. |
+| `$D012` | `VIC_RASTER` | Raster line that triggers the IRQ (250, just below the visible screen). |
+| `$D019` | `VIC_IRQFLAG` | Interrupt flags. Writing 1 to bit 0 acknowledges the raster interrupt. |
+| `$D01A` | `VIC_IRQMASK` | Enables the raster interrupt. |
+| `$D020`, `$D021` | `VIC_BORDER`, `VIC_BACKGROUND` | Both set to black. |
+| `$D800`-`$DBE7` | `COLORRAM` | Colour of each character (cursor, playing row, help lines). |
+| `$DC00` | `CIA1_PRA` | Keyboard matrix: column select, active low. |
+| `$DC01` | `CIA1_PRB` | Keyboard matrix: rows, a 0 bit is a key down. |
+| `$DC02`, `$DC03` | `CIA1_DDRA`, `CIA1_DDRB` | Port A as output, port B as input. |
+| `$DC0D` | `CIA1_ICR` | CIA1 interrupts switched off, so only the raster IRQ remains. |
+| `$E544` | `K_CLRSCR` | KERNAL: clear the screen. |
+| `$EA81` | `IRQ_EXIT` | KERNAL: pull Y, X, A and `RTI`. Jumping here skips the KERNAL keyboard scan. |
+| `$FF81`, `$FF84`, `$FF8A` | `K_CINT`, `K_IOINIT`, `K_RESTOR` | KERNAL calls that restore the system on exit. |
+| `$F5`-`$F8`, `$F9`-`$FA`, `$FB`-`$FE` | `dpp`, `pp`, `cdst`, `dst`, `src` | Zero page pointers (see 2.2). |
+
+## 2.12 Testing without hardware
 
 The program was checked in a py65 simulation with a fake CIA key matrix, a logged SID and the screen
 and colour RAM read back after each frame:
