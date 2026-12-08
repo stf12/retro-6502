@@ -6,6 +6,7 @@
 #   apple1/apple1.mk     Apple I: hello world, BASIC and programs in MAME
 #   apps/calc/calc.mk    the calculator, for Chiplab and C64
 #   apps/sidpiano/sidpiano.mk  the SID piano, C64 only
+#   apps/flappy/flappy.mk      Flappy, a game for the C64
 #   firmware/firmware.mk firmware for the ATmega32U4 MCU on Chiplab board
 #
 # Run make from this folder: all paths are relative to it.
@@ -18,6 +19,7 @@ include c64/c64.mk
 include apple1/apple1.mk
 include apps/calc/calc.mk
 include apps/sidpiano/sidpiano.mk
+include apps/flappy/flappy.mk
 include firmware/firmware.mk
 
 .DEFAULT_GOAL := all

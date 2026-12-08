@@ -14,8 +14,10 @@ apple1/      Apple I:       hello.s, apple1.cfg, apple1.mk, programs/
 lib/         library interfaces shared by all machines: gfx.inc
 apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
+  sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
+  flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
 tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator
-docs/        notes, e.g. the Chiplab programming model and the GFX chip
+docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
 
@@ -213,6 +215,27 @@ build is assembled as 6502, so a 65C02-only instruction would be an error.
 On the Chiplab each line takes roughly 10-25 s (about 1,500-3,500 cycles
 at ~170 cycles/s): turning numbers into text and back costs more than the
 arithmetic itself. On the C64 it is instant.
+
+## Flappy (C64 game)
+
+A Flappy Bird style game for the C64 (PAL), written step by step. Step 1 is
+done: the bird hovers, falls under gravity, flaps and dies on the ground.
+Pipes, score and sound come next.
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · flappy: build* | `make flappy` | builds `build/flappy.prg` |
+| Tasks → *C64 · flappy: run in VICE* | `make flappy-run` | opens it in VICE |
+
+Flap with fire (or up) on a joystick in port 2, or with `space`;
+`run/stop` goes back to BASIC. On the real machine, copy `build/flappy.prg`
+to the Kung Fu Flash SD card and pick it from the menu.
+
+![Flappy: the bird hovering over the grass, waiting for the first flap](docs/images/flappy.png)
+
+How it works (raster IRQ, 8.8 fixed-point physics, the multicolour sprite,
+reading joystick and keyboard straight from the CIA):
+[docs/flappy.md](docs/flappy.md).
 
 ## Apple I version
 
