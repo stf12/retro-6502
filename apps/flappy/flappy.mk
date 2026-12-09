@@ -3,6 +3,7 @@
 #   make flappy-run         open it in VICE
 #   make flappy-demo        build/flappy-demo.prg: plays by itself (AUTOPLAY)
 #   make flappy-demo-run    open the demo in VICE
+#   make flappy-figures     redraw the SVG figures of docs/flappy.md
 #
 # Commodore 64 only: sprites, raster IRQ, scrolling, joystick and keyboard matrix.
 
@@ -28,3 +29,10 @@ flappy-demo-run: build/flappy-demo.prg
 	$(call vice,$<)
 
 .PHONY: flappy flappy-run flappy-demo flappy-demo-run
+
+# The figures of docs/flappy.md (SVG), drawn from the data in flappy.s.
+# Only the Python standard library is needed.
+flappy-figures:
+	python3 tools/flappy_figures.py
+
+.PHONY: flappy-figures

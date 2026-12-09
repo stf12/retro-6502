@@ -1,0 +1,934 @@
+#!/usr/bin/env python3
+"""Draw the figures of docs/flappy.md as SVG files.
+
+    python3 tools/flappy_figures.py [apps/flappy/flappy.s] [-o docs/images]
+    make flappy-figures
+
+Everything that comes from the game (the characters, the bird, the tuning
+constants) is read from flappy.s, so the pictures follow the code when it
+changes. Only the Python standard library is needed.
+"""
+
+import argparse
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gfx_chip import PALETTE  # noqa: E402  (the C64 "Colodore" palette)
+
+# --- reading flappy.s ----------------------------------------------------------
+
+
+def ca65_value(expr, names):
+    """Evaluate a ca65 constant expression with the names known so far."""
+    expr = expr.strip()
+    expr = re.sub(r"\$([0-9A-Fa-f]+)", r"0x\1", expr)
+    expr = re.sub(r"%([01]+)", r"0b\1", expr)
+    expr = expr.replace("/", "//")
+    return int(eval(expr, {"__builtins__": {}}, dict(names)))
+
+
+def read_source(path):
+    text = open(path, encoding="utf-8").read()
+    lines = text.splitlines()
+    names = {}
+    for line in lines:
+        m = re.match(r"^([A-Za-z_]\w*)\s*=\s*([^;]+)", line)
+        if m:
+            try:
+                names[m.group(1)] = ca65_value(m.group(2), names)
+            except Exception:
+                pass
+
+    # our_chars: ".byte b0, ..., b7    ; code name"
+    chars = []
+    i = lines.index("our_chars:") + 1
+    while lines[i].strip().startswith(".byte"):
+        data, _, comment = lines[i].partition(";")
+        values = [int(v.strip().lstrip("$"), 16) for v in data.strip()[5:].split(",")]
+        code, _, name = comment.strip().partition(" ")
+        chars.append((int(code), name, values))
+        i += 1
+
+    # bird_frames: "ROW b0, b1, b2       ; picture"
+    frames = [[]]
+    i = lines.index("bird_frames:") + 1
+    while i < len(lines) and not lines[i].startswith("; ---"):
+        s = lines[i].strip()
+        if s.startswith("ROW"):
+            frames[-1].append([int(v.strip().lstrip("$"), 16)
+                               for v in s[3:].partition(";")[0].split(",")])
+        elif s.startswith(".res") and frames[-1]:
+            frames.append([])
+        i += 1
+    frames = [f for f in frames if f]
+    return names, chars, frames
+
+
+# --- a tiny SVG writer --------------------------------------------------------
+
+FONT = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+MONO = "Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+INK = "#2C2C2A"         # titles
+TEXT = "#5F5E5A"        # labels
+FAINT = "#B4B2A9"       # grid lines
+ACCENT = "#534AB7"      # purple, as in the other figures
+ACCENT_BG = "#EEEDFE"
+GREEN = "#0F6E56"
+GREEN_BG = "#E1F5EE"
+GREY_BG = "#F1EFE8"
+RED = "#C0392B"
+
+
+def hexrgb(c):
+    if isinstance(c, int):
+        c = PALETTE[c]
+    return "#%02X%02X%02X" % c
+
+
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+class Svg:
+    def __init__(self, w, h, title, crisp=False):
+        self.w, self.h = w, h
+        self.crisp = crisp
+        self.parts = [f'<title>{esc(title)}</title>',
+                      '<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" '
+                      'markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+                      f'<path d="M2 1L8 5L2 9" fill="none" stroke="{TEXT}" stroke-width="1.5" '
+                      'stroke-linecap="round" stroke-linejoin="round"/></marker>'
+                      '<marker id="r" viewBox="0 0 10 10" refX="8" refY="5" '
+                      'markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
+                      f'<path d="M2 1L8 5L2 9" fill="none" stroke="{RED}" stroke-width="1.5" '
+                      'stroke-linecap="round" stroke-linejoin="round"/></marker>'
+                      '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" '
+                      'patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" '
+                      'fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" '
+                      'stroke-width="3"/></pattern></defs>',
+                      f'<rect width="{w}" height="{h}" fill="#ffffff"/>']
+
+    def rect(self, x, y, w, h, fill="none", stroke=None, sw=0.6, rx=0, extra=""):
+        s = f' stroke="{stroke}" stroke-width="{sw}"' if stroke else ""
+        r = f' rx="{rx}"' if rx else ""
+        self.parts.append(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}"{r} '
+                          f'fill="{fill}"{s}{extra}/>')
+
+    def line(self, x1, y1, x2, y2, stroke=TEXT, sw=1, dash=None, arrow=None):
+        d = f' stroke-dasharray="{dash}"' if dash else ""
+        a = f' marker-end="url(#{arrow})"' if arrow else ""
+        self.parts.append(f'<line x1="{x1:g}" y1="{y1:g}" x2="{x2:g}" y2="{y2:g}" '
+                          f'stroke="{stroke}" stroke-width="{sw}"{d}{a}/>')
+
+    def path(self, d, stroke=TEXT, sw=1, fill="none", dash=None, arrow=None, extra=""):
+        ds = f' stroke-dasharray="{dash}"' if dash else ""
+        a = f' marker-end="url(#{arrow})"' if arrow else ""
+        self.parts.append(f'<path d="{d}" fill="{fill}" stroke="{stroke}" '
+                          f'stroke-width="{sw}"{ds}{a}{extra}/>')
+
+    def text(self, x, y, s, size=12, fill=TEXT, anchor="start", weight=None, mono=False,
+             rotate=None):
+        w = f' font-weight="{weight}"' if weight else ""
+        f = f' font-family="{MONO}"' if mono else ""
+        r = f' transform="rotate({rotate} {x:g} {y:g})"' if rotate else ""
+        self.parts.append(f'<text x="{x:g}" y="{y:g}" font-size="{size}" fill="{fill}" '
+                          f'text-anchor="{anchor}"{w}{f}{r}>{esc(s)}</text>')
+
+    def box(self, x, y, w, h, title, sub=None, kind="grey"):
+        fill, stroke, ink = {"grey": (GREY_BG, TEXT, "#444441"),
+                             "accent": (ACCENT_BG, ACCENT, "#3C3489"),
+                             "green": (GREEN_BG, GREEN, "#085041")}[kind]
+        self.rect(x, y, w, h, fill, stroke, rx=8)
+        if sub:
+            self.text(x + w / 2, y + h / 2 - 3, title, 14, ink, "middle", 500)
+            for k, s in enumerate(sub if isinstance(sub, list) else [sub]):
+                self.text(x + w / 2, y + h / 2 + 14 + 15 * k, s, 12, TEXT, "middle")
+        else:
+            self.text(x + w / 2, y + h / 2 + 5, title, 14, ink, "middle", 500)
+
+    def save(self, path):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" '
+                    f'height="{self.h}" viewBox="0 0 {self.w} {self.h}" '
+                    f'font-family="{FONT}"'
+                    + (' shape-rendering="crispEdges"' if self.crisp else "") + '>\n')
+            f.write("\n".join(self.parts))
+            f.write("\n</svg>\n")
+        print("wrote", path)
+
+
+# --- C64 pixels -----------------------------------------------------------------
+
+# Multicolour characters: bit pairs -> colour (the colour RAM gives %11).
+def char_colours(names, colour_ram):
+    return {0: names["C_SKY"], 1: names["C_LGREEN"], 2: names["C_GREEN"],
+            3: colour_ram & 7}
+
+
+def mc_pixels(byte):
+    return [(byte >> s) & 3 for s in (6, 4, 2, 0)]
+
+
+def draw_mc_char(svg, x, y, data, colours, pw, ph, grid=True):
+    """A multicolour character: 4 x 8 pixels, each pw x ph."""
+    for r, byte in enumerate(data):
+        for c, p in enumerate(mc_pixels(byte)):
+            svg.rect(x + c * pw, y + r * ph, pw, ph, hexrgb(colours[p]))
+    if grid:
+        for c in range(5):
+            svg.line(x + c * pw, y, x + c * pw, y + 8 * ph, "#ffffff", 0.6)
+        for r in range(9):
+            svg.line(x, y + r * ph, x + 4 * pw, y + r * ph, "#ffffff", 0.6)
+
+
+def draw_hires_char(svg, x, y, data, fg, bg, pw, ph, grid=True):
+    for r, byte in enumerate(data):
+        for c in range(8):
+            on = (byte >> (7 - c)) & 1
+            svg.rect(x + c * pw, y + r * ph, pw, ph, hexrgb(fg if on else bg))
+    if grid:
+        for c in range(9):
+            svg.line(x + c * pw, y, x + c * pw, y + 8 * ph, "#ffffff", 0.6)
+        for r in range(9):
+            svg.line(x, y + r * ph, x + 8 * pw, y + r * ph, "#ffffff", 0.6)
+
+
+def swatch(svg, x, y, colour, label, sub):
+    svg.rect(x, y, 22, 22, hexrgb(colour), TEXT, 0.6, 3)
+    svg.text(x + 30, y + 10, label, 12, INK, weight=500, mono=True)
+    svg.text(x + 30, y + 24, sub, 11, TEXT)
+
+
+# --- figures ----------------------------------------------------------------------
+
+
+def fig_charset(names, chars, out):
+    """Our 8 characters, enlarged, with their bytes."""
+    svg = Svg(680, 580, "Flappy's own characters, from screen code 64", crisp=True)
+    svg.text(30, 30, "Our characters (screen codes 64-71), enlarged", 15, INK, weight=500)
+    svg.text(30, 48, "Multicolour: 4 double-width pixels per row, 2 bits each. "
+                     "The sand is a normal hires character.", 12)
+    pipe = char_colours(names, names["C_PIPE"])
+    pw, ph = 18, 9          # a multicolour pixel is twice as wide as it is tall
+    for k, (code, name, data) in enumerate(chars):
+        col, row = k % 4, k // 4
+        x, y = 30 + col * 160, 70 + row * 150
+        if code == names["CH_SAND"]:
+            draw_hires_char(svg, x, y, data, names["C_YELLOW"], names["C_SKY"], pw // 2, ph)
+        else:
+            draw_mc_char(svg, x, y, data, pipe, pw, ph)
+        for r, byte in enumerate(data):
+            svg.text(x + 4 * pw + 6, y + r * ph + 7.5, f"${byte:02X}", 9, TEXT, mono=True)
+        svg.text(x, y + 8 * ph + 18, f"{code}  {name}", 12, INK, weight=500)
+        bits = "multicolour" if code != names["CH_SAND"] else "hires"
+        svg.text(x, y + 8 * ph + 33, bits, 11)
+
+    # how one byte becomes four pixels
+    y = 400
+    svg.text(30, y, "One row of “body left”: one byte, four pixels", 14, INK, weight=500)
+    byte = chars[0][2][0]
+    bits = f"{byte:08b}"
+    for k in range(4):
+        x = 30 + k * 70
+        svg.rect(x, y + 14, 62, 26, GREY_BG, TEXT, 0.6, 4)
+        svg.text(x + 31, y + 32, "%" + bits[2 * k:2 * k + 2], 13, INK, "middle", mono=True)
+        p = int(bits[2 * k:2 * k + 2], 2)
+        svg.line(x + 31, y + 42, x + 31, y + 56, TEXT, 1, arrow="a")
+        svg.rect(x + 4, y + 60, 54, 26, hexrgb(pipe[p]), TEXT, 0.6)
+    svg.text(320, y + 32, f"${byte:02X} = %{bits}", 13, INK, mono=True)
+    svg.text(320, y + 52, "each pair of bits picks one of four colours;", 12)
+    svg.text(320, y + 68, "the pixel is two screen pixels wide", 12)
+
+    y = 510
+    swatch(svg, 30, y, names["C_SKY"], "%00", "$D021 background (sky)")
+    swatch(svg, 200, y, names["C_LGREEN"], "%01", "$D022 light green")
+    swatch(svg, 350, y, names["C_GREEN"], "%10", "$D023 green")
+    swatch(svg, 480, y, names["C_PIPE"] & 7, "%11", "colour RAM: 8 = MC + black")
+    svg.save(os.path.join(out, "flappy-charset.svg"))
+
+
+def fig_pipe(names, chars, out):
+    """How the characters make one pipe column, and the column sequence."""
+    rows = names["PLAY_ROWS"]
+    gap_top, gap = 7, names["GAP_ROWS"]
+    cell = 24
+    svg = Svg(680, 120 + rows * cell + 160, "How the characters make a pipe", crisp=True)
+    svg.text(30, 30, "A pipe on screen: 3 columns × 21 rows of characters", 15, INK, weight=500)
+    svg.text(30, 48, f"Example with gap_top = {gap_top}. Dashed lines: character cells; "
+                     "numbers: screen codes.", 12)
+    by_code = {c: d for c, _, d in chars}
+    colours = char_colours(names, names["C_PIPE"])
+    x0, y0 = 200, 70
+    body, cap = names["CH_BODY"], names["CH_CAP"]
+    for r in range(rows):
+        for c in range(3):
+            x, y = x0 + c * cell, y0 + r * cell
+            if gap_top <= r < gap_top + gap:
+                code = None
+                svg.rect(x, y, cell, cell, hexrgb(names["C_SKY"]))
+            else:
+                code = (cap if r in (gap_top - 1, gap_top + gap) else body) + c
+                draw_mc_char(svg, x, y, by_code[code], colours, cell / 4, cell / 8, grid=False)
+            svg.rect(x, y, cell, cell, "none", "#ffffff", 1,
+                     extra=' stroke-dasharray="2 2" stroke-opacity="0.8"')
+        svg.text(x0 - 10, y0 + r * cell + 15, r, 11, TEXT, "end")
+    svg.text(x0 - 10, y0 - 8, "row", 11, TEXT, "end")
+    for c in range(3):
+        svg.text(x0 + c * cell + cell / 2, y0 - 8, "LMR"[c], 11, TEXT, "middle")
+
+    # the codes of each kind of row
+    xc = x0 + 3 * cell + 10
+    for r in (0, gap_top - 1, gap_top + gap):
+        first = cap if r in (gap_top - 1, gap_top + gap) else body
+        svg.text(xc, y0 + r * cell + 16, f"{first} {first + 1} {first + 2}", 10, INK,
+                 mono=True)
+
+    # right-hand labels
+    xl = x0 + 3 * cell + 96
+
+    def brace(r0, r1, label, sub=None, colour=TEXT):
+        ya, yb = y0 + r0 * cell + 3, y0 + (r1 + 1) * cell - 3
+        svg.path(f"M{xl} {ya} h6 V{yb} h-6", colour, 1)
+        svg.text(xl + 14, (ya + yb) / 2 + (0 if sub else 4), label, 12, INK, weight=500)
+        if sub:
+            svg.text(xl + 14, (ya + yb) / 2 + 16, sub, 11)
+
+    brace(0, gap_top - 2, "body of the top pipe")
+    brace(gap_top - 1, gap_top - 1, "end: row gap_top − 1")
+    brace(gap_top, gap_top + gap - 1, f"the gap: GAP_ROWS = {gap} rows",
+          f"{gap * 8} pixels of sky; the bird is {names['BIRD_H']}")
+    brace(gap_top + gap, gap_top + gap, f"end: row gap_top + {gap}")
+    brace(gap_top + gap + 1, rows - 1, "body of the bottom pipe")
+    svg.text(30, y0 + 14, "next_column fills", 11)
+    svg.text(30, y0 + 28, "colbuf (21 bytes)", 11)
+    svg.text(30, y0 + 42, "with one of these", 11)
+    svg.text(30, y0 + 56, "columns at a time:", 11)
+    svg.text(30, y0 + 76, "1. all body", 11)
+    svg.text(30, y0 + 90, "2. the two ends", 11)
+    svg.text(30, y0 + 104, "3. the gap: spaces", 11)
+
+    # the sequence of columns
+    y = y0 + rows * cell + 40
+    svg.text(30, y, "The columns that enter on the right, one per coarse scroll", 14, INK,
+             weight=500)
+    seq = (["sky"] * names["FIRST_PIPE"] + ["L", "M", "R"] + ["sky"] * names["PIPE_SPACE"]
+           + ["L", "M", "R"] + ["sky"] * 3)
+    w = 600 / len(seq)
+    for k, s in enumerate(seq):
+        x = 30 + k * w
+        fill = hexrgb(names["C_SKY"]) if s == "sky" else hexrgb(names["C_GREEN"])
+        svg.rect(x, y + 14, w - 2, 26, fill, TEXT, 0.5, 2)
+        if s != "sky":
+            svg.text(x + w / 2 - 1, y + 32, s, 11, "#ffffff", "middle", 600)
+
+    def span(k0, k1, label, level):
+        xa, xb = 30 + k0 * w, 30 + (k1 + 1) * w - 2
+        yy = y + 48 + level * 30
+        svg.path(f"M{xa} {yy} v6 H{xb} v-6", TEXT, 1)
+        svg.text((xa + xb) / 2, yy + 20, label, 11, TEXT, "middle")
+
+    f, s = names["FIRST_PIPE"], names["PIPE_SPACE"]
+    span(0, f - 1, f"FIRST_PIPE = {f}", 0)
+    span(f, f + 2, "pipe_part 0, 1, 2", 1)
+    span(f + 3, f + 2 + s, f"PIPE_SPACE = {s}: pipe_wait counts down", 0)
+    span(f + 3 + s, f + 5 + s, "a new pipe", 1)
+    svg.text(30, y + 128, "new pipe = new random gap_top (between "
+             f"{names['GAP_MIN']} and {names['GAP_MAX']})", 11)
+    svg.save(os.path.join(out, "flappy-pipe.svg"))
+
+
+def fig_sprite(names, frames, out):
+    """The two frames of the bird, enlarged."""
+    svg = Svg(680, 390, "The bird sprite, two frames", crisp=True)
+    svg.text(30, 30, "The bird: sprite 0, multicolour, 12 × 9 pixels, each row stored twice",
+             15, INK, weight=500)
+    svg.text(30, 48, "A sprite row is 3 bytes = 12 double-width pixels. Dashed lines "
+                     "separate a row from its stored copy.", 12)
+    colours = {0: None, 1: names["C_BLACK"], 2: names["C_YELLOW"], 3: names["C_ORANGE"]}
+    u = 8           # one screen pixel; a multicolour pixel is 2u wide and u tall
+
+    def pixels(row):
+        out = []
+        for b in row:
+            out += mc_pixels(b)
+        return out
+
+    for f, frame in enumerate(frames):
+        x0, y0 = 30 + f * 340, 84
+        svg.text(x0, y0 - 10, ("frame 0: wing up", "frame 1: wing down")[f] +
+                 f"  (pointer ${names['SPRBASE'] + f:02X})", 12, INK, weight=500)
+        n = len(frame)
+        svg.rect(x0, y0, 24 * u, 2 * n * u, "#FAFAF7", FAINT, 0.6)
+        for r, row in enumerate(frame):
+            for c, p in enumerate(pixels(row)):
+                if colours[p] is not None:
+                    svg.rect(x0 + 2 * c * u, y0 + 2 * r * u, 2 * u, 2 * u, hexrgb(colours[p]))
+            svg.line(x0, y0 + (2 * r + 1) * u, x0 + 24 * u, y0 + (2 * r + 1) * u,
+                     "#ffffff", 0.6, "2 2")
+            svg.text(x0 + 24 * u + 8, y0 + 2 * r * u + 12,
+                     " ".join(f"${b:02X}" for b in row), 10, TEXT, mono=True)
+        for c in range(13):
+            svg.line(x0 + 2 * c * u, y0, x0 + 2 * c * u, y0 + 2 * n * u, "#ffffff", 0.4)
+        # real size, enlarged 2x
+        ax, ay = x0, y0 + 2 * n * u + 34
+        svg.text(ax, ay - 8, "2 × real size (24 × 18 screen pixels)", 10)
+        svg.rect(ax, ay, 24 * 2 + 16, 18 * 2 + 12, hexrgb(names["C_SKY"]))
+        for r, row in enumerate(frame):
+            for c, p in enumerate(pixels(row)):
+                if colours[p] is not None:
+                    svg.rect(ax + 8 + c * 4, ay + 6 + r * 4, 4, 4, hexrgb(colours[p]))
+    y = 340
+    svg.text(30, y - 10, "Bits → colour (multicolour sprite)", 12, INK, weight=500)
+    swatch(svg, 30, y, names["C_SKY"], "%00", "transparent")
+    swatch(svg, 170, y, names["C_BLACK"], "%01", "$D025, all sprites")
+    swatch(svg, 330, y, names["C_YELLOW"], "%10", "$D027, sprite 0")
+    swatch(svg, 490, y, names["C_ORANGE"], "%11", "$D026, all sprites")
+    svg.save(os.path.join(out, "flappy-sprite.svg"))
+
+
+def draw_strip(svg, names, chars, x0, y0, scale, xscroll, first_col, pipe_col, ncols,
+               label_cols=True, xmax=None):
+    """A row of characters as the VIC shows it: column c at x = 8c + xscroll."""
+    by_code = {c: d for c, _, d in chars}
+    colours = char_colours(names, names["C_PIPE"])
+    h = 8 * scale
+    for k in range(ncols + 1):
+        col = first_col + k
+        x = x0 + (8 * k + xscroll) * scale
+        part = col - pipe_col
+        if 0 <= part < 3:
+            draw_mc_char(svg, x, y0, by_code[names["CH_BODY"] + part], colours,
+                         2 * scale, scale, grid=False)
+        else:
+            svg.rect(x, y0, 8 * scale, h, hexrgb(names["C_SKY"]))
+        svg.rect(x, y0, 8 * scale, h, "none", "#ffffff", 0.6,
+                 extra=' stroke-dasharray="2 2"')
+        if label_cols and (xmax is None or x + 4 * scale < xmax - 6):
+            svg.text(x + 4 * scale, y0 + h + 12, col, 10, TEXT, "middle", mono=True)
+
+
+def fig_fine_scroll(names, chars, out):
+    """Six frames of scrolling, fine and coarse."""
+    sp = names["SPEED"]
+    scale = 4
+    ncols = 11
+    panel = 92
+    frames = 7
+    svg = Svg(680, 80 + frames * panel + 20, "Fine and coarse scrolling, frame by frame")
+    svg.text(30, 30, f"Scrolling {sp} pixels per frame: what the VIC-II shows", 15, INK,
+             weight=500)
+    svg.text(30, 48, "One row of characters near the left edge. Numbers under the cells: "
+                     "column in screen memory.", 12)
+    x0 = 130
+    left_hidden = 7               # the 38 column border covers 7 more pixels on the left
+    xs, shifts = 0, 0
+    pipe_col0 = 4                 # memory column of the pipe in the first frame
+    xpix_first = None
+    for f in range(frames):
+        y0 = 74 + f * panel
+        if f > 0:
+            xs -= sp
+            if xs < 0:
+                xs += 8
+                shifts += 1
+        shifted = f > 0 and xs == 8 - sp
+        pipe_col = pipe_col0 - shifts
+        # what screen x the pipe's left edge is at
+        xpix = 8 * pipe_col + xs
+        if xpix_first is None:
+            xpix_first = xpix
+        svg.text(30, y0 + 14, f"frame {f + 1}", 13, INK, weight=500)
+        svg.text(30, y0 + 30, f"$D016: {xs}", 12, mono=True)
+        if shifted:
+            svg.text(30, y0 + 46, "+ coarse scroll", 11, RED, weight=600)
+        # clip the strip to the 40-column area
+        svg.parts.append(f'<clipPath id="c{f}"><rect x="{x0}" y="{y0}" '
+                         f'width="{ncols * 8 * scale}" height="{8 * scale + 16}"/></clipPath>'
+                         f'<g clip-path="url(#c{f})">')
+        draw_strip(svg, names, chars, x0, y0, scale, xs, 0, pipe_col, ncols, label_cols=False)
+        svg.parts.append("</g>")
+        for k in range(ncols + 1):
+            lx = x0 + (8 * k + xs + 4) * scale
+            if lx < x0 + ncols * 8 * scale - 6:
+                svg.text(lx, y0 + 8 * scale + 12, k, 10, TEXT, "middle", mono=True)
+        # the border of the 38 column mode
+        svg.rect(x0, y0, left_hidden * scale, 8 * scale, "url(#hatch)")
+        svg.rect(x0 - 26, y0, 26, 8 * scale, hexrgb(0))
+        # marker at the pipe's left edge
+        mx = x0 + xpix * scale
+        svg.line(mx, y0 - 6, mx, y0 + 8 * scale + 2, RED, 1.5)
+        svg.text(mx + 4, y0 - 6, f"x = {xpix}", 10, RED)
+        if f > 0:
+            pmx = x0 + (xpix + sp) * scale
+            svg.line(pmx, y0 + 8 * scale / 2, mx + 3, y0 + 8 * scale / 2, RED, 1, arrow="r")
+    # notes on the right
+    nx = x0 + ncols * 8 * scale + 14
+    svg.text(nx, 90, "red line: left edge of", 11, RED)
+    svg.text(nx, 104, "the pipe column; it moves", 11, RED)
+    svg.text(nx, 118, f"{sp} pixels every frame", 11, RED)
+    svg.text(nx, 74 + 3 * panel + 10, "hatched: hidden by", 11)
+    svg.text(nx, 74 + 3 * panel + 24, "the border in 38", 11)
+    svg.text(nx, 74 + 3 * panel + 38, "column mode", 11)
+    for k, t in enumerate(("coarse scroll: the", "screen jumps 8 pixels",
+                           "right and the characters", "move one column left:",
+                           f"−{sp} pixels in all")):
+        svg.text(nx, 74 + panel + 6 + 14 * k, t, 11, RED)
+    svg.save(os.path.join(out, "flappy-fine-scroll.svg"))
+
+
+def fig_coarse_scroll(names, chars, out):
+    """shift_playfield on one row of screen memory."""
+    svg = Svg(680, 360, "The coarse scroll in screen memory")
+    svg.text(30, 30, "Coarse scroll: one row of screen memory before and after "
+                     "shift_playfield", 15, INK, weight=500)
+    svg.text(30, 48, "Rows 0-20 are all moved the same way; the ground rows are not "
+                     "touched.", 12)
+    cols = [0, 1, 2, 3, 4, 5, None, 35, 36, 37, 38, 39]   # fits in 680 pixels
+    content_before = {0: "·", 1: "·", 2: "64", 3: "65", 4: "66", 5: "·",
+                      35: "·", 36: "·", 37: "64", 38: "65", 39: "66"}
+    w, h = 42, 34
+    x0 = 76
+
+    def cx(k):
+        return x0 + k * (w + 6)
+
+    def row(y, content, title):
+        svg.text(30, y + 22, title, 12, INK, "middle", 500, rotate=None)
+        for k, c in enumerate(cols):
+            if c is None:
+                svg.text(cx(k) + w / 2, y + 22, "…", 16, TEXT, "middle")
+                continue
+            hidden = c in (0, 39)
+            v = content.get(c, "·")
+            fill = hexrgb(names["C_GREEN"]) if v != "·" else hexrgb(names["C_SKY"])
+            svg.rect(cx(k), y, w, h, fill, TEXT, 0.6, 3)
+            if hidden:
+                svg.rect(cx(k), y, w, h, "url(#hatch)", rx=3)
+            svg.text(cx(k) + w / 2, y + 22, v, 12, "#ffffff" if v != "·" else INK, "middle",
+                     600, mono=True)
+            svg.text(cx(k) + w / 2, y - 6, c, 10, TEXT, "middle", mono=True)
+
+    y1, y2 = 90, 200
+    svg.text(cx(0) - 12, y1 + 22, "before", 12, INK, "end", 500)
+    svg.text(cx(0) - 12, y2 + 22, "after", 12, INK, "end", 500)
+    row(y1, content_before, "")
+    after = {}
+    for c in range(39):
+        after[c] = content_before.get(c + 1, "·")
+    after[39] = "colbuf"
+    row(y2, {k: v for k, v in after.items() if k != 39}, "")
+    # column 39 after: from colbuf
+    k39 = cols.index(39)
+    svg.rect(cx(k39), y2, w, h, hexrgb(names["C_SKY"]), RED, 1.2, 3)
+    svg.rect(cx(k39), y2, w, h, "url(#hatch)", rx=3)
+    svg.text(cx(k39) + w / 2, y2 + 22, "new", 11, "#ffffff", "middle", 600)
+    # arrows: column c+1 -> c
+    for k, c in enumerate(cols):
+        if c is None or c == 0:
+            continue
+        if cols[k - 1] is None:
+            continue
+        svg.line(cx(k) + w / 2, y1 + h + 4, cx(k - 1) + w / 2 + 4, y2 - 14, TEXT, 0.9,
+                 arrow="a")
+    svg.text(cx(0) + w / 2, y1 + h + 22, "lost", 10, RED, "middle")
+    # colbuf box
+    bx, by = cx(k39) - 60 + w / 2, y2 + h + 30
+    svg.rect(bx, by, 104, 30, ACCENT_BG, ACCENT, 0.8, 4)
+    svg.text(bx + 52, by + 19, "colbuf[row]", 12, "#3C3489", "middle", 500, mono=True)
+    svg.line(cx(k39) + w / 2, by - 2, cx(k39) + w / 2, y2 + h + 4, ACCENT, 1.2, arrow="a")
+    svg.text(30, 316, "lda SCREEN + row*40 + 1,x  /  sta SCREEN + row*40,x   for x = 0..38, "
+                      "then column 39 ← colbuf", 11, INK, mono=True)
+    svg.text(30, 336, "Hatched: columns 0 and 39 are under the border (38 columns), so the "
+                      "change at the edges is never seen.", 11)
+    svg.save(os.path.join(out, "flappy-coarse-scroll.svg"))
+
+
+# --- the race against the beam ---------------------------------------------------
+
+LINES = 312             # PAL
+CYCLES = 63             # per line
+IRQ_LINE = 250
+FIRST_BADLINE = 0x33    # 51: first line of character row 0
+BADLINE_STEAL = 40
+
+
+def row_copy_cycles(names, row):
+    """Exact cycles of one unrolled row copy in shift_playfield."""
+    base = names["SCREEN"] + row * 40 + 1
+    total = 2                                       # ldx #0
+    for x in range(39):
+        cross = 1 if (base & 0xFF) + x > 0xFF else 0
+        total += 4 + cross + 5 + 2 + 2 + 3          # lda abs,x / sta abs,x / inx / cpx / bne
+    return total - 1                                # the last bne is not taken
+
+
+def race(names, start=110):
+    """For each row: (line when its copy is done, line when the beam starts it),
+    in lines after IRQ_LINE. The CPU loses BADLINE_STEAL cycles on bad lines."""
+    rows = names["PLAY_ROWS"]
+    work = [row_copy_cycles(names, r) for r in range(rows)]
+    done = []
+    line, used = 0, start               # line counted from IRQ_LINE, cycles used in it
+    for w in work:
+        while w > 0:
+            raster = (IRQ_LINE + line) % LINES
+            avail = CYCLES
+            if FIRST_BADLINE <= raster < FIRST_BADLINE + 200 and (raster - FIRST_BADLINE) % 8 == 0:
+                avail -= BADLINE_STEAL
+            take = min(w, avail - used)
+            w -= take
+            used += take
+            if used >= avail:
+                line, used = line + 1, 0
+        done.append(line + used / CYCLES)
+    beam = [(LINES - IRQ_LINE) + FIRST_BADLINE + 8 * r for r in range(rows)]
+    return done, beam, sum(work)
+
+
+def fig_beam_race(names, out):
+    done, beam, total = race(names)
+    rows = len(done)
+    svg = Svg(680, 470, "The coarse scroll racing the raster beam")
+    svg.text(30, 30, "Racing the beam: the copy of each row is ready before the VIC-II "
+                     "draws it", 15, INK, weight=500)
+    svg.text(30, 48, f"shift_playfield starts at raster line {IRQ_LINE}; {total:,} cycles "
+                     "of copying; 63 cycles per line, 40 lost on each bad line.", 12)
+    x0, y0, pw, ph = 80, 80, 540, 320
+    tmax = 300
+    sx = pw / tmax
+    sy = ph / rows
+
+    def X(t):
+        return x0 + t * sx
+
+    def Y(r):
+        return y0 + r * sy
+
+    # background bands: border / display
+    disp0 = LINES - IRQ_LINE + FIRST_BADLINE
+    svg.rect(X(0), y0, X(disp0) - X(0), ph, GREY_BG)
+    svg.text(X(disp0 / 2), y0 + ph + 34, "bottom + top border (no picture)", 11, TEXT,
+             "middle")
+    svg.text(X(disp0 + (tmax - disp0) / 2), y0 + ph + 34, "the VIC-II draws rows 0-20",
+             11, TEXT, "middle")
+    # axes
+    svg.rect(x0, y0, pw, ph, "none", TEXT, 0.6)
+    for raster in (250, 280, 311, 51, 100, 150, 200, 230):
+        t = (raster - IRQ_LINE) % LINES
+        if t > tmax:
+            continue
+        svg.line(X(t), y0 + ph, X(t), y0 + ph + 4, TEXT, 0.8)
+        svg.text(X(t), y0 + ph + 16, raster, 10, TEXT, "middle", mono=True)
+    wrap = LINES - IRQ_LINE
+    svg.line(X(wrap), y0, X(wrap), y0 + ph, FAINT, 0.8, "3 3")
+    svg.text(X(wrap) + 3, y0 + ph - 6, "312 = 0", 10)
+    svg.line(X(disp0), y0, X(disp0), y0 + ph, FAINT, 0.8, "3 3")
+    svg.text(x0 + pw / 2, y0 + ph + 52, "raster line", 12, INK, "middle")
+    for r in range(0, rows, 4):
+        svg.text(x0 - 8, Y(r) + sy / 2 + 4, r, 10, TEXT, "end", mono=True)
+    svg.text(x0 - 40, y0 + ph / 2, "screen row", 12, INK, "middle", rotate=-90)
+    # the two curves
+    pts_c = " ".join(f"{X(t):.1f},{Y(r) + sy / 2:.1f}" for r, t in enumerate(done))
+    pts_b = " ".join(f"{X(t):.1f},{Y(r) + sy / 2:.1f}" for r, t in enumerate(beam))
+    poly = pts_c + " " + " ".join(reversed(pts_b.split()))
+    svg.parts.append(f'<polygon points="{poly}" fill="{GREEN_BG}"/>')
+    svg.parts.append(f'<polyline points="{pts_c}" fill="none" stroke="{ACCENT}" '
+                     'stroke-width="2"/>')
+    svg.parts.append(f'<polyline points="{pts_b}" fill="none" stroke="{RED}" '
+                     'stroke-width="2"/>')
+    for r in (0, rows - 1):
+        svg.line(X(done[r]), Y(r) + sy / 2, X(beam[r]), Y(r) + sy / 2, GREEN, 1, arrow="a")
+        svg.text((X(done[r]) + X(beam[r])) / 2, Y(r) + sy / 2 + (16 if r == 0 else -5),
+                 f"{beam[r] - done[r]:.0f} lines ahead", 11, GREEN, "middle", 600)
+    # legend
+    lx, ly = x0 + pw - 250, y0 + 26
+    svg.rect(lx - 6, ly - 14, 250, 50, "#ffffff", FAINT, 0.6, 4)
+    svg.line(lx, ly, lx + 24, ly, ACCENT, 2)
+    svg.text(lx + 30, ly + 4, "row copied (shift_playfield)", 11, INK)
+    svg.line(lx, ly + 20, lx + 24, ly + 20, RED, 2)
+    svg.text(lx + 30, ly + 24, "beam starts drawing the row", 11, INK)
+    svg.save(os.path.join(out, "flappy-beam-race.svg"))
+    return done, beam, total
+
+
+def fig_frame_budget(names, total, out):
+    """Cycles per frame over 8 frames."""
+    other = 280                 # bird, controls, sprite: measured in the py65 simulator
+    shift_frame = 110 + total + 21 * 8 + 150 + other
+    budget = LINES * CYCLES
+    svg = Svg(680, 300, "Cycles per frame")
+    svg.text(30, 30, "CPU time per frame while flying", 15, INK, weight=500)
+    svg.text(30, 48, f"A PAL frame has {budget:,} cycles. One frame in four does the "
+                     "coarse scroll.", 12)
+    x0, y0, pw, ph = 90, 70, 540, 170
+    sy = ph / budget
+    svg.rect(x0, y0, pw, ph, "none", FAINT, 0.6)
+    for v in (0, 5000, 10000, 15000, budget):
+        y = y0 + ph - v * sy
+        svg.line(x0 - 4, y, x0, y, TEXT, 0.8)
+        svg.text(x0 - 8, y + 4, f"{v:,}", 10, TEXT, "end", mono=True)
+    svg.line(x0, y0, x0 + pw, y0, RED, 1, "4 3")
+    svg.text(x0 + pw - 4, y0 - 5, "one frame", 10, RED, "end")
+    bw = pw / 8
+    xs = 0
+    for f in range(8):
+        xs -= names["SPEED"]
+        coarse = xs < 0
+        if coarse:
+            xs += 8
+        v = shift_frame if coarse else other
+        x = x0 + f * bw + 12
+        svg.rect(x, y0 + ph - v * sy, bw - 24, max(v * sy, 1.5),
+                 ACCENT if coarse else GREEN, rx=2)
+        shown = round(v, -3) if v > 5000 else v
+        svg.text(x + (bw - 24) / 2, y0 + ph - v * sy - 6, f"~{shown:,}", 10, INK, "middle")
+        svg.text(x + (bw - 24) / 2, y0 + ph + 16, f"$D016={xs}", 10, TEXT, "middle", mono=True)
+    svg.rect(x0, y0 + ph + 30, 14, 14, ACCENT, rx=2)
+    svg.text(x0 + 20, y0 + ph + 41, "coarse scroll + bird", 11, INK)
+    svg.rect(x0 + 180, y0 + ph + 30, 14, 14, GREEN, rx=2)
+    svg.text(x0 + 200, y0 + ph + 41, "fine scroll + bird only", 11, INK)
+    svg.save(os.path.join(out, "flappy-frame-budget.svg"))
+
+
+# --- physics ----------------------------------------------------------------------
+
+
+def s16(v):
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def simulate_flight(names, flaps, frames):
+    y = names["Y_START"] << 8
+    vel = 0
+    out = []
+    for f in range(frames):
+        if f in flaps:
+            vel = s16(names["FLAP_VEL"])
+        vel += names["GRAVITY"]
+        if vel >= 0 and (vel >> 8) >= names["MAX_FALL"]:
+            vel = names["MAX_FALL"] << 8
+        y += vel
+        if (y >> 8) < names["Y_TOP"]:
+            y, vel = names["Y_TOP"] << 8, 0
+        if (y >> 8) >= names["Y_DEAD"]:
+            y = names["Y_DEAD"] << 8
+            out.append((f, y / 256, vel / 256))
+            break
+        out.append((f, y / 256, vel / 256))
+    return out
+
+
+def fig_flight(names, out):
+    flaps = [0, 30, 50]
+    track = simulate_flight(names, flaps, 160)
+    svg = Svg(680, 430, "The bird's flight: height over time")
+    svg.text(30, 30, "Flight in 8.8 fixed point: three flaps, then a fall to the ground",
+             15, INK, weight=500)
+    g = names["GRAVITY"] / 256
+    fv = s16(names["FLAP_VEL"]) / 256
+    svg.text(30, 48, f"GRAVITY = ${names['GRAVITY']:04X} = {g:.3f} px/frame², "
+                     f"FLAP_VEL = ${names['FLAP_VEL']:04X} = {fv} px/frame, "
+                     f"MAX_FALL = {names['MAX_FALL']} px/frame", 12, mono=False)
+    x0, y0, pw, ph = 80, 74, 560, 270
+    fmax = track[-1][0] + 5
+    ytop, ybot = names["Y_TOP"] - 5, names["Y_DEAD"] + 18 + 6
+    sx = pw / fmax
+    sy = ph / (ybot - ytop)
+
+    def X(f):
+        return x0 + f * sx
+
+    def Y(y):
+        return y0 + (y - ytop) * sy
+
+    svg.rect(x0, y0, pw, ph, hexrgb(names["C_SKY"]), None)
+    gy = Y(names["GROUND_Y"])
+    svg.rect(x0, gy, pw, y0 + ph - gy, hexrgb(names["C_YELLOW"]))
+    svg.rect(x0, gy, pw, 4, hexrgb(names["C_LGREEN"]))
+    svg.line(x0, Y(names["Y_TOP"]), x0 + pw, Y(names["Y_TOP"]), "#ffffff", 1, "4 3")
+    svg.text(x0 + pw - 4, Y(names["Y_TOP"]) - 4, f"Y_TOP = {names['Y_TOP']}", 10, INK, "end")
+    svg.text(x0 + pw - 4, gy - 4, f"ground: sprite Y {names['GROUND_Y']}", 10, INK, "end")
+    # the track (top of the sprite + half height = centre of the bird)
+    pts = " ".join(f"{X(f):.1f},{Y(y + 9):.1f}" for f, y, _ in track)
+    svg.parts.append(f'<polyline points="{pts}" fill="none" stroke="{ACCENT}" '
+                     'stroke-width="2"/>')
+    for f in flaps:
+        y = [t[1] for t in track if t[0] == f][0]
+        svg.line(X(f), Y(y + 9) + 14, X(f), Y(y + 9) + 2, RED, 1.2, arrow="r")
+        svg.text(X(f), Y(y + 9) + 26, "flap", 10, RED, "middle", 600)
+    # apex of the first flap
+    first = [t for t in track if t[0] < flaps[1]]
+    apex = min(first, key=lambda t: t[1])
+    start = track[0][1]
+    svg.line(X(apex[0]), Y(apex[1] + 9), X(apex[0]), Y(start + 9), GREEN, 1, "3 2")
+    svg.text(X(apex[0]), Y(apex[1] + 9) - 10,
+             f"{start - apex[1]:.0f} px up in {apex[0] + 1} frames", 11, GREEN, "middle", 600)
+    # max fall
+    fall = [t for t in track if t[2] >= names["MAX_FALL"]]
+    if fall:
+        f, y, _ = fall[len(fall) // 2]
+        svg.text(X(f) - 10, Y(y + 9), f"top speed: {names['MAX_FALL']} px/frame", 11, INK,
+                 "end")
+    # axes
+    for f in range(0, fmax + 1, 10):
+        svg.line(X(f), y0 + ph, X(f), y0 + ph + 4, TEXT, 0.8)
+        svg.text(X(f), y0 + ph + 16, f, 10, TEXT, "middle", mono=True)
+    svg.text(x0 + pw / 2, y0 + ph + 34, "frame (50 per second)", 12, INK, "middle")
+    for y in range(40, 220, 40):
+        svg.line(x0 - 4, Y(y), x0, Y(y), TEXT, 0.8)
+        svg.text(x0 - 8, Y(y) + 4, y, 10, TEXT, "end", mono=True)
+    svg.text(x0 - 46, y0 + ph / 2, "sprite Y (down = larger)", 12, INK, "middle", rotate=-90)
+    svg.text(30, y0 + ph + 60, "Every frame: if pressed, vel = FLAP_VEL;  vel += GRAVITY "
+             "(up to MAX_FALL);  ypos.yfrac += vel", 11, INK, mono=True)
+    svg.save(os.path.join(out, "flappy-flight.svg"))
+
+
+# --- screen and program structure ---------------------------------------------------
+
+
+def fig_screen(names, out):
+    c = 11
+    x0, y0 = 100, 84
+    svg = Svg(680, y0 + 25 * c + 110, "Screen layout")
+    svg.text(30, 30, "The screen: 40 × 25 characters", 15, INK, weight=500)
+    svg.text(30, 48, "Sky, pipes and texts in rows 0-20 (scrolled); grass and sand in "
+                     "rows 21-24 (never copied).", 12)
+    bd = 14
+    svg.rect(x0 - bd, y0 - bd, 40 * c + 2 * bd, 25 * c + 2 * bd, hexrgb(0))
+    for r in range(25):
+        for col in range(40):
+            if r < names["GROUND_ROW"]:
+                fill = names["C_SKY"]
+            elif r == names["GROUND_ROW"]:
+                fill = names["C_LGREEN"]
+            else:
+                fill = names["C_YELLOW"]
+            svg.rect(x0 + col * c, y0 + r * c, c, c, hexrgb(fill))
+    for col in range(41):
+        svg.line(x0 + col * c, y0, x0 + col * c, y0 + 25 * c, "#ffffff", 0.3)
+    for r in range(26):
+        svg.line(x0, y0 + r * c, x0 + 40 * c, y0 + r * c, "#ffffff", 0.3)
+    # hidden columns
+    svg.rect(x0, y0, c, 25 * c, "url(#hatch)")
+    svg.rect(x0 + 39 * c, y0, c, 25 * c, "url(#hatch)")
+    # text rows
+    for r, label in ((2, "title"), (names["MSG_ROW"], "message"),
+                     (names["MSG_ROW"] + 2, "message")):
+        svg.rect(x0 + 8 * c, y0 + r * c + 2, 24 * c, c - 4, "#ffffff", None, rx=2,
+                 extra=' fill-opacity="0.7"')
+        svg.text(x0 + 20 * c, y0 + r * c + c - 3, label, 9, INK, "middle")
+    # the bird
+    bx = x0 + (names["BIRD_X"] - 24) / 8 * c
+    by = y0 + (names["Y_START"] - 50) / 8 * c
+    svg.rect(bx, by, 24 / 8 * c, 18 / 8 * c, hexrgb(names["C_YELLOW"]), INK, 1, 3)
+    svg.text(bx + 24 / 8 * c + 4, by + 12, "bird (sprite 0)", 10, INK, weight=600)
+    # labels left: rows
+    for r in (0, 10, 20, 21, 24):
+        svg.text(x0 - bd - 6, y0 + r * c + 10, f"row {r}", 10, TEXT, "end", mono=True)
+    for col in (0, 39):
+        svg.text(x0 + col * c + c / 2, y0 - bd - 4, col, 10, TEXT, "middle", mono=True)
+    # right: braces
+    xr = x0 + 40 * c + bd + 10
+
+    def brace(r0, r1, a, b=None):
+        ya, yb = y0 + r0 * c + 2, y0 + (r1 + 1) * c - 2
+        svg.path(f"M{xr} {ya} h5 V{yb} h-5", TEXT, 1)
+        svg.text(xr + 10, (ya + yb) / 2 + (0 if b else 4), a, 11, INK, weight=500)
+        if b:
+            svg.text(xr + 10, (ya + yb) / 2 + 14, b, 10)
+
+    brace(0, names["GROUND_ROW"] - 1, "rows 0-20", "shift_playfield")
+    brace(names["GROUND_ROW"], names["GROUND_ROW"], "grass (MC)")
+    brace(names["GROUND_ROW"] + 1, 24, "sand (hires)")
+    yb = y0 + 25 * c + bd + 22
+    svg.rect(x0, yb - 10, 12, 12, "url(#hatch)")
+    svg.text(x0 + 18, yb, "columns 0 and 39: under the border in 38 column mode", 11)
+    svg.text(x0, yb + 20, f"Sprite Y: row 0 starts at 50, the grass at GROUND_Y = "
+             f"{names['GROUND_Y']}; the bird dies at Y_DEAD = {names['Y_DEAD']}.", 11)
+    svg.text(x0, yb + 38, "Screen at $0400, colour RAM at $D800, charset at $3800, "
+             "sprite frames at $3000.", 11)
+    svg.save(os.path.join(out, "flappy-screen.svg"))
+
+
+def fig_states(names, out):
+    svg = Svg(680, 230, "Game states")
+    svg.text(30, 30, "Game states", 15, INK, weight=500)
+    y = 90
+    svg.box(40, y, 160, 70, "ST_READY", ["bird bobs", "title + GET READY!"])
+    svg.box(260, y, 160, 70, "ST_PLAY", ["scroll, gravity", "flaps, ground test"], "accent")
+    svg.box(480, y, 160, 70, "ST_DEAD", ["screen still", "GAME OVER"])
+    svg.line(200, y + 35, 256, y + 35, TEXT, 1.2, arrow="a")
+    svg.text(228, y + 28, "press", 11, INK, "middle")
+    svg.line(420, y + 35, 476, y + 35, TEXT, 1.2, arrow="a")
+    svg.text(448, y + 22, "bird on", 11, INK, "middle")
+    svg.text(448, y + 52, "the ground", 11, INK, "middle")
+    svg.path(f"M560 {y + 70} V{y + 110} H120 V{y + 74}", TEXT, 1.2, arrow="a")
+    svg.text(340, y + 104, f"press, after DEAD_WAIT = {names['DEAD_WAIT']} frames "
+             f"({names['DEAD_WAIT'] / 50:.1f} s)", 11, INK, "middle")
+    svg.text(120, y - 14, "new_game: clear rows 0-20", 10, TEXT, "middle")
+    svg.text(340, y - 14, "start_play: clear, pipe colour", 10, TEXT, "middle")
+    svg.save(os.path.join(out, "flappy-states.svg"))
+
+
+def fig_structure(names, out):
+    svg = Svg(680, 420, "Program structure: raster IRQ and main loop")
+    svg.text(30, 30, "Program structure", 15, INK, weight=500)
+    svg.text(30, 48, "All the game runs in the raster interrupt; the main loop only "
+                     "prints messages.", 12)
+    svg.box(30, 80, 170, 56, "VIC-II", f"raster line {IRQ_LINE}, 50 Hz")
+    svg.line(200, 108, 246, 108, TEXT, 1.2, arrow="a")
+    svg.rect(250, 70, 400, 210, ACCENT_BG, ACCENT, 0.6, 10)
+    svg.text(266, 92, "irq → frame", 14, "#3C3489", weight=500)
+    steps = [("scroll", "$D016; every 4th frame: coarse scroll"),
+             ("read_controls", "CIA1: joystick 2, space, run/stop → press, quit"),
+             ("state machine", "do_ready / do_play / do_dead → ypos, wing, msg"),
+             ("update_sprite", "ypos → $D001, wing → sprite pointer $07F8")]
+    for k, (a, b) in enumerate(steps):
+        y = 104 + k * 42
+        svg.rect(266, y, 368, 34, "#ffffff", ACCENT, 0.6, 6)
+        svg.text(278, y + 21, a, 12, INK, weight=600, mono=True)
+        svg.text(400, y + 21, b, 11, TEXT)
+        if k:
+            svg.line(330, y - 8, 330, y - 1, ACCENT, 1, arrow="a")
+    svg.box(30, 320, 170, 56, "main loop", "between interrupts")
+    svg.rect(250, 300, 400, 96, GREY_BG, TEXT, 0.6, 10)
+    svg.text(266, 324, "msg ≠ msg_shown  →  show_message (print the lines)", 12, INK)
+    svg.text(266, 348, "quit  →  leave: IRQ off, sprite off,", 12, INK)
+    svg.text(266, 366, "            KERNAL IOINIT / RESTOR / CINT, back to BASIC", 12, INK)
+    svg.line(200, 348, 246, 348, TEXT, 1.2, arrow="a")
+    svg.path("M450 280 V296", ACCENT, 1.2, dash="4 3", arrow="a")
+    svg.text(458, 293, "msg, quit (variables)", 11, ACCENT)
+    svg.save(os.path.join(out, "flappy-structure.svg"))
+
+
+# --- main -------------------------------------------------------------------------
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(here)
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("source", nargs="?", default=os.path.join(root, "apps/flappy/flappy.s"))
+    ap.add_argument("-o", "--out", default=os.path.join(root, "docs/images"))
+    args = ap.parse_args()
+    names, chars, frames = read_source(args.source)
+    os.makedirs(args.out, exist_ok=True)
+    fig_structure(names, args.out)
+    fig_states(names, args.out)
+    fig_screen(names, args.out)
+    fig_charset(names, chars, args.out)
+    fig_pipe(names, chars, args.out)
+    fig_sprite(names, frames, args.out)
+    fig_flight(names, args.out)
+    fig_fine_scroll(names, chars, args.out)
+    fig_coarse_scroll(names, chars, args.out)
+    done, beam, total = fig_beam_race(names, args.out)
+    fig_frame_budget(names, total, args.out)
+    print(f"coarse scroll: {total} cycles; row 0 ready {beam[0] - done[0]:.0f} lines "
+          f"ahead, row {len(done) - 1} {beam[-1] - done[-1]:.0f} lines ahead")
+
+
+if __name__ == "__main__":
+    main()

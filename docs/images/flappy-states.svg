@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="230" viewBox="0 0 680 230" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Game states</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="230" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">Game states</text>
+<rect x="40" y="90" width="160" height="70" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="120" y="122" font-size="14" fill="#444441" text-anchor="middle" font-weight="500">ST_READY</text>
+<text x="120" y="139" font-size="12" fill="#5F5E5A" text-anchor="middle">bird bobs</text>
+<text x="120" y="154" font-size="12" fill="#5F5E5A" text-anchor="middle">title + GET READY!</text>
+<rect x="260" y="90" width="160" height="70" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.6"/>
+<text x="340" y="122" font-size="14" fill="#3C3489" text-anchor="middle" font-weight="500">ST_PLAY</text>
+<text x="340" y="139" font-size="12" fill="#5F5E5A" text-anchor="middle">scroll, gravity</text>
+<text x="340" y="154" font-size="12" fill="#5F5E5A" text-anchor="middle">flaps, ground test</text>
+<rect x="480" y="90" width="160" height="70" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="560" y="122" font-size="14" fill="#444441" text-anchor="middle" font-weight="500">ST_DEAD</text>
+<text x="560" y="139" font-size="12" fill="#5F5E5A" text-anchor="middle">screen still</text>
+<text x="560" y="154" font-size="12" fill="#5F5E5A" text-anchor="middle">GAME OVER</text>
+<line x1="200" y1="125" x2="256" y2="125" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#a)"/>
+<text x="228" y="118" font-size="11" fill="#2C2C2A" text-anchor="middle">press</text>
+<line x1="420" y1="125" x2="476" y2="125" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#a)"/>
+<text x="448" y="112" font-size="11" fill="#2C2C2A" text-anchor="middle">bird on</text>
+<text x="448" y="142" font-size="11" fill="#2C2C2A" text-anchor="middle">the ground</text>
+<path d="M560 160 V200 H120 V164" fill="none" stroke="#5F5E5A" stroke-width="1.2" marker-end="url(#a)"/>
+<text x="340" y="194" font-size="11" fill="#2C2C2A" text-anchor="middle">press, after DEAD_WAIT = 40 frames (0.8 s)</text>
+<text x="120" y="76" font-size="10" fill="#5F5E5A" text-anchor="middle">new_game: clear rows 0-20</text>
+<text x="340" y="76" font-size="10" fill="#5F5E5A" text-anchor="middle">start_play: clear, pipe colour</text>
+</svg>

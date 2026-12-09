@@ -16,7 +16,8 @@ apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
-tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator
+tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator,
+             flappy_figures.py (the figures of docs/flappy.md)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -235,9 +236,11 @@ to the Kung Fu Flash SD card and pick it from the menu.
 
 ![Flappy: the bird flying between scrolling pipes over grass and sand](docs/images/flappy.png)
 
-How it works (raster IRQ, 8.8 fixed-point physics, fine and coarse
-scrolling racing the beam, multicolour characters and sprite, reading
-joystick and keyboard straight from the CIA): [docs/flappy.md](docs/flappy.md).
+How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
+coarse scrolling racing the beam, multicolour characters and sprite,
+reading joystick and keyboard straight from the CIA):
+[docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
+`flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 
 ## Apple I version
 

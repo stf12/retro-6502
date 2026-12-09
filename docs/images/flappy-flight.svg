@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="430" viewBox="0 0 680 430" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The bird's flight: height over time</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="430" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">Flight in 8.8 fixed point: three flaps, then a fall to the ground</text>
+<text x="30" y="48" font-size="12" fill="#5F5E5A" text-anchor="start">GRAVITY = $0028 = 0.156 px/frame², FLAP_VEL = $FC80 = -3.5 px/frame, MAX_FALL = 5 px/frame</text>
+<rect x="80" y="74" width="560" height="270" fill="#6ABFC6"/>
+<rect x="80" y="335.859" width="560" height="8.1407" fill="#C9D487"/>
+<rect x="80" y="335.859" width="560" height="4" fill="#9AE29B"/>
+<line x1="80" y1="80.7839" x2="640" y2="80.7839" stroke="#ffffff" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="636" y="76.7839" font-size="10" fill="#2C2C2A" text-anchor="end">Y_TOP = 30</text>
+<text x="636" y="331.859" font-size="10" fill="#2C2C2A" text-anchor="end">ground: sprite Y 218</text>
+<polyline points="80.0,197.0 85.2,192.7 90.4,188.6 95.6,184.7 100.7,181.0 105.9,177.5 111.1,174.2 116.3,171.2 121.5,168.3 126.7,165.7 131.9,163.3 137.0,161.1 142.2,159.1 147.4,157.3 152.6,155.7 157.8,154.4 163.0,153.2 168.1,152.3 173.3,151.6 178.5,151.1 183.7,150.8 188.9,150.7 194.1,150.8 199.3,151.2 204.4,151.7 209.6,152.5 214.8,153.5 220.0,154.6 225.2,156.0 230.4,157.7 235.6,153.1 240.7,148.8 245.9,144.7 251.1,140.8 256.3,137.1 261.5,133.6 266.7,130.3 271.9,127.3 277.0,124.5 282.2,121.8 287.4,119.4 292.6,117.2 297.8,115.2 303.0,113.4 308.1,111.9 313.3,110.5 318.5,109.4 323.7,108.4 328.9,107.7 334.1,107.2 339.3,102.7 344.4,98.3 349.6,94.2 354.8,93.0 360.0,93.2 365.2,93.6 370.4,94.3 375.6,95.1 380.7,96.2 385.9,97.4 391.1,98.9 396.3,100.6 401.5,102.5 406.7,104.7 411.9,107.0 417.0,109.5 422.2,112.3 427.4,115.3 432.6,118.4 437.8,121.8 443.0,125.4 448.1,129.2 453.3,133.3 458.5,137.5 463.7,142.0 468.9,146.6 474.1,151.5 479.3,156.6 484.4,161.9 489.6,167.4 494.8,173.1 500.0,179.1 505.2,185.2 510.4,191.6 515.6,198.1 520.7,204.9 525.9,211.7 531.1,218.5 536.3,225.3 541.5,232.1 546.7,238.8 551.9,245.6 557.0,252.4 562.2,259.2 567.4,266.0 572.6,272.8 577.8,279.6 583.0,286.3 588.1,293.1 593.3,299.9 598.5,306.7 603.7,313.5 608.9,320.3 614.1,323.6" fill="none" stroke="#534AB7" stroke-width="2"/>
+<line x1="80" y1="211.001" x2="80" y2="199.001" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<text x="80" y="223.001" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
+<line x1="235.556" y1="167.117" x2="235.556" y2="155.117" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<text x="235.556" y="179.117" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
+<line x1="339.259" y1="116.662" x2="339.259" y2="104.662" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<text x="339.259" y="128.662" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
+<line x1="188.889" y1="150.701" x2="188.889" y2="197.001" stroke="#0F6E56" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="188.889" y="140.701" font-size="11" fill="#0F6E56" text-anchor="middle" font-weight="600">34 px up in 22 frames</text>
+<text x="557.407" y="265.985" font-size="11" fill="#2C2C2A" text-anchor="end">top speed: 5 px/frame</text>
+<line x1="80" y1="344" x2="80" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="80" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">0</text>
+<line x1="131.852" y1="344" x2="131.852" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="131.852" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">10</text>
+<line x1="183.704" y1="344" x2="183.704" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="183.704" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">20</text>
+<line x1="235.556" y1="344" x2="235.556" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="235.556" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">30</text>
+<line x1="287.407" y1="344" x2="287.407" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="287.407" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">40</text>
+<line x1="339.259" y1="344" x2="339.259" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="339.259" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">50</text>
+<line x1="391.111" y1="344" x2="391.111" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="391.111" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">60</text>
+<line x1="442.963" y1="344" x2="442.963" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="442.963" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">70</text>
+<line x1="494.815" y1="344" x2="494.815" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="494.815" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">80</text>
+<line x1="546.667" y1="344" x2="546.667" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="546.667" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">90</text>
+<line x1="598.519" y1="344" x2="598.519" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="598.519" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">100</text>
+<text x="360" y="378" font-size="12" fill="#2C2C2A" text-anchor="middle">frame (50 per second)</text>
+<line x1="76" y1="94.3518" x2="80" y2="94.3518" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="72" y="98.3518" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">40</text>
+<line x1="76" y1="148.623" x2="80" y2="148.623" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="72" y="152.623" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">80</text>
+<line x1="76" y1="202.894" x2="80" y2="202.894" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="72" y="206.894" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">120</text>
+<line x1="76" y1="257.166" x2="80" y2="257.166" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="72" y="261.166" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">160</text>
+<line x1="76" y1="311.437" x2="80" y2="311.437" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="72" y="315.437" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">200</text>
+<text x="34" y="209" font-size="12" fill="#2C2C2A" text-anchor="middle" transform="rotate(-90 34 209)">sprite Y (down = larger)</text>
+<text x="30" y="404" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">Every frame: if pressed, vel = FLAP_VEL;  vel += GRAVITY (up to MAX_FALL);  ypos.yfrac += vel</text>
+</svg>
