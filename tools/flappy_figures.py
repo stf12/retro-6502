@@ -10,6 +10,7 @@ changes. Only the Python standard library is needed.
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -1477,6 +1478,99 @@ def fig_levels(names, st, out):
     svg.save(os.path.join(out, "flappy-levels.svg"))
 
 
+# --- performance ----------------------------------------------------------------
+
+PERF_COL = {"irq": "#888780", "scroll": ACCENT, "game": GREEN, "sound": "#BA7517",
+            "demo": "#D3D1C7"}
+PERF_NAME = {"irq": "interrupt", "scroll": "scrolling", "game": "game",
+             "sound": "music and effects", "demo": "demo pilot"}
+
+
+def fig_performance(profile, out):
+    """Where the CPU time goes, from tools/flappy_profile.py's summary."""
+    p = profile["champion"]
+    budget = p["frame_cycles"]
+    svg = Svg(680, 560, "Where the 6502's time goes")
+    svg.text(30, 30, "Where the 6502's time goes (Champion, measured)", 15, INK, weight=500)
+    svg.text(30, 48, f"A PAL frame: {budget:,} cycles = 312 raster lines of 63. "
+                     "Bars: the mean of each kind of frame while flying.", 12)
+    x0, w = 200, 440
+    sx = w / budget
+    cats = ["irq", "scroll", "game", "sound", "demo"]
+    rows = [("coarse", "coarse scroll", "1 frame in 4"),
+            ("fine_music_row", "fine scroll + music row", "about 1 in 6"),
+            ("fine", "fine scroll only", "the others")]
+    y = 80
+    for key, label, sub in rows:
+        st = p[key]
+        svg.text(30, y + 14, label, 12, INK, weight=500)
+        svg.text(30, y + 29, sub, 11)
+        svg.rect(x0, y, w, 30, "#FAFAF7", FAINT, 0.6, 3)
+        x = x0
+        for c in cats:
+            v = st[c]["mean"]
+            if v <= 0:
+                continue
+            svg.rect(x, y, max(v * sx, 1), 30, PERF_COL[c])
+            x += v * sx
+        tot = st["total"]["mean"]
+        label = f"{tot:,}  ({100 * tot / budget:.0f} %)"
+        if x + 120 < x0 + w:
+            svg.text(x + 6, y + 19, label, 11, INK, "start", 600)
+        else:                               # no room after the bar: inside it
+            svg.text(x0 + st["scroll"]["mean"] * sx - 6, y + 19, label, 11, "#ffffff",
+                     "end", 600)
+        y += 48
+    for v in range(0, budget + 1, 5000):
+        svg.line(x0 + v * sx, y - 6, x0 + v * sx, y - 2, TEXT, 0.8)
+        svg.text(x0 + v * sx, y + 10, f"{v:,}", 9, TEXT, "middle", mono=True)
+    svg.line(x0 + w, 74, x0 + w, y - 2, RED, 1, "4 3")
+    svg.text(x0 + w, 70, "one frame", 10, RED, "end")
+    worst = p["worst"]
+    svg.line(x0 + worst * sx, 74, x0 + worst * sx, y - 2, INK, 1, "2 2")
+    svg.text(x0 + worst * sx - 4, 70, f"worst {worst:,} ({100 * worst / budget:.0f} %)", 10,
+             INK, "end")
+    # legend
+    y += 30
+    lx = 30
+    for c in cats:
+        svg.rect(lx, y, 12, 12, PERF_COL[c], rx=2)
+        svg.text(lx + 17, y + 10, PERF_NAME[c], 11, INK)
+        lx += 30 + len(PERF_NAME[c]) * 6.2
+    # the CPU over a whole game
+    y += 44
+    share = p["share"]
+    busy = sum(share.values())
+    svg.text(30, y, f"Over a whole game: the CPU is busy {busy:.0f} % of the time", 14, INK,
+             weight=500)
+    y += 14
+    x = 30
+    W = 620
+    for c in cats:
+        v = share[c]
+        svg.rect(x, y, W * v / 100, 30, PERF_COL[c])
+        x += W * v / 100
+    svg.rect(x, y, 30 + W - x, 30, "#F1EFE8", FAINT, 0.5)
+    svg.text((x + 30 + W) / 2, y + 19, f"free: {100 - busy:.0f} %, the main loop waiting", 11,
+             TEXT, "middle")
+    svg.text(30, y + 48, f"scrolling {share['scroll']:.0f} %, game {share['game']:.0f} %, "
+             f"music and effects {share['sound']:.1f} %, interrupt and demo pilot "
+             f"{share['irq'] + share['demo']:.1f} %", 11, INK)
+    # top routines
+    y += 82
+    svg.text(30, y, "The routines that take the most (share of all the cycles)", 14, INK,
+             weight=500)
+    top = p["routines"][:6]
+    for k, (r, c, pct) in enumerate(top):
+        yy = y + 16 + k * 22
+        svg.text(30, yy + 12, r, 11, INK, mono=True)
+        svg.rect(170, yy + 2, 4.4 * pct, 14,
+                 PERF_COL[{"shift_playfield": "scroll", "next_column": "scroll",
+                           "autopilot": "demo", "frame": "irq"}.get(r, "game")], rx=2)
+        svg.text(176 + 4.4 * pct, yy + 13, f"{pct:.1f} %", 10, INK)
+    svg.save(os.path.join(out, "flappy-performance.svg"))
+
+
 # --- main -------------------------------------------------------------------------
 
 
@@ -1514,6 +1608,11 @@ def main():
     fig_adsr(insts, args.out)
     fig_voices(args.out)
     fig_levels(names, stages, args.out)
+    prof_path = os.path.join(args.out, "flappy-profile.json")
+    if os.path.exists(prof_path):
+        fig_performance(json.load(open(prof_path)), args.out)
+    else:
+        print("no", prof_path, "(make flappy-profile): performance figure skipped")
     fig_flight(names, args.out)
     fig_fine_scroll(names, chars, args.out)
     fig_coarse_scroll(names, chars, args.out)

@@ -5,6 +5,7 @@
 #   make flappy-demo-run    open the demo in VICE
 #   make flappy-figures     redraw the SVG figures of docs/flappy.md
 #   make flappy-sid         build/flappy.sid: the music for any SID player
+#   make flappy-profile     where the CPU time goes (py65, about 20 seconds)
 #
 # Commodore 64 only: sprites, raster IRQ, scrolling, joystick and keyboard matrix.
 
@@ -28,6 +29,12 @@ build/flappy.sid: apps/flappy/flappy-sid.s apps/flappy/flappy-sid.cfg apps/flapp
 	ld65 -C apps/flappy/flappy-sid.cfg -o $@ build/flappy-sid.o
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
+# The demo with debug labels, for tools/flappy_profile.py
+build/flappy-demo-g.prg: $(FLAPPY_SRC)
+	@mkdir -p build
+	ca65 -t c64 -g -I apps/flappy -D AUTOPLAY -o build/flappy-demo-g.o $<
+	ld65 -C c64-asm.cfg -u __EXEHDR__ -Ln build/flappy-demo-g.lbl -o $@ build/flappy-demo-g.o c64.lib
+
 flappy: build/flappy.prg
 flappy-sid: build/flappy.sid
 flappy-demo: build/flappy-demo.prg
@@ -45,4 +52,10 @@ flappy-demo-run: build/flappy-demo.prg
 flappy-figures:
 	python3 tools/flappy_figures.py
 
-.PHONY: flappy-figures
+# Measure the CPU time per frame and per routine; the summary goes to
+# docs/images/flappy-profile.json, which the performance figure reads.
+flappy-profile: build/flappy-demo-g.prg $(PY)
+	$(PY) tools/flappy_profile.py build/flappy-demo-g.prg build/flappy-demo-g.lbl \
+		--json docs/images/flappy-profile.json
+
+.PHONY: flappy-figures flappy-profile

@@ -17,7 +17,7 @@ apps/        programs for more than one machine
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
 tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator,
-             flappy_figures.py (the figures of docs/flappy.md)
+             flappy_figures.py and flappy_profile.py (figures and performance of Flappy)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -232,6 +232,7 @@ original tunes in the SID tracker's format, sound effects) and the levels
 | Tasks → *C64 · flappy: run in VICE* | `make flappy-run` | opens it in VICE |
 | Tasks → *C64 · flappy: demo in VICE (plays by itself)* | `make flappy-demo-run` | builds `build/flappy-demo.prg` and opens it |
 | Tasks → *C64 · flappy: build the music as a SID file* | `make flappy-sid` | builds `build/flappy.sid`, the music for any SID player |
+| Tasks → *C64 · flappy: measure the performance* | `make flappy-profile` | runs the demo in py65 and shows where the CPU time goes |
 
 Choose the level on the title screen with the joystick (up / down) or
 `1` `2` `3`. Flap with fire (or up) on a joystick in port 2, or with
@@ -245,7 +246,8 @@ How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
 coarse scrolling racing the beam, multicolour characters and sprites,
 collisions read from screen memory, a BCD score drawn into a sprite,
 a music player and sound effects on the SID, reading joystick and
-keyboard straight from the CIA):
+keyboard straight from the CIA, the levels, and the performance measured
+cycle by cycle):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 

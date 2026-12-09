@@ -450,19 +450,69 @@ calls them from `flap`, `add_point`, the pipe hit and `game_over`; the music cha
 same player and songs (`flappy-sid.s`, `flappy-sid.cfg`): init with the song number, play 50 times
 a second. It plays in `sidplayfp`, in VICE's `vsid`, or in a SID player on the C64.
 
-### Timing and memory
+### Performance
+
+How much of the 6502 does the game use? One PAL frame lasts 312 raster lines of 63 cycles:
+**19,656 cycles**, 50 times a second. All the game runs in the raster interrupt, once per frame;
+whatever the interrupt leaves is spent by the main loop waiting for a message to print. So the
+question is: how many cycles does `frame` take, frame after frame?
+
+![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,538 cycles on average, 74 % of a frame, almost all of it scrolling; a fine scroll frame with a row of music 1,787 (9 %); a fine scroll frame 828 (4 %). The worst frame measured: 15,070 (77 %). Over a whole game the CPU is busy 22 % of the time: scrolling 18 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 74 %, then read_controls, test_row, check_hit.](images/flappy-performance.svg)
+
+**How it is measured.** `make flappy-profile` builds the demo with debug labels and runs it in
+py65, a 6502 emulator in Python (`tools/flappy_profile.py`): the program in 64 KB of memory,
+`frame` called once per frame as the interrupt would, and the cycles of every instruction (page
+crossings included) added to the routine it belongs to. The demo plays Normal and then Champion,
+6,000 frames each (two minutes of play, about 20 seconds to run). The summary goes to
+`docs/images/flappy-profile.json`, which `make flappy-figures` turns into the figure above.
+
+| Frame, Champion | Mean | Worst | What takes the time |
+|---|---|---|---|
+| flying, coarse scroll (1 frame in 4) | 14,538 | 15,070 | `shift_playfield`: 13,700 |
+| flying, fine scroll, a row of music | 1,787 | 2,056 | the music row: about 1,000 |
+| flying, fine scroll | 828 | 1,334 | controls, physics, collisions: about 600 |
+| new game or first flap (clears rows 0-20) | about 13,100 | | `clear_playfield` |
+| title, game over, falling | 200-350 | | |
+
+Normal gives the same numbers within a few cycles: the levels change the pipes, not the work.
+
+**Where the time goes.** Three quarters of all the cycles are one routine, `shift_playfield`: 819
+characters moved one by one, about 16 cycles each (`lda` 4 or 5, `sta` 5, `inx` 2, `cpx` 2,
+`bne` 3). Everything else is small: reading the CIA (`read_controls`, three keyboard columns
+and the joystick) about 220 cycles, the collision test about 250, a row of music up to 1,300,
+an effect frame a few dozen. Over a whole game the CPU works 22 % of the time and waits 78 %.
 
 ![Eight frames of flying: one in four uses about 14,000 of the 19,656 cycles of a PAL frame for the coarse scroll; the other three about 600.](images/flappy-frame-budget.svg)
 
-Measured in the simulator on the demo build (a PAL frame has 19,656 cycles):
+**What the real machine adds.** py65 is a CPU alone; on a C64 three things cost a little more:
 
-| Frame | Cycles |
-|---|---|
-| bird only (title, game over, falling) | about 200-350 |
-| flying without a coarse scroll (collision test included) | about 600 |
-| flying, with a coarse scroll (every 4th frame) | about 14,300; 14,700 with a point |
-| the first flap (clears rows 0-20, draws the score, starts the song) | about 13,100 |
-| any of the above with a row of music | up to about 1,300 more; at most about 15,250 measured |
+- the KERNAL's way into the interrupt and out of it (`$FF48`, `$EA81`): about 54 cycles;
+- **bad lines**: on the first line of each character row the VIC-II takes the bus for about 40
+  cycles to fetch the characters, and the CPU waits. The interrupt runs in the border, where
+  there are none, except the coarse scroll, which runs into the picture: about 15 bad lines,
+  600 cycles (they are counted in *Racing the beam*);
+- **sprites**: on each line where a sprite is shown the VIC-II takes about 2 cycles for it: the
+  bird and the two score sprites, a few dozen lines, about 100 cycles.
+
+So the worst frame is about 15,800 cycles on the real machine, **80 % of a frame**: some 3,800
+cycles (60 lines) are still free even then, and on average the CPU is idle more than three
+quarters of the time.
+
+**If more speed were ever needed**, the place is clear, and there are two classic ways:
+
+- **unroll the copy completely**: one `lda`/`sta` pair per character and no loop, 9 cycles
+  instead of about 16: the coarse scroll would drop to about 7,500 cycles, for about 5 KB of
+  code;
+- **double buffering**: two screens, the next one prepared in the background a quarter at a
+  time (about 3,500 cycles in every frame instead of 13,700 in one frame out of four), and the
+  VIC-II switched to it with one write to `$D018` when it is ready. The load becomes flat, and
+  there is no more race with the beam.
+
+The game does not need either today. To see the numbers on the real machine, the classic tool
+is a "raster bar": change the border colour when the interrupt starts and back when it ends,
+and the band of colour on the screen is the time it took, a raster line per 63 cycles.
+
+### Memory
 
 | Address | What |
 |---|---|
