@@ -9,9 +9,10 @@ A Flappy Bird style game for the C64, built one step at a time.
 - **Step 3: collisions and score.** Touching a pipe makes the bird drop to the ground; every pipe
   passed is a point, shown at the top of the screen; the game over screen shows the score and the
   best score.
-- **Step 4: music and sound (this version).** Three original tunes (title, game, game over) on
-  the SID, in the format of the SID piano's tracker, and sound effects for the flap, the point and
-  the crash.
+- **Step 4: music and sound.** Three original tunes (title, game, game over) on the SID, in the
+  format of the SID piano's tracker, and sound effects for the flap, the point and the crash.
+- **Step 5: levels (this version).** Beginner, Normal and Champion, chosen on the title screen,
+  each with its own best score. Beginner gets a little harder every 50 points, up to Normal.
 
 Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects) and `songs.s`
 (the music). Build with `make flappy`, try it with `make flappy-run` (VICE) or copy
@@ -27,23 +28,32 @@ Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects) 
 |---------|--------|
 | joystick in port 2: fire or up | flap |
 | `space` | flap |
+| title screen: joystick up / down, or `1` `2` `3` | choose the level (there, up does not flap) |
 | `S` | music on / off (the sound effects stay) |
 | `run/stop` | back to BASIC |
 
-- **Get ready**: the bird hovers and bobs gently. The first flap starts the game.
+- **Choose your level**: the bird hovers and bobs gently over the menu. The chosen level is black
+  with an arrow, the others blue; each shows its best score. Fire or space starts the game.
+  The choice stays for the next games.
+  - **Beginner**: wide gaps, pipes further apart, gentle changes of height from one gap to the
+    next, a more forgiving hit box. Every 50 points it gets a little harder (a jingle, and the
+    score flashes yellow), and from 100 points it plays like Normal.
+  - **Normal**: a little narrower, a little closer, bigger changes of height.
+  - **Champion**: the game as it was before the levels: the narrowest gaps, the closest pipes,
+    and a gap can be anywhere, whatever the last one was.
 - **Flying**: the pipes start coming from the right; fly through the gaps. Every flap throws the
   bird up by about 35 pixels; in between it falls faster and faster. Holding the button does not
   keep it flying: only pressing it again counts. The bird cannot leave the top of the screen, and
   it cannot fly over the pipes either: they reach up into the border.
 - **Score**: one point for every pipe passed, shown in big digits at the top.
 - **Game over**: touching a pipe stops the scrolling and the bird drops to the grass; touching the
-  grass ends the round at once. The screen shows the score and the best score since the program
-  was started. After a short pause (0.8 s, so that a late flap does not restart by mistake) a new
+  grass ends the round at once. The screen shows the score and the best score of the level since
+  the program was started. After a short pause (0.8 s, so that a late flap does not restart by mistake) a new
   press goes back to *get ready*.
 
 ![Game over: the bird on the grass between two pipes, the score 20 at the top, and the messages GAME OVER, SCORE 20 BEST 20, FIRE OR SPACE TO TRY AGAIN](images/flappy-gameover.png)
 
-![The title screen: FLAP 64, the bird hovering, GET READY! and the hint to flap with fire or space](images/flappy-title.png)
+![The title screen: FLAP 64, the bird hovering, and the menu: Beginner, Normal with an arrow, Champion, each with its best score; the hints for the controls and the music](images/flappy-title.png)
 
 A joystick in port 1 also works for fire, by accident of the hardware: port 1 shares its lines
 with the keyboard rows, and its fire line is the same row as `space`.
@@ -54,10 +64,12 @@ with the keyboard rows, and its fire line is the same row as `space`.
 It presses the button by itself: on the title and game over screens every 1.3 s, and in flight
 whenever the bird is below its target and not climbing. The target is the gap of the next pipe to
 pass: `next_column` puts every new `gap_top` in a small queue (`gaps`, 4 entries), and
-`add_point` takes it off when the pipe is passed. The target is 36 pixels below the top of the
-gap: a flap lifts the bird 34 pixels, so it swings between the top and the bottom of the gap
-with a few pixels to spare. It is not perfect (in the simulator its scores go from 1 to 36), and
-it shouldn't be: it plays a real game, collisions included. Handy for screenshots and as an
+`add_point` takes it off when the pipe is passed. The target is 4 × `gap_rows` + 8 pixels below
+the top of the gap (36 in Champion): a flap lifts the bird 34 pixels, so it swings between the
+top and the bottom of the gap with a few pixels to spare. It plays whatever level is chosen on
+the title screen, and it is not perfect, which shows the levels well: in the simulator it
+scores 1 to 36 in Champion, about 230-300 before its first fall in Beginner, and in Normal it
+did not fall at all in 13 minutes. It plays a real game, collisions included. Handy for screenshots and as an
 attract mode in the museum. The joystick and the keyboard still work.
 
 ## How it works
@@ -92,13 +104,14 @@ stops its keyboard scan: it would fight with `read_controls` for the CIA1 port.
 
 | State | Each frame | Screen | Message |
 |---|---|---|---|
-| `ST_READY` | `ypos = Y_START + bob[...]`, wings flap | still | title, GET READY! |
+| `ST_READY` | `ypos = Y_START + bob[...]`, wings flap, the menu | still | title, menu |
 | `ST_PLAY` | scroll, points, flap on press, gravity, ceiling, ground, `check_hit` | scrolls | none |
 | `ST_FALL` | gravity only, until the ground | still | none |
 | `ST_DEAD` | count down `deadwait`, then wait for a press | still, pipes stay | GAME OVER, scores |
 
 - `new_game` (entering `ST_READY`) clears rows 0-20 with the text colour and hides the score.
-- `start_play` (the first flap) clears them again with the pipe colour, prepares the first column,
+- `start_play` (the first flap) sets the level's first difficulty stage, clears rows 0-20 again
+  with the pipe colour, prepares the first column,
   sets the score to 0 and shows it.
 - `fall_step` is the gravity of both `ST_PLAY` and `ST_FALL`; it reports when the bird is on the
   ground, and `game_over` then keeps the best score and asks for the GAME OVER message.
@@ -108,7 +121,8 @@ stops its keyboard scan: it would fight with `read_controls` for the CIA1 port.
 ![The 40 by 25 character screen: rows 0 to 20 are sky, scrolled by shift_playfield, with the title on row 2 and the messages on rows 12 and 14; row 21 is grass, rows 22 to 24 sand. Columns 0 and 39 are hatched: hidden by the border. The bird is a sprite near column 9.](images/flappy-screen.svg)
 
 - **Rows 0-20**: the sky, where the pipes scroll. The texts are printed here when the screen is
-  still (title on row 2, messages on rows 12, 14 and 16); a message drawn over the pipes after a
+  still (title on row 2, the menu on rows 9-19, the game over on rows 12, 14 and 16); a message
+  drawn over the pipes after a
   game over cuts its letters out of them.
 - **Row 21**: grass; **rows 22-24**: sand. Every column is the same, so these rows are never
   copied: the fine scroll alone moves them.
@@ -147,6 +161,9 @@ body and a black outline, in 8 bytes per character.
 
 ### Pipes
 
+The pipe figures below show Champion's values; the other levels change the gap height, the
+spacing and the largest jump (see *Levels*).
+
 ![A pipe as 3 columns by 21 rows of characters with gap_top = 7: body characters 64 to 66 in rows 0 to 5, end characters 67 to 69 in row 6, seven rows of sky, ends in row 14, body down to row 20. Below, the sequence of columns entering on the right: 4 of sky, a pipe of 3 columns, 10 of sky, the next pipe.](images/flappy-pipe.svg)
 
 The scenery is generated one column at a time by `next_column`, into `colbuf` (21 bytes, one per
@@ -154,16 +171,18 @@ row), which the next coarse scroll writes into column 39:
 
 - a **sky** column is 21 spaces;
 - a **pipe** column is drawn in three strokes: the whole column of body characters, the two ends
-  (row `gap_top - 1` and row `gap_top + GAP_ROWS`), and the gap of spaces between them. Left,
+  (row `gap_top - 1` and row `gap_top + gap_rows`), and the gap of spaces between them. Left,
   middle and right column use consecutive codes, so the code is just `CH_BODY + pipe_part`
   (or `CH_CAP + pipe_part` for the ends).
 
 `pipe_wait` counts the sky columns before the next pipe (`FIRST_PIPE` at the start, then
-`PIPE_SPACE` = 10); `pipe_part` is the column of the pipe being drawn. With 3 + 10 columns per
-pipe at 2 pixels per frame, a pipe arrives every 52 frames, about one second.
+`pipe_space`, 10 to 13 depending on the level); `pipe_part` is the column of the pipe being
+drawn. With 3 + 10 columns per pipe at 2 pixels per frame, a pipe arrives every 52 frames, about
+one second.
 
-`gap_top` is chosen when a pipe starts: a random value between `GAP_MIN` = 2 and `GAP_MAX` = 12,
-so there are always at least two rows of pipe above and below the gap. The random numbers come
+`gap_top` is chosen by `pick_gap` when a pipe starts: a random value between `GAP_MIN` = 2 and
+the lowest row that leaves two rows of pipe under the gap, and at most `gap_jump` rows away from
+the previous gap (from 3 in Beginner to any in Champion). The random numbers come
 from an 8-bit **linear feedback shift register** (`random`: shift left, and when a 1 falls out,
 XOR with `$1D`), which goes through all 255 non-zero values before repeating. The seed is mixed
 with the frame counter at the first flap, so every game has different pipes.
@@ -222,9 +241,10 @@ is done in software, by `check_hit`, for two reasons:
 - it is pixel-exact: the tip of a wing touching the edge of a pipe would end the game, which feels
   unfair. The original game is forgiving too.
 
-`check_hit` looks at four points only: the corners of a **hit box** of 18 × 12 pixels, 3 pixels
-inside the 24 × 18 bird on every side (`HIT_X0`, `HIT_X1`, `HIT_Y0`, `HIT_Y1`). For each corner it
-finds the character under it in screen memory:
+`check_hit` looks at four points only: the corners of a **hit box** inside the 24 × 18 bird, 3
+pixels from every side in Normal and Champion (18 × 12 pixels), 4 in Beginner (16 × 10). The
+stage sets them in `hit_xl`, `hit_xr` (screen X of the sides) and `hit_y0`, `hit_y1` (lines from
+the top of the sprite). For each corner it finds the character under it in screen memory:
 
 - **column** = (screen X − fine scroll) / 8, because the VIC-II draws column *c* from
   x = 8*c* + fine scroll. The bird never moves sideways, so only the fine scroll changes it;
@@ -328,6 +348,38 @@ beam**.
 The figure is computed from the exact cycles of the instructions in `shift_playfield`; the
 simulator (see *Testing*) gives the same numbers.
 
+### Levels
+
+![Four panels, one per stage, at the same scale: two pipes in a row with their gap height, spacing and largest jump. Stage 0: 72 pixels, 13 columns, plus or minus 3 rows. Stage 1: 64 pixels, 12 columns, 4 rows. Stage 2: 64 pixels, 12 columns, 5 rows. Stage 3: 56 pixels, 10 columns, any jump. Below, Beginner goes through stages 0, 1 and 2 at 50 and 100 points; Normal is stage 2, Champion stage 3.](images/flappy-levels.svg)
+
+The difficulty is a **stage**, a row of four small tables at the end of `flappy.s`:
+
+| Stage | `stage_gap` | `stage_space` | `stage_jump` | `stage_margin` | Used by |
+|---|---|---|---|---|---|
+| 0 | 9 rows (72 px) | 13 columns | 3 rows | 4 px | Beginner, 0-49 points |
+| 1 | 8 rows (64 px) | 12 columns | 4 rows | 4 px | Beginner, 50-99 points |
+| 2 | 8 rows (64 px) | 12 columns | 5 rows | 3 px | Normal; Beginner from 100 points |
+| 3 | 7 rows (56 px) | 10 columns | any | 3 px | Champion |
+
+`set_stage` copies a stage into the variables the game uses (`gap_rows`, `pipe_space`,
+`gap_jump`) and works out the hit box from the margin. `start_play` sets the first stage of the
+level (`level_stage`); for Beginner, `add_point` checks the score after every point and moves to
+stage 1 at 50 and stage 2 at 100, with a jingle (`SFX_LEVELUP`, an arpeggio up to C7) and the
+score sprite flashing yellow for a second (`flash`, in `update_sprite`). A new stage changes the
+pipes still to come; those already on screen keep their gaps.
+
+Gravity, the flap and the scrolling speed are the same in every level, so the hand does not have
+to learn the bird again. What makes the game hard is mostly the **jump** between two gaps: going
+from the top of the screen to the bottom in a second is where players fall. Limiting it to 3, 4
+or 5 rows (`gap_jump`) changes the game more than any other number, as the demo's scores show.
+
+**The menu.** On the title screen `read_controls` calls `menu_input`: joystick up and down move
+the choice when the stick is pushed (not while it is held, by comparing with `joyprev`), and the
+keys `1`, `2`, `3` choose directly (rows 0 and 3 of column 7, row 0 of column 1). There, up does
+not flap: only fire and space start the game. The main loop redraws the menu when `level`
+changes (`draw_menu`): the arrow, black for the chosen level and blue for the others, and each
+level's best score (`best_lo`, `best_hi`, one BCD number per level).
+
 ### Music and sound
 
 The SID has three voices; each has a frequency, a waveform (triangle, sawtooth, pulse or noise),
@@ -410,14 +462,14 @@ Measured in the simulator on the demo build (a PAL frame has 19,656 cycles):
 | flying without a coarse scroll (collision test included) | about 600 |
 | flying, with a coarse scroll (every 4th frame) | about 14,300; 14,700 with a point |
 | the first flap (clears rows 0-20, draws the score, starts the song) | about 13,100 |
-| any of the above with a row of music | up to about 1,300 more; at most 15,000 measured |
+| any of the above with a row of music | up to about 1,300 more; at most about 15,250 measured |
 
 | Address | What |
 |---|---|
 | `$0801` | BASIC line `SYS 2061` |
-| `$080D-$1238` | code (the game, then the sound) |
-| `$1239-$1E4A` | data: texts, tables, digits, characters, sprite frames, sound effects, the music (about 2,300 bytes of patterns) |
-| `$1E4B-$1E90` | variables |
+| `$080D-$1424` | code (the game, then the sound) |
+| `$1425-$20CC` | data: texts, tables, stages, digits, characters, sprite frames, sound effects, the music (about 2,300 bytes of patterns) |
+| `$20CD-$2129` | variables |
 | `$3000-$307F` | bird frames, copied here at start |
 | `$3080-$30BF` | score sprite, drawn by `render_score` |
 | `$3800-$3A3F` | charset: 64 characters from the ROM, 8 of ours |
@@ -431,15 +483,16 @@ Measured in the simulator on the demo build (a PAL frame has 19,656 cycles):
 
 | Read | How | Bits (0 = pressed) |
 |---|---|---|
-| joystick 2 | write `$FF` to `$DC00` (no keyboard column selected), read `$DC00` | bit 0 up, bit 4 fire |
-| `space`, `run/stop` | write `$7F` to `$DC00` (column 7), read `$DC01` | row 4 space, row 7 run/stop |
-| `S` | write `$FD` to `$DC00` (column 1), read `$DC01` | row 5 |
+| joystick 2 | write `$FF` to `$DC00` (no keyboard column selected), read `$DC00` | bit 0 up, bit 1 down, bit 4 fire |
+| `1`, `2`, `space`, `run/stop` | write `$7F` to `$DC00` (column 7), read `$DC01` | row 0 `1`, row 3 `2`, row 4 space, row 7 run/stop |
+| `3`, `S` | write `$FD` to `$DC00` (column 1), read `$DC01` | row 0 `3`, row 5 `S` |
 
 `S` is in row 5 on purpose: a joystick in port 1 pulls rows 0-4 low, and with `M` (row 4) its
 fire button would switch the music at every flap.
 
-The buttons are merged into `button` (1 while any flap button is down). `press` is 1 only in the
-frame where `button` goes from 0 to 1: that is what makes a held button flap once.
+The flap buttons (fire and space, and joystick up except on the title screen) are merged into
+`button` (1 while any is down). `press` is 1 only in the frame where `button` goes from 0 to 1:
+that is what makes a held button flap once.
 
 ## Testing without hardware
 
@@ -461,6 +514,11 @@ frame where `button` goes from 0 to 1: that is what makes a held button flap onc
     every gate on, turned back into a note name, matches the patterns, voice by voice; a row
     costs at most 1,274 cycles. The demo build with music: 15,000 frames, at most 14,974 cycles
     in a frame. `S` switches the music off and on again.
+  - Step 5: the menu with joystick and keys (up and down at the ends, held, and up not
+    starting the game); 5,200 pipe columns per stage (gap height, spacing, largest jump, at
+    least 2 rows of pipe above and below); Beginner moving to stage 1 at 50 and 2 at 100 and no
+    further, Normal and Champion never changing; one best score per level; the demo playing
+    each level (scores in *Demo mode*), at most about 15,250 cycles in a frame.
 - **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
   after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
 - **sidplayfp** (reSID, 6581): `build/flappy.sid` rendered to audio, song by song; and the whole
@@ -468,7 +526,7 @@ frame where `button` goes from 0 to 1: that is what makes a held button flap onc
 
 ## Next steps
 
-1. **Polish**: difficulty that grows, a nicer title screen, the ground scrolling on the title
-   screen, messages that do not cut holes in the pipes, a best score that survives a reset.
+1. **Polish**: a nicer title screen, the ground scrolling on the title screen, messages that do
+   not cut holes in the pipes, best scores that survive a reset (saved to disk).
 2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
    and compose new tunes there.

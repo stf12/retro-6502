@@ -10,38 +10,38 @@
 <line x1="80" y1="80.7839" x2="640" y2="80.7839" stroke="#ffffff" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="636" y="76.7839" font-size="10" fill="#2C2C2A" text-anchor="end">Y_TOP = 30</text>
 <text x="636" y="331.859" font-size="10" fill="#2C2C2A" text-anchor="end">ground: sprite Y 218</text>
-<polyline points="80.0,197.0 85.2,192.7 90.4,188.6 95.6,184.7 100.7,181.0 105.9,177.5 111.1,174.2 116.3,171.2 121.5,168.3 126.7,165.7 131.9,163.3 137.0,161.1 142.2,159.1 147.4,157.3 152.6,155.7 157.8,154.4 163.0,153.2 168.1,152.3 173.3,151.6 178.5,151.1 183.7,150.8 188.9,150.7 194.1,150.8 199.3,151.2 204.4,151.7 209.6,152.5 214.8,153.5 220.0,154.6 225.2,156.0 230.4,157.7 235.6,153.1 240.7,148.8 245.9,144.7 251.1,140.8 256.3,137.1 261.5,133.6 266.7,130.3 271.9,127.3 277.0,124.5 282.2,121.8 287.4,119.4 292.6,117.2 297.8,115.2 303.0,113.4 308.1,111.9 313.3,110.5 318.5,109.4 323.7,108.4 328.9,107.7 334.1,107.2 339.3,102.7 344.4,98.3 349.6,94.2 354.8,93.0 360.0,93.2 365.2,93.6 370.4,94.3 375.6,95.1 380.7,96.2 385.9,97.4 391.1,98.9 396.3,100.6 401.5,102.5 406.7,104.7 411.9,107.0 417.0,109.5 422.2,112.3 427.4,115.3 432.6,118.4 437.8,121.8 443.0,125.4 448.1,129.2 453.3,133.3 458.5,137.5 463.7,142.0 468.9,146.6 474.1,151.5 479.3,156.6 484.4,161.9 489.6,167.4 494.8,173.1 500.0,179.1 505.2,185.2 510.4,191.6 515.6,198.1 520.7,204.9 525.9,211.7 531.1,218.5 536.3,225.3 541.5,232.1 546.7,238.8 551.9,245.6 557.0,252.4 562.2,259.2 567.4,266.0 572.6,272.8 577.8,279.6 583.0,286.3 588.1,293.1 593.3,299.9 598.5,306.7 603.7,313.5 608.9,320.3 614.1,323.6" fill="none" stroke="#534AB7" stroke-width="2"/>
-<line x1="80" y1="211.001" x2="80" y2="199.001" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
-<text x="80" y="223.001" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
-<line x1="235.556" y1="167.117" x2="235.556" y2="155.117" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
-<text x="235.556" y="179.117" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
-<line x1="339.259" y1="116.662" x2="339.259" y2="104.662" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
-<text x="339.259" y="128.662" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
-<line x1="188.889" y1="150.701" x2="188.889" y2="197.001" stroke="#0F6E56" stroke-width="1" stroke-dasharray="3 2"/>
-<text x="188.889" y="140.701" font-size="11" fill="#0F6E56" text-anchor="middle" font-weight="600">34 px up in 22 frames</text>
-<text x="557.407" y="265.985" font-size="11" fill="#2C2C2A" text-anchor="end">top speed: 5 px/frame</text>
+<polyline points="80.0,172.6 85.3,168.3 90.6,164.1 95.8,160.2 101.1,156.6 106.4,153.1 111.7,149.8 117.0,146.8 122.3,143.9 127.5,141.3 132.8,138.9 138.1,136.7 143.4,134.7 148.7,132.9 154.0,131.3 159.2,130.0 164.5,128.8 169.8,127.9 175.1,127.2 180.4,126.7 185.7,126.4 190.9,126.3 196.2,126.4 201.5,126.7 206.8,127.3 212.1,128.1 217.4,129.0 222.6,130.2 227.9,131.6 233.2,133.2 238.5,128.7 243.8,124.4 249.1,120.3 254.3,116.4 259.6,112.7 264.9,109.2 270.2,105.9 275.5,102.9 280.8,100.0 286.0,97.4 291.3,95.0 296.6,93.0 301.9,93.2 307.2,93.6 312.5,94.3 317.7,95.1 323.0,96.2 328.3,97.4 333.6,98.9 338.9,100.6 344.2,96.1 349.4,93.0 354.7,93.2 360.0,93.6 365.3,94.3 370.6,95.1 375.8,96.2 381.1,97.4 386.4,98.9 391.7,100.6 397.0,102.5 402.3,104.7 407.5,107.0 412.8,109.5 418.1,112.3 423.4,115.3 428.7,118.4 434.0,121.8 439.2,125.4 444.5,129.2 449.8,133.3 455.1,137.5 460.4,142.0 465.7,146.6 470.9,151.5 476.2,156.6 481.5,161.9 486.8,167.4 492.1,173.1 497.4,179.1 502.6,185.2 507.9,191.6 513.2,198.1 518.5,204.9 523.8,211.7 529.1,218.5 534.3,225.3 539.6,232.1 544.9,238.8 550.2,245.6 555.5,252.4 560.8,259.2 566.0,266.0 571.3,272.8 576.6,279.6 581.9,286.3 587.2,293.1 592.5,299.9 597.7,306.7 603.0,313.5 608.3,320.3 613.6,323.6" fill="none" stroke="#534AB7" stroke-width="2"/>
+<line x1="80" y1="186.579" x2="80" y2="174.579" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<text x="80" y="198.579" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
+<line x1="238.491" y1="142.695" x2="238.491" y2="130.695" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<text x="238.491" y="154.695" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
+<line x1="344.151" y1="110.09" x2="344.151" y2="98.0901" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<text x="344.151" y="122.09" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">flap</text>
+<line x1="190.943" y1="126.279" x2="190.943" y2="172.579" stroke="#0F6E56" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="190.943" y="116.279" font-size="11" fill="#0F6E56" text-anchor="middle" font-weight="600">34 px up in 22 frames</text>
+<text x="556.038" y="265.985" font-size="11" fill="#2C2C2A" text-anchor="end">top speed: 5 px/frame</text>
 <line x1="80" y1="344" x2="80" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
 <text x="80" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">0</text>
-<line x1="131.852" y1="344" x2="131.852" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="131.852" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">10</text>
-<line x1="183.704" y1="344" x2="183.704" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="183.704" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">20</text>
-<line x1="235.556" y1="344" x2="235.556" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="235.556" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">30</text>
-<line x1="287.407" y1="344" x2="287.407" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="287.407" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">40</text>
-<line x1="339.259" y1="344" x2="339.259" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="339.259" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">50</text>
-<line x1="391.111" y1="344" x2="391.111" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="391.111" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">60</text>
-<line x1="442.963" y1="344" x2="442.963" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="442.963" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">70</text>
-<line x1="494.815" y1="344" x2="494.815" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="494.815" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">80</text>
-<line x1="546.667" y1="344" x2="546.667" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="546.667" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">90</text>
-<line x1="598.519" y1="344" x2="598.519" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="598.519" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">100</text>
+<line x1="132.83" y1="344" x2="132.83" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="132.83" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">10</text>
+<line x1="185.66" y1="344" x2="185.66" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="185.66" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">20</text>
+<line x1="238.491" y1="344" x2="238.491" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="238.491" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">30</text>
+<line x1="291.321" y1="344" x2="291.321" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="291.321" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">40</text>
+<line x1="344.151" y1="344" x2="344.151" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="344.151" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">50</text>
+<line x1="396.981" y1="344" x2="396.981" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="396.981" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">60</text>
+<line x1="449.811" y1="344" x2="449.811" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="449.811" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">70</text>
+<line x1="502.642" y1="344" x2="502.642" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="502.642" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">80</text>
+<line x1="555.472" y1="344" x2="555.472" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="555.472" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">90</text>
+<line x1="608.302" y1="344" x2="608.302" y2="348" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="608.302" y="360" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">100</text>
 <text x="360" y="378" font-size="12" fill="#2C2C2A" text-anchor="middle">frame (50 per second)</text>
 <line x1="76" y1="94.3518" x2="80" y2="94.3518" stroke="#5F5E5A" stroke-width="0.8"/>
 <text x="72" y="98.3518" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">40</text>

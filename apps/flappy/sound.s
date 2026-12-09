@@ -319,8 +319,9 @@ freq_tab:
 SFX_FLAP  = 0
 SFX_POINT = 1
 SFX_HIT   = 2
-sfx_lo: .byte <sfx_flap, <sfx_point, <sfx_hit
-sfx_hi: .byte >sfx_flap, >sfx_point, >sfx_hit
+SFX_LEVELUP = 3
+sfx_lo: .byte <sfx_flap, <sfx_point, <sfx_hit, <sfx_levelup
+sfx_hi: .byte >sfx_flap, >sfx_point, >sfx_hit, >sfx_levelup
 
 ; A short whoosh: noise sweeping up, 6 frames.
 sfx_flap:
@@ -346,6 +347,16 @@ sfx_hit:
         .byte $11, $24,  $11, $22,  $11, $20,  $11, $1E,  $11, $1C,  $11, $1A
         .byte $11, $18,  $11, $16,  $11, $14,  $11, $12,  $11, $10,  $11, $0F
         .byte $11, $0E,  $11, $0D,  $11, $0C,  $11, $0B,  $11, $0A,  $11, $09
+        .byte 0
+
+; Level up: a quick arpeggio C6 E6 G6, then C7 ringing out.
+sfx_levelup:
+        .byte $09, $00, $08
+        .byte $41, $45,  $41, $45,  $41, $45
+        .byte $41, $57,  $41, $57,  $41, $57
+        .byte $41, $68,  $41, $68,  $41, $68
+        .byte $41, $8B,  $41, $8B,  $41, $8B,  $41, $8B,  $41, $8B,  $41, $8B
+        .byte $41, $8B,  $41, $8B
         .byte 0
 
         .include "songs.s"

@@ -11,10 +11,14 @@
 ; Step 4: music and sound. Three original tunes (title, game, game over) in
 ; the format of the SID piano's tracker, and sound effects on voice 3 (flap,
 ; point, crash): see sound.s and songs.s.
+; Step 5: levels. Beginner, Normal and Champion, chosen on the title screen,
+; each with its best score. Beginner gets harder every 50 points, up to
+; Normal.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
 ;   space                               flap
+;   title screen: up / down, 1 2 3      choose the level (up does not flap)
 ;   S                                   music on / off
 ;   run/stop                            back to BASIC
 ;
@@ -134,6 +138,7 @@ NOURCHARS = 8
 ; Colours
 C_BLACK  = 0
 C_WHITE  = 1
+C_BLUE   = 6
 C_CYAN   = 3
 C_GREEN  = 5
 C_YELLOW = 7
@@ -143,6 +148,7 @@ MC       = 8                    ; colour RAM bit 3: multicolour character
 
 C_SKY    = C_CYAN
 C_TEXT   = C_BLACK              ; < 8: a normal (hires) character
+C_MENU   = C_BLUE               ; the levels not chosen
 C_PIPE   = MC | C_BLACK         ; multicolour, %11 pixels black
 
 ; --- game tuning ------------------------------------------------------------
@@ -157,33 +163,26 @@ GROUND_ROW = 21                 ; first screen row of the ground
 GROUND_Y = 50 + GROUND_ROW*8    ; its top line in sprite Y coordinates
 Y_DEAD   = GROUND_Y - BIRD_H    ; the bird touches the ground here
 Y_TOP    = 30                   ; highest the bird can go (in the border)
-Y_START  = 110                  ; where the bird hovers before the start
+Y_START  = 92                   ; where the bird hovers before the start
 DEAD_WAIT = 40                  ; frames before a press restarts (0.8 s)
-MSG_ROW  = 12                   ; messages use rows MSG_ROW..MSG_ROW+6
+MSG_ROW  = 12                   ; game over: rows MSG_ROW..MSG_ROW+4
 
 SPEED    = 2                    ; scrolling, pixels per frame (1-7)
 PLAY_ROWS = GROUND_ROW          ; rows 0-20 scroll with the pipes
 PIPE_W   = 3                    ; pipe width, columns
-PIPE_SPACE = 10                 ; empty columns between two pipes
 FIRST_PIPE = 4                  ; empty columns before the first pipe
-GAP_ROWS = 7                    ; height of the gap, rows (56 pixels)
-GAP_MIN  = 2                    ; at least 2 rows of pipe above the gap...
-GAP_MAX  = PLAY_ROWS - 2 - GAP_ROWS  ; ... and below it (first gap row)
+GAP_MIN  = 2                    ; at least 2 rows of pipe above the gap
+                                ; (and below it: see pick_gap)
 
-; The bird's hit box, in pixels from the top left of its sprite. The drawn
-; bird is 24 x 18; the box leaves 3 pixels on every side, so a wing tip or
+; The bird's hit box: the drawn bird is 24 x 18 pixels; the box leaves a
+; margin of 3 or 4 pixels on every side (see the stages), so a wing tip or
 ; the beak touching a pipe edge is forgiven.
-HIT_X0   = 3
-HIT_X1   = 20
-HIT_Y0   = 3
-HIT_Y1   = 14
-HIT_XL   = BIRD_X - 24 + HIT_X0 ; screen X of the box's left side (75)
-HIT_XR   = BIRD_X - 24 + HIT_X1 ; ... and of its right side (92)
+BIRD_SX  = BIRD_X - 24          ; the bird's left edge in screen X (72)
 
 ; A pipe is a point when its right column reaches SCORE_COL after a coarse
-; scroll: it is then shown at x = 8 * SCORE_COL + 6 .. + 13, left of the
-; hit box.
-SCORE_COL = (HIT_XL - 8 - (8 - SPEED)) / 8
+; scroll: it is then shown at x = 8 * 7 + 6 .. + 13 = 62 .. 69, left of the
+; hit box (which starts at x = 75 or 76).
+SCORE_COL = 7
 
 ; The score: sprite 1 (white) and its shadow, sprite 2 (black), both
 ; expanded to double size: 3 digits of 16 x 16 pixels.
@@ -196,6 +195,14 @@ ST_READY = 0                    ; hovering, waiting for the first flap
 ST_PLAY  = 1
 ST_DEAD  = 2
 ST_FALL  = 3                    ; hit a pipe: falling to the ground
+
+; Levels and difficulty stages (see the stage_* tables)
+L_BEGINNER = 0
+L_NORMAL   = 1
+L_CHAMPION = 2
+NLEVELS    = 3
+BEGINNER_TOP = 2                ; Beginner climbs from stage 0 to stage 2
+FLASH_FRAMES = 50               ; the score flashes for 1 s at a stage up
 
 ; Messages (index into the msg_* tables)
 M_NONE   = $FF
@@ -237,8 +244,15 @@ start:
         bpl @clr
         sta score
         sta score+1
-        sta best
-        sta best+1
+        ldx #NLEVELS-1          ; no best scores yet
+@best:  sta best_lo,x
+        sta best_hi,x
+        dex
+        bpl @best
+        sta joyprev
+        sta flash
+        lda #L_NORMAL           ; the level chosen at the start
+        sta level
 
         jsr make_charset
 
@@ -324,8 +338,15 @@ main:
         bne leave
         lda msg
         cmp msg_shown
-        beq main
+        beq @menu
         jsr show_message
+        jmp main
+@menu:  cmp #M_READY            ; the title: redraw the menu when the level
+        bne main                ; changes
+        lda level
+        cmp menu_shown
+        beq main
+        jsr draw_menu
         jmp main
 
 ; Back to BASIC: stop our IRQ, hide the bird, let the KERNAL reset the CIAs,
@@ -471,8 +492,9 @@ next_column:
         bpl @sky
         rts
 @newpipe:
-        lda #PIPE_SPACE + 1     ; sky columns after this pipe, + 1
-        sta pipe_wait
+        ldx pipe_space          ; sky columns after this pipe, + 1
+        inx
+        stx pipe_wait
         jsr pick_gap
 .ifdef AUTOPLAY
         ldx gaps_in             ; remember the gap for the autopilot
@@ -499,23 +521,82 @@ next_column:
         adc #CH_CAP - CH_BODY   ; then the two ends...
         ldx gap_top
         sta colbuf-1,x          ; ... just above the gap
-        sta colbuf+GAP_ROWS,x   ; ... and just below it
+        pha
+        txa
+        clc
+        adc gap_rows
+        tax
+        pla
+        sta colbuf,x            ; ... and just below it
         lda #CH_SPACE           ; and the gap itself
-        ldy #GAP_ROWS
+        ldx gap_top
+        ldy gap_rows
 @gap:   sta colbuf,x
         inx
         dey
         bne @gap
         rts
 
-; gap_top = a random row between GAP_MIN and GAP_MAX
+; The next gap_top: random, between GAP_MIN and the lowest that leaves 2
+; rows of pipe under the gap, and at most gap_jump rows away from the last
+; one (the jumps from top to bottom are what makes the game hard).
 pick_gap:
+        lda #PLAY_ROWS - 2      ; gap_hi = min(PLAY_ROWS - 2 - gap_rows,
+        sec                     ;              gap_top + gap_jump)
+        sbc gap_rows
+        sta gap_hi
+        lda gap_top
+        clc
+        adc gap_jump
+        cmp gap_hi
+        bcs @lo
+        sta gap_hi
+@lo:    lda gap_top             ; gap_lo = max(GAP_MIN, gap_top - gap_jump)
+        sec
+        sbc gap_jump
+        bcc @min                ; below 0
+        cmp #GAP_MIN
+        bcs @setlo
+@min:   lda #GAP_MIN
+@setlo: sta gap_lo
+        lda gap_hi              ; a random value in gap_lo .. gap_hi
+        sec                     ; (at most 16 of them)
+        sbc gap_lo
+        sta tmp
 @again: jsr random
         and #$0F
-        cmp #GAP_MAX - GAP_MIN + 1
+        cmp tmp
+        beq @ok
         bcs @again
-        adc #GAP_MIN
+@ok:    clc
+        adc gap_lo
         sta gap_top
+        rts
+
+; Stage A: copy its parameters (stage_* tables) into the variables the game
+; uses, and work out the hit box from its margin.
+set_stage:
+        sta stage
+        tax
+        lda stage_gap,x
+        sta gap_rows
+        lda stage_space,x
+        sta pipe_space
+        lda stage_jump,x
+        sta gap_jump
+        lda stage_margin,x
+        sta hit_y0              ; top: the margin
+        clc
+        adc #BIRD_SX
+        sta hit_xl              ; left: the bird's edge + the margin
+        lda #BIRD_SX + 23       ; right: the bird's last column - the margin
+        sec
+        sbc stage_margin,x
+        sta hit_xr
+        lda #17                 ; bottom: the bird's last line - the margin
+        sec
+        sbc stage_margin,x
+        sta hit_y1
         rts
 
 ; An 8-bit linear feedback shift register: 255 different values, never 0.
@@ -529,52 +610,65 @@ random:
 
 ; --- controls -------------------------------------------------------------------
 
-; press = 1 for one frame when a flap button goes down (fire, up or space);
-; quit = 1 while run/stop is down.
+; press = 1 for one frame when a flap button goes down; quit = 1 while
+; run/stop is down; S switches the music; on the title screen, the menu.
+; Flap buttons: fire and space, and joystick up except on the title screen,
+; where up and down move in the menu.
 read_controls:
         ; joystick 2: with every keyboard column released, port A shows
-        ; the stick (0 = pressed): bit 0 up, bit 4 fire
+        ; the stick (0 = pressed): bit 0 up, bit 1 down, bit 4 fire
         lda #$FF
         sta CIA1_PRA
         lda CIA1_PRA
         eor #$FF
-        and #$11
-        sta tmp
-        ; keyboard column 7: space is row 4, run/stop row 7
+        and #$13
+        sta joy
+        ; keyboard column 7: 1 is row 0, 2 row 3, space row 4, run/stop row 7
         lda #$7F
         sta CIA1_PRA
         lda CIA1_PRB            ; dummy read: let the lines settle
         lda CIA1_PRB
         eor #$FF
-        tax
-        and #$80
-        beq @noquit
-        sta quit
-@noquit:
-        txa
-        and #$10
-        ora tmp                 ; non zero: some flap button is down
-        sta tmp
-        ; keyboard column 1: S is row 5 (music on / off)
+        sta col7
+        ; keyboard column 1: 3 is row 0, S row 5
         lda #$FD
         sta CIA1_PRA
         lda CIA1_PRB
         lda CIA1_PRB
         eor #$FF
+        sta col1
+        lda #$FF
+        sta CIA1_PRA            ; release the columns again
+        lda col7
+        and #$80
+        beq @noquit
+        sta quit
+@noquit:
+        lda col1                ; S went down: music on / off
         and #$20
         tax
-        eor skey                ; went down now: toggle the music
-        and #$20
+        eor skey
         beq @nos
         stx skey
         txa
-        beq @nos2
+        beq @nos
         jsr toggle_music
-        jmp @nos2
-@nos:   stx skey
-@nos2:  lda tmp
-        ldx #$FF
-        stx CIA1_PRA            ; release the column again
+@nos:   lda col7                ; the flap buttons
+        and #$10                ; space
+        sta tmp
+        lda joy
+        and #$10                ; fire
+        ora tmp
+        sta tmp
+        lda state
+        cmp #ST_READY
+        beq @buttons
+        lda joy                 ; up, except on the title screen
+        and #$01
+        ora tmp
+        sta tmp
+@buttons:
+        lda tmp
 .ifdef AUTOPLAY
         jsr autopilot
 .endif
@@ -587,14 +681,56 @@ read_controls:
 @held:  lda #1
 @up:    sta button
         stx press
-        rts
+        lda state
+        cmp #ST_READY
+        bne @done
+        jmp menu_input
+@done:  rts
+
+; The level menu: joystick up / down (when pushed, not while held) or the
+; keys 1, 2, 3.
+menu_input:
+        lda joy
+        and #$03
+        tax
+        eor joyprev             ; bits that changed ...
+        stx joyprev
+        and joyprev             ; ... and are down now: just pushed
+        sta tmp
+        lsr tmp                 ; up
+        bcc @down
+        lda level
+        beq @keys
+        dec level
+        jmp @keys
+@down:  lsr tmp
+        bcc @keys
+        lda level
+        cmp #NLEVELS-1
+        beq @keys
+        inc level
+@keys:  lda col7
+        lsr                     ; 1: row 0
+        bcc @k2
+        lda #L_BEGINNER
+        sta level
+@k2:    lda col7
+        and #$08                ; 2: row 3
+        beq @k3
+        lda #L_NORMAL
+        sta level
+@k3:    lda col1
+        lsr                     ; 3: row 0 of column 1
+        bcc @kd
+        lda #L_CHAMPION
+        sta level
+@kd:    rts
 
 .ifdef AUTOPLAY
 ; Demo mode: flap whenever the bird is below its target and not climbing,
 ; starting the game and restarting it by itself. The target keeps the bird
 ; in the gap of the next pipe to pass (or mid screen when there is none):
 ; next_column queues every new gap_top in gaps, add_point takes it off.
-AP_GAP_OFF = 36                 ; target = gap top + this (see docs/flappy.md)
 autopilot:
         lda state
         cmp #ST_PLAY
@@ -606,11 +742,16 @@ autopilot:
         ldx gaps_out
         cpx gaps_in
         beq @aim
-        lda gaps,x              ; target = 50 + 8 * gap_top + AP_GAP_OFF
+        lda gap_rows            ; target = 50 + 8 * gap_top + 4 * gap_rows + 8
+        asl                     ; (see docs/flappy.md)
+        asl
+        adc #50 + 8
+        sta ap_tmp
+        lda gaps,x
         asl
         asl
         asl
-        adc #50 + AP_GAP_OFF
+        adc ap_tmp
 @aim:   cmp ypos
         lda #0
         bcs @done               ; bird above the target: no flap
@@ -680,6 +821,12 @@ start_play:
         sta gaps_in
         sta gaps_out
 .endif
+        sta flash
+        ldx level               ; the level's first stage
+        lda level_stage,x
+        jsr set_stage
+        lda #6                  ; the gap before the first: mid screen
+        sta gap_top
         lda seed                ; mix in the time of the first flap
         eor tick
         bne @seed
@@ -781,17 +928,18 @@ game_over:
         sta deadwait
         lda #1                  ; lying on the ground, wing down
         sta wing
-        lda score+1             ; best = max(best, score), BCD compares
-        cmp best+1              ; like binary
+        ldx level               ; the level's best = max(best, score); BCD
+        lda score+1             ; compares like binary
+        cmp best_hi,x
         bcc @msg
         bne @new
         lda score
-        cmp best
+        cmp best_lo,x
         bcc @msg
 @new:   lda score
-        sta best
+        sta best_lo,x
         lda score+1
-        sta best+1
+        sta best_hi,x
 @msg:   lda #M_OVER
         sta msg
         rts
@@ -815,14 +963,14 @@ do_dead:
 ; c = (x - xscroll) / 8. Row of a sprite Y: (y - 50) / 8; above the screen
 ; (in the top border) counts as row 0, where the pipes reach up to the top.
 check_hit:
-        lda #HIT_XL
+        lda hit_xl
         sec
         sbc xscroll
         lsr
         lsr
         lsr
         sta hit_cl
-        lda #HIT_XR
+        lda hit_xr
         sec
         sbc xscroll
         lsr
@@ -831,12 +979,12 @@ check_hit:
         sta hit_cr
         lda ypos                ; top corners
         clc
-        adc #HIT_Y0
+        adc hit_y0
         jsr test_row
         bcs @done
         lda ypos                ; bottom corners
         clc
-        adc #HIT_Y1
+        adc hit_y1
         jsr test_row
 @done:  rts
 
@@ -880,8 +1028,26 @@ add_point:
         adc #0
         sta score+1
         cld
-        lda #SFX_POINT
-        jsr play_sfx
+        lda level               ; Beginner: one stage up every 50 points,
+        bne @point              ; up to BEGINNER_TOP
+        ldx #2                  ; the stage for this score: 2 from 100,
+        lda score+1             ; 1 from 50, else 0
+        bne @want
+        dex
+        lda score
+        cmp #$50
+        bcs @want
+        dex
+@want:  cpx stage
+        beq @point
+        txa
+        jsr set_stage
+        lda #FLASH_FRAMES
+        sta flash
+        lda #SFX_LEVELUP
+        bne @sfx
+@point: lda #SFX_POINT
+@sfx:   jsr play_sfx
 .ifdef AUTOPLAY
         lda gaps_out            ; this pipe is behind: aim at the next
         clc
@@ -975,6 +1141,16 @@ animate_wings:
         rts
 
 update_sprite:
+        lda flash               ; a stage up: the score flashes yellow
+        beq @white
+        dec flash
+        and #4
+        beq @white
+        lda #C_YELLOW
+        bne @colour
+@white: lda #C_WHITE
+@colour:
+        sta SPR1_COL
         lda ypos
         sta SPR0_Y
         lda wing
@@ -1033,7 +1209,8 @@ draw_ground:
         bpl @col
         rts
 
-; Print message A (its lines, see msg_first and msg_lines).
+; Print message A (its lines, see msg_first and msg_lines), then the
+; numbers: the menu with its best scores, or the score and best line.
 show_message:
         sta msg_shown
         cmp #M_NONE
@@ -1048,20 +1225,81 @@ show_message:
         dec count
         bne @line
         lda msg_shown
-        cmp #M_OVER
+        cmp #M_READY
+        bne @over
+        jmp draw_menu
+@over:  cmp #M_OVER
         bne @done
-        ldy #SCORE_AT           ; the numbers in the "score ... best" line
+        lda #<SCORE_LINE        ; the numbers in the "score ... best" line
+        sta dst
+        lda #>SCORE_LINE
+        sta dst+1
+        lda #C_TEXT
+        sta numcol
+        ldy #SCORE_AT
         lda score
         ldx score+1
         jsr put_number
+        ldx level
+        lda best_lo,x
+        pha
+        lda best_hi,x
+        tax
+        pla
         ldy #BEST_AT
-        lda best
-        ldx best+1
         jsr put_number
 @done:  rts
 
-; Print the BCD number X:A (hundreds in X) at SCORE_LINE + Y, three
-; characters, leading zeros as spaces. Returns Y after the last character.
+; The level menu: an arrow before the chosen level, which is black, the
+; others blue, and each level's best score.
+draw_menu:
+        lda level
+        sta menu_shown
+        ldx #0
+@line:  stx menu_k
+        lda menu_lo,x
+        sta dst
+        lda menu_hi,x
+        sta dst+1
+        lda #C_MENU
+        ldy #CH_SPACE
+        cpx level
+        bne @colour
+        lda #C_TEXT
+        ldy #'>'
+@colour:
+        sta numcol
+        tya
+        ldy #0
+        sta (dst),y             ; the arrow, or a space
+        lda dst+1               ; the line's colour, in the colour RAM
+        pha
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta dst+1
+        lda numcol
+        ldy #MENU_W - 1
+@paint: sta (dst),y
+        dey
+        bpl @paint
+        pla
+        sta dst+1
+        ldx menu_k              ; the level's best
+        lda best_lo,x
+        pha
+        lda best_hi,x
+        tax
+        pla
+        ldy #MENU_NUM
+        jsr put_number
+        ldx menu_k
+        inx
+        cpx #NLEVELS
+        bne @line
+        rts
+
+; Print the BCD number X:A (hundreds in X) at (dst) + Y in colour numcol,
+; three characters, leading zeros as spaces. Returns Y after the last one.
 put_number:
         sta numlo
         stx numhi
@@ -1087,9 +1325,16 @@ put_number:
 @num:   ldx #1
         stx started
         ora #CH_ZERO
-@put:   sta SCORE_LINE,y
-        lda #C_TEXT
-        sta SCORE_LINE + (COLORRAM - SCREEN),y
+@put:   sta (dst),y
+        lda dst+1               ; the same place in the colour RAM
+        pha
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta dst+1
+        lda numcol
+        sta (dst),y
+        pla
+        sta dst+1
         iny
         rts
 
@@ -1128,40 +1373,70 @@ print:
 bob:    .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
 
 ; Messages: first text line and number of lines
-msg_first: .byte 0, 4
-msg_lines: .byte 4, 3
+msg_first: .byte 0, 7
+msg_lines: .byte 7, 3
 
 L0_TXT: scrcode "f l a p   6 4"
         .byte 0
-L1_TXT: scrcode "get ready!"
+L1_TXT: scrcode "choose your level"
         .byte 0
-L2_TXT: scrcode "fire or space to flap"
+L2_TXT: scrcode "  beginner     best"
         .byte 0
-L3_TXT: scrcode "s: music on/off"
+L3_TXT: scrcode "  normal       best"
         .byte 0
-L4_TXT: scrcode "game over"
+L4_TXT: scrcode "  champion     best"
         .byte 0
-L5_TXT: scrcode "score 000   best 000"
+L5_TXT: scrcode "up/down or 1-3, fire to fly"
         .byte 0
-L6_TXT: scrcode "fire or space to try again"
+L6_TXT: scrcode "s: music on/off"
         .byte 0
+L7_TXT: scrcode "game over"
+        .byte 0
+L8_TXT: scrcode "score 000   best 000"
+        .byte 0
+L9_TXT: scrcode "fire or space to try again"
+        .byte 0
+
+; The title screen: the menu is MENU_W characters wide, from MENU_COL
+MENU_ROW = 11                   ; rows 11, 13, 15
+MENU_COL = 8
+MENU_W   = 23                   ; arrow, name, "best", the number
+MENU_NUM = 20                   ; where the best score goes in the line
 
 ; centred: column = (40 - length) / 2
 L0_SCR = SCREEN + 2*40 + (40-13)/2
-L1_SCR = SCREEN + MSG_ROW*40 + (40-10)/2
-L2_SCR = SCREEN + (MSG_ROW+2)*40 + (40-21)/2
-L3_SCR = SCREEN + (MSG_ROW+6)*40 + (40-15)/2
-L4_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
-L5_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
-L6_SCR = SCREEN + (MSG_ROW+4)*40 + (40-26)/2
-SCORE_LINE = L5_SCR             ; put_number writes the numbers here
+L1_SCR = SCREEN + 9*40 + (40-17)/2
+L2_SCR = SCREEN + MENU_ROW*40 + MENU_COL
+L3_SCR = SCREEN + (MENU_ROW+2)*40 + MENU_COL
+L4_SCR = SCREEN + (MENU_ROW+4)*40 + MENU_COL
+L5_SCR = SCREEN + 17*40 + (40-27)/2
+L6_SCR = SCREEN + 19*40 + (40-15)/2
+L7_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
+L8_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
+L9_SCR = SCREEN + (MSG_ROW+4)*40 + (40-26)/2
+SCORE_LINE = L8_SCR             ; put_number writes the numbers here
 SCORE_AT = 6                    ; "score " is 6 characters
 BEST_AT  = 17                   ; "score 000   best " is 17
 
-lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR, <L5_SCR, <L6_SCR
-lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR, >L5_SCR, >L6_SCR
-lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT, <L5_TXT, <L6_TXT
-lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT, >L5_TXT, >L6_TXT
+lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
+              .byte <L5_SCR, <L6_SCR, <L7_SCR, <L8_SCR, <L9_SCR
+lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
+              .byte >L5_SCR, >L6_SCR, >L7_SCR, >L8_SCR, >L9_SCR
+lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
+              .byte <L5_TXT, <L6_TXT, <L7_TXT, <L8_TXT, <L9_TXT
+lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
+              .byte >L5_TXT, >L6_TXT, >L7_TXT, >L8_TXT, >L9_TXT
+menu_lo:      .byte <L2_SCR, <L3_SCR, <L4_SCR
+menu_hi:      .byte >L2_SCR, >L3_SCR, >L4_SCR
+
+; Difficulty stages. Beginner starts at stage 0 and climbs every 50 points
+; up to stage 2 (= Normal); Normal is stage 2; Champion stage 3.
+;                    0   1   2   3
+stage_gap:    .byte  9,  8,  8,  7  ; gap height, rows
+stage_space:  .byte 13, 12, 12, 10  ; sky columns between two pipes
+stage_jump:   .byte  3,  4,  5, 15  ; largest change of gap_top, rows
+stage_margin: .byte  4,  4,  3,  3  ; hit box margin, pixels
+level_stage:  .byte  0,  2,  3      ; first stage of Beginner, Normal, Champion
 
 ; Start of each scrolling row in screen memory, for check_hit
 row_lo:
@@ -1287,7 +1562,27 @@ pipe_part:  .res 1              ; pipe column to draw next (0 = none or left)
 gap_top:    .res 1              ; first row of the current pipe's gap
 colbuf:     .res PLAY_ROWS      ; the next column to enter on the right
 score:      .res 2              ; BCD, lo (tens, units) and hi (hundreds)
-best:       .res 2              ; best score since the program started
+best_lo:    .res NLEVELS        ; best score of each level since the start
+best_hi:    .res NLEVELS
+level:      .res 1              ; L_BEGINNER, L_NORMAL or L_CHAMPION
+stage:      .res 1              ; difficulty stage, 0-3 (stage_* tables)
+gap_rows:   .res 1              ; ... its gap height, rows
+pipe_space: .res 1              ; ... sky columns between pipes
+gap_jump:   .res 1              ; ... largest change of gap_top
+hit_xl:     .res 1              ; ... hit box: screen X of its sides,
+hit_xr:     .res 1
+hit_y0:     .res 1              ; ... and lines from the sprite's top
+hit_y1:     .res 1
+gap_lo:     .res 1              ; pick_gap
+gap_hi:     .res 1
+flash:      .res 1              ; frames left of the score's flashing
+joy:        .res 1              ; joystick 2: up, down, fire (1 = pushed)
+joyprev:    .res 1              ; up and down in the frame before
+col7:       .res 1              ; keyboard column 7, 1 = key down
+col1:       .res 1              ; keyboard column 1
+menu_shown: .res 1              ; the level the menu shows
+menu_k:     .res 1
+numcol:     .res 1              ; put_number's colour
 digits:     .res 3              ; render_score: glyphs to draw (10 = blank)
 hit_cl:     .res 1              ; check_hit: columns of the box's sides
 hit_cr:     .res 1
@@ -1299,4 +1594,5 @@ skey:       .res 1              ; S was down (bit 5)
 gaps:       .res 4              ; gap_top of the pipes not yet passed
 gaps_in:    .res 1              ; ring buffer: next free entry
 gaps_out:   .res 1              ; ... and the next pipe to pass
+ap_tmp:     .res 1
 .endif

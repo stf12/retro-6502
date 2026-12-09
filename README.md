@@ -222,8 +222,9 @@ arithmetic itself. On the C64 it is instant.
 A Flappy Bird style game for the C64 (PAL), written step by step.
 Done so far: the bird (step 1: gravity, flaps, death on the ground), the
 pipes (step 2: smooth scrolling, random gaps), the game (step 3:
-collisions, score in a sprite, best score) and the sound (step 4: three
-original tunes in the SID tracker's format, sound effects).
+collisions, score in a sprite, best score), the sound (step 4: three
+original tunes in the SID tracker's format, sound effects) and the levels
+(step 5: Beginner, Normal, Champion).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -232,8 +233,10 @@ original tunes in the SID tracker's format, sound effects).
 | Tasks → *C64 · flappy: demo in VICE (plays by itself)* | `make flappy-demo-run` | builds `build/flappy-demo.prg` and opens it |
 | Tasks → *C64 · flappy: build the music as a SID file* | `make flappy-sid` | builds `build/flappy.sid`, the music for any SID player |
 
-Flap with fire (or up) on a joystick in port 2, or with `space`; `S`
-switches the music on and off; `run/stop` goes back to BASIC. On the real machine, copy `build/flappy.prg`
+Choose the level on the title screen with the joystick (up / down) or
+`1` `2` `3`. Flap with fire (or up) on a joystick in port 2, or with
+`space`; `S` switches the music on and off; `run/stop` goes back to
+BASIC. On the real machine, copy `build/flappy.prg`
 to the Kung Fu Flash SD card and pick it from the menu.
 
 ![Flappy: the bird flying between scrolling pipes over grass and sand, the score at the top](docs/images/flappy.png)

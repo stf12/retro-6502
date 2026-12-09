@@ -66,6 +66,16 @@ def read_source(path):
     return names, chars, frames
 
 
+def read_stages(path):
+    """The stage_* tables and level_stage: {name: [values]}."""
+    out = {}
+    for line in open(path, encoding="utf-8"):
+        m = re.match(r"^(stage_\w+|level_stage):\s*\.byte([^;]*)", line)
+        if m:
+            out[m.group(1)] = [int(v) for v in m.group(2).split(",")]
+    return out
+
+
 def read_font(path):
     """score_font: 11 glyphs (0-9, blank) of 8 bytes."""
     lines = open(path, encoding="utf-8").read().splitlines()
@@ -876,8 +886,9 @@ def fig_screen(names, out):
     svg.rect(x0, y0, c, 25 * c, "url(#hatch)")
     svg.rect(x0 + 39 * c, y0, c, 25 * c, "url(#hatch)")
     # text rows
-    for r, label in ((2, "title"), (names["MSG_ROW"], "message"),
-                     (names["MSG_ROW"] + 2, "message"), (names["MSG_ROW"] + 4, "message")):
+    mr = names["MENU_ROW"]
+    for r, label in ((2, "title"), (9, "menu"), (mr, "menu"), (mr + 2, "menu"),
+                     (mr + 4, "menu"), (17, "hints"), (19, "hints")):
         svg.rect(x0 + 8 * c, y0 + r * c + 2, 24 * c, c - 4, "#ffffff", None, rx=2,
                  extra=' fill-opacity="0.7"')
         svg.text(x0 + 20 * c, y0 + r * c + c - 3, label, 9, INK, "middle")
@@ -913,6 +924,8 @@ def fig_screen(names, out):
     yb = y0 + 25 * c + bd + 22
     svg.rect(x0, yb - 10, 12, 12, "url(#hatch)")
     svg.text(x0 + 18, yb, "columns 0 and 39: under the border in 38 column mode", 11)
+    svg.text(x0 + 300, yb, f"game over: rows {names['MSG_ROW']}, {names['MSG_ROW'] + 2}, "
+             f"{names['MSG_ROW'] + 4}", 11)
     svg.text(x0, yb + 20, f"Sprite Y: row 0 starts at 50, the grass at GROUND_Y = "
              f"{names['GROUND_Y']}; the bird dies at Y_DEAD = {names['Y_DEAD']}.", 11)
     svg.text(x0, yb + 38, "Screen at $0400, colour RAM at $D800, charset at $3800, "
@@ -1388,6 +1401,82 @@ def fig_voices(out):
     svg.save(os.path.join(out, "flappy-voices.svg"))
 
 
+# --- levels -----------------------------------------------------------------------
+
+
+def fig_levels(names, st, out):
+    """The four stages side by side, and how the levels use them."""
+    gaps, spaces, jumps, margins = (st["stage_gap"], st["stage_space"], st["stage_jump"],
+                                    st["stage_margin"])
+    rows = names["PLAY_ROWS"]
+    c = 6                                       # pixels per character, figure scale
+    svg = Svg(680, 460, "Difficulty stages and levels", crisp=True)
+    svg.text(30, 30, "Difficulty: four stages, three levels", 15, INK, weight=500)
+    svg.text(30, 48, "Each panel: two pipes in a row, at their closest and with the "
+                     "largest jump between the gaps. Same scale for all.", 12)
+    titles = ["stage 0", "stage 1", "stage 2", "stage 3"]
+    subs = ["Beginner 0-49", "Beginner 50-99", "Normal; Beginner 100+", "Champion"]
+    pw = 150
+    for k in range(4):
+        x0, y0 = 30 + k * 160, 90
+        g, sp, j = gaps[k], spaces[k], min(jumps[k], rows - 4 - gaps[k])
+        width_cols = 3 + sp + 3 + 2
+        sx = (pw - 10) / (width_cols * 8)
+        cw = 8 * sx
+        svg.rect(x0, y0, pw - 10, rows * c, hexrgb(names["C_SKY"]))
+        top1 = 2 + (rows - 4 - g - j) // 2 + j      # the first gap lower, the second higher
+        top2 = top1 - j
+        for pipe, (col, top) in enumerate(((1, top1), (1 + 3 + sp, top2))):
+            x = x0 + col * cw
+            svg.rect(x, y0, 3 * cw, top * c, hexrgb(names["C_GREEN"]))
+            svg.rect(x, y0 + (top + g) * c, 3 * cw, (rows - top - g) * c,
+                     hexrgb(names["C_GREEN"]))
+            svg.rect(x - 0.5, y0 + (top - 1) * c, 3 * cw + 1, c, hexrgb(names["C_LGREEN"]))
+            svg.rect(x - 0.5, y0 + (top + g) * c, 3 * cw + 1, c, hexrgb(names["C_LGREEN"]))
+        # gap height
+        gx = x0 + (1 + 3) * cw + 4
+        svg.line(gx, y0 + top1 * c, gx, y0 + (top1 + g) * c, INK, 1)
+        svg.text(gx + 4, y0 + (top1 + g / 2) * c + 4, f"{g * 8} px", 10, INK, weight=600)
+        # spacing
+        ya = y0 + rows * c + 12
+        svg.line(x0 + 4 * cw, ya, x0 + (4 + sp) * cw, ya, INK, 1)
+        svg.text(x0 + (4 + sp / 2) * cw, ya + 14, f"{sp} columns", 10, INK, "middle")
+        # jump
+        if jumps[k] < 15:
+            jx = x0 + (1 + 3 + sp) * cw - 4
+            svg.line(jx, y0 + top2 * c, jx, y0 + top1 * c, RED, 1.2)
+            svg.text(jx - 4, y0 + (top2 - 1) * c, f"±{jumps[k]} rows", 10, RED, "end", 600)
+        else:
+            svg.text(x0 + (pw - 10) / 2, y0 + 12, "any jump", 10, RED, "middle", 600)
+        svg.text(x0, ya + 36, titles[k], 13, INK, weight=500)
+        svg.text(x0, ya + 52, subs[k], 11)
+        svg.text(x0, ya + 68, f"hit box margin {margins[k]} px", 11)
+    # the levels
+    y = 330
+    svg.text(30, y, "The levels", 14, INK, weight=500)
+    ls = st["level_stage"]
+    names_l = ["Beginner", "Normal", "Champion"]
+    for k in range(3):
+        yy = y + 22 + k * 30
+        svg.text(30, yy + 15, names_l[k], 12, INK, weight=500)
+        if k == 0:
+            for s_, (a, b) in enumerate(((0, 49), (50, 99), (100, None))):
+                x = 130 + s_ * 150
+                svg.rect(x, yy, 144, 22, [GREEN_BG, ACCENT_BG, "#F6E7D2"][s_],
+                         TEXT, 0.5, 4)
+                lab = f"stage {s_}: {a}-{b} points" if b else f"stage {s_}: {a}+ points"
+                svg.text(x + 72, yy + 15, lab, 11, INK, "middle")
+                if s_:
+                    svg.text(x - 3, yy + 15, "→", 12, RED, "middle", 600)
+            svg.text(586, yy + 15, "jingle, flash", 10, RED)
+        else:
+            svg.rect(130, yy, 144, 22, ["#F6E7D2", "#F1EFE8"][k - 1], TEXT, 0.5, 4)
+            svg.text(202, yy + 15, f"stage {ls[k]}, always", 11, INK, "middle")
+    svg.text(30, y + 120, "Gravity, flap and speed are the same everywhere: only the "
+             "pipes and the hit box change.", 11)
+    svg.save(os.path.join(out, "flappy-levels.svg"))
+
+
 # --- main -------------------------------------------------------------------------
 
 
@@ -1399,6 +1488,15 @@ def main():
     ap.add_argument("-o", "--out", default=os.path.join(root, "docs/images"))
     args = ap.parse_args()
     names, chars, frames = read_source(args.source)
+    # The pipes, the collision and the flight figures show the Champion stage
+    # (the hardest, the game as it was before the levels).
+    stages = read_stages(args.source)
+    top = stages["level_stage"][-1]
+    names["GAP_ROWS"] = stages["stage_gap"][top]
+    names["PIPE_SPACE"] = stages["stage_space"][top]
+    names["GAP_MAX"] = names["PLAY_ROWS"] - 2 - names["GAP_ROWS"]
+    m = stages["stage_margin"][top]
+    names.update(HIT_X0=m, HIT_X1=23 - m, HIT_Y0=m, HIT_Y1=17 - m)
     font = read_font(args.source)
     insts, songs, patterns = read_songs(os.path.join(os.path.dirname(args.source),
                                                      "songs.s"))
@@ -1415,6 +1513,7 @@ def main():
     fig_song(songs, patterns, args.out)
     fig_adsr(insts, args.out)
     fig_voices(args.out)
+    fig_levels(names, stages, args.out)
     fig_flight(names, args.out)
     fig_fine_scroll(names, chars, args.out)
     fig_coarse_scroll(names, chars, args.out)

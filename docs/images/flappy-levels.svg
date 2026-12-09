@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="460" viewBox="0 0 680 460" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" shape-rendering="crispEdges">
+<title>Difficulty stages and levels</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="460" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">Difficulty: four stages, three levels</text>
+<text x="30" y="48" font-size="12" fill="#5F5E5A" text-anchor="start">Each panel: two pipes in a row, at their closest and with the largest jump between the gaps. Same scale for all.</text>
+<rect x="30" y="90" width="140" height="126" fill="#6ABFC6"/>
+<rect x="36.6667" y="90" width="20" height="42" fill="#5CAB5E"/>
+<rect x="36.6667" y="186" width="20" height="30" fill="#5CAB5E"/>
+<rect x="36.1667" y="126" width="21" height="6" fill="#9AE29B"/>
+<rect x="36.1667" y="186" width="21" height="6" fill="#9AE29B"/>
+<rect x="143.333" y="90" width="20" height="24" fill="#5CAB5E"/>
+<rect x="143.333" y="168" width="20" height="48" fill="#5CAB5E"/>
+<rect x="142.833" y="108" width="21" height="6" fill="#9AE29B"/>
+<rect x="142.833" y="168" width="21" height="6" fill="#9AE29B"/>
+<line x1="60.6667" y1="132" x2="60.6667" y2="186" stroke="#2C2C2A" stroke-width="1"/>
+<text x="64.6667" y="163" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">72 px</text>
+<line x1="56.6667" y1="228" x2="143.333" y2="228" stroke="#2C2C2A" stroke-width="1"/>
+<text x="100" y="242" font-size="10" fill="#2C2C2A" text-anchor="middle">13 columns</text>
+<line x1="139.333" y1="114" x2="139.333" y2="132" stroke="#C0392B" stroke-width="1.2"/>
+<text x="135.333" y="108" font-size="10" fill="#C0392B" text-anchor="end" font-weight="600">±3 rows</text>
+<text x="30" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 0</text>
+<text x="30" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Beginner 0-49</text>
+<text x="30" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 4 px</text>
+<rect x="190" y="90" width="140" height="126" fill="#6ABFC6"/>
+<rect x="197" y="90" width="21" height="48" fill="#5CAB5E"/>
+<rect x="197" y="186" width="21" height="30" fill="#5CAB5E"/>
+<rect x="196.5" y="132" width="22" height="6" fill="#9AE29B"/>
+<rect x="196.5" y="186" width="22" height="6" fill="#9AE29B"/>
+<rect x="302" y="90" width="21" height="24" fill="#5CAB5E"/>
+<rect x="302" y="162" width="21" height="54" fill="#5CAB5E"/>
+<rect x="301.5" y="108" width="22" height="6" fill="#9AE29B"/>
+<rect x="301.5" y="162" width="22" height="6" fill="#9AE29B"/>
+<line x1="222" y1="138" x2="222" y2="186" stroke="#2C2C2A" stroke-width="1"/>
+<text x="226" y="166" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">64 px</text>
+<line x1="218" y1="228" x2="302" y2="228" stroke="#2C2C2A" stroke-width="1"/>
+<text x="260" y="242" font-size="10" fill="#2C2C2A" text-anchor="middle">12 columns</text>
+<line x1="298" y1="114" x2="298" y2="138" stroke="#C0392B" stroke-width="1.2"/>
+<text x="294" y="108" font-size="10" fill="#C0392B" text-anchor="end" font-weight="600">±4 rows</text>
+<text x="190" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 1</text>
+<text x="190" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Beginner 50-99</text>
+<text x="190" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 4 px</text>
+<rect x="350" y="90" width="140" height="126" fill="#6ABFC6"/>
+<rect x="357" y="90" width="21" height="54" fill="#5CAB5E"/>
+<rect x="357" y="192" width="21" height="24" fill="#5CAB5E"/>
+<rect x="356.5" y="138" width="22" height="6" fill="#9AE29B"/>
+<rect x="356.5" y="192" width="22" height="6" fill="#9AE29B"/>
+<rect x="462" y="90" width="21" height="24" fill="#5CAB5E"/>
+<rect x="462" y="162" width="21" height="54" fill="#5CAB5E"/>
+<rect x="461.5" y="108" width="22" height="6" fill="#9AE29B"/>
+<rect x="461.5" y="162" width="22" height="6" fill="#9AE29B"/>
+<line x1="382" y1="144" x2="382" y2="192" stroke="#2C2C2A" stroke-width="1"/>
+<text x="386" y="172" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">64 px</text>
+<line x1="378" y1="228" x2="462" y2="228" stroke="#2C2C2A" stroke-width="1"/>
+<text x="420" y="242" font-size="10" fill="#2C2C2A" text-anchor="middle">12 columns</text>
+<line x1="458" y1="114" x2="458" y2="144" stroke="#C0392B" stroke-width="1.2"/>
+<text x="454" y="108" font-size="10" fill="#C0392B" text-anchor="end" font-weight="600">±5 rows</text>
+<text x="350" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 2</text>
+<text x="350" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Normal; Beginner 100+</text>
+<text x="350" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 3 px</text>
+<rect x="510" y="90" width="140" height="126" fill="#6ABFC6"/>
+<rect x="517.778" y="90" width="23.3333" height="72" fill="#5CAB5E"/>
+<rect x="517.778" y="204" width="23.3333" height="12" fill="#5CAB5E"/>
+<rect x="517.278" y="156" width="24.3333" height="6" fill="#9AE29B"/>
+<rect x="517.278" y="204" width="24.3333" height="6" fill="#9AE29B"/>
+<rect x="618.889" y="90" width="23.3333" height="12" fill="#5CAB5E"/>
+<rect x="618.889" y="144" width="23.3333" height="72" fill="#5CAB5E"/>
+<rect x="618.389" y="96" width="24.3333" height="6" fill="#9AE29B"/>
+<rect x="618.389" y="144" width="24.3333" height="6" fill="#9AE29B"/>
+<line x1="545.111" y1="162" x2="545.111" y2="204" stroke="#2C2C2A" stroke-width="1"/>
+<text x="549.111" y="187" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">56 px</text>
+<line x1="541.111" y1="228" x2="618.889" y2="228" stroke="#2C2C2A" stroke-width="1"/>
+<text x="580" y="242" font-size="10" fill="#2C2C2A" text-anchor="middle">10 columns</text>
+<text x="580" y="102" font-size="10" fill="#C0392B" text-anchor="middle" font-weight="600">any jump</text>
+<text x="510" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 3</text>
+<text x="510" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Champion</text>
+<text x="510" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 3 px</text>
+<text x="30" y="330" font-size="14" fill="#2C2C2A" text-anchor="start" font-weight="500">The levels</text>
+<text x="30" y="367" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">Beginner</text>
+<rect x="130" y="352" width="144" height="22" rx="4" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="202" y="367" font-size="11" fill="#2C2C2A" text-anchor="middle">stage 0: 0-49 points</text>
+<rect x="280" y="352" width="144" height="22" rx="4" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="352" y="367" font-size="11" fill="#2C2C2A" text-anchor="middle">stage 1: 50-99 points</text>
+<text x="277" y="367" font-size="12" fill="#C0392B" text-anchor="middle" font-weight="600">→</text>
+<rect x="430" y="352" width="144" height="22" rx="4" fill="#F6E7D2" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="502" y="367" font-size="11" fill="#2C2C2A" text-anchor="middle">stage 2: 100+ points</text>
+<text x="427" y="367" font-size="12" fill="#C0392B" text-anchor="middle" font-weight="600">→</text>
+<text x="586" y="367" font-size="10" fill="#C0392B" text-anchor="start">jingle, flash</text>
+<text x="30" y="397" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">Normal</text>
+<rect x="130" y="382" width="144" height="22" rx="4" fill="#F6E7D2" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="202" y="397" font-size="11" fill="#2C2C2A" text-anchor="middle">stage 2, always</text>
+<text x="30" y="427" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">Champion</text>
+<rect x="130" y="412" width="144" height="22" rx="4" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="202" y="427" font-size="11" fill="#2C2C2A" text-anchor="middle">stage 3, always</text>
+<text x="30" y="450" font-size="11" fill="#5F5E5A" text-anchor="start">Gravity, flap and speed are the same everywhere: only the pipes and the hit box change.</text>
+</svg>
