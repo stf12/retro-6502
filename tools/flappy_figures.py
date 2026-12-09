@@ -78,6 +78,56 @@ def read_font(path):
     return glyphs
 
 
+def read_songs(path):
+    """songs.s: instruments, songs (speed, pattern names, end) and patterns."""
+    lines = open(path, encoding="utf-8").read().splitlines()
+    pcs = ["N_C", "N_CS", "N_D", "N_DS", "N_E", "N_F", "N_FS", "N_G", "N_GS", "N_A",
+           "N_AS", "N_B"]
+    insts, songs, patterns = [], {}, {}
+    i = lines.index("instruments:") + 1
+    while lines[i].strip().startswith(".byte"):
+        data, _, comment = lines[i].partition(";")
+        insts.append(([int(v) for v in data.strip()[5:].split(",")],
+                      comment.strip().split(None, 1)[1]))
+        i += 1
+    cur = None
+    for line in lines:
+        m = re.match(r"^song_(\w+):", line)
+        if m:
+            cur = m.group(1)
+            songs[cur] = {"speed": None, "order": [], "end": None}
+            continue
+        if cur and line.strip().startswith(".byte"):
+            data = line.partition(";")[0].strip()[5:]
+            items = [v.strip() for v in data.split(",")]
+            if songs[cur]["speed"] is None:
+                songs[cur]["speed"] = int(items[0])
+            elif items[0].startswith("P_"):
+                songs[cur]["order"] += [v[2:].lower() for v in items]
+            else:
+                songs[cur]["end"] = items
+                cur = None
+    cur = None
+    for line in lines:
+        m = re.match(r"^pat_(\w+):", line)
+        if m:
+            cur = m.group(1)
+            patterns[cur] = []
+            continue
+        if cur:
+            t = line.partition(";")[0].strip()
+            if t.startswith("NOTE"):
+                o, pc, inst = [v.strip() for v in t[4:].split(",")]
+                patterns[cur].append((int(o) * 12 + pcs.index(pc), int(inst)))
+            elif t == "EMPTY":
+                patterns[cur].append(None)
+            elif t == "OFF":
+                patterns[cur].append("off")
+            elif t:
+                cur = None
+    return insts, songs, patterns
+
+
 # --- a tiny SVG writer --------------------------------------------------------
 
 FONT = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
@@ -899,18 +949,19 @@ def fig_states(names, out):
 
 
 def fig_structure(names, out):
-    svg = Svg(680, 420, "Program structure: raster IRQ and main loop")
+    svg = Svg(680, 470, "Program structure: raster IRQ and main loop")
     svg.text(30, 30, "Program structure", 15, INK, weight=500)
     svg.text(30, 48, "All the game runs in the raster interrupt; the main loop only "
                      "prints messages.", 12)
     svg.box(30, 80, 170, 56, "VIC-II", f"raster line {IRQ_LINE}, 50 Hz")
     svg.line(200, 108, 246, 108, TEXT, 1.2, arrow="a")
-    svg.rect(250, 70, 400, 210, ACCENT_BG, ACCENT, 0.6, 10)
+    svg.rect(250, 70, 400, 252, ACCENT_BG, ACCENT, 0.6, 10)
     svg.text(266, 92, "irq → frame", 14, "#3C3489", weight=500)
     steps = [("scroll", "$D016; every 4th frame: coarse scroll + point?"),
-             ("read_controls", "CIA1: joystick 2, space, run/stop → press, quit"),
+             ("read_controls", "CIA1: joystick 2, space, S, run/stop"),
              ("state machine", "do_play: flap, gravity, check_hit → state, msg"),
-             ("update_sprite", "ypos → $D001, wing → sprite pointer $07F8")]
+             ("update_sprite", "ypos → $D001, wing → sprite pointer $07F8"),
+             ("sound", "sfx_tick (voice 3), music_tick (a row?)")]
     for k, (a, b) in enumerate(steps):
         y = 104 + k * 42
         svg.rect(266, y, 368, 34, "#ffffff", ACCENT, 0.6, 6)
@@ -918,14 +969,14 @@ def fig_structure(names, out):
         svg.text(400, y + 21, b, 11, TEXT)
         if k:
             svg.line(330, y - 8, 330, y - 1, ACCENT, 1, arrow="a")
-    svg.box(30, 320, 170, 56, "main loop", "between interrupts")
-    svg.rect(250, 300, 400, 96, GREY_BG, TEXT, 0.6, 10)
-    svg.text(266, 324, "msg ≠ msg_shown  →  show_message (print the lines)", 12, INK)
-    svg.text(266, 348, "quit  →  leave: IRQ off, sprite off,", 12, INK)
-    svg.text(266, 366, "            KERNAL IOINIT / RESTOR / CINT, back to BASIC", 12, INK)
-    svg.line(200, 348, 246, 348, TEXT, 1.2, arrow="a")
-    svg.path("M450 280 V296", ACCENT, 1.2, dash="4 3", arrow="a")
-    svg.text(458, 293, "msg, quit (variables)", 11, ACCENT)
+    svg.box(30, 362, 170, 56, "main loop", "between interrupts")
+    svg.rect(250, 342, 400, 96, GREY_BG, TEXT, 0.6, 10)
+    svg.text(266, 366, "msg ≠ msg_shown  →  show_message (print the lines)", 12, INK)
+    svg.text(266, 390, "quit  →  leave: IRQ off, sprite off, SID silent,", 12, INK)
+    svg.text(266, 408, "            KERNAL IOINIT / RESTOR / CINT, back to BASIC", 12, INK)
+    svg.line(200, 390, 246, 390, TEXT, 1.2, arrow="a")
+    svg.path("M450 322 V338", ACCENT, 1.2, dash="4 3", arrow="a")
+    svg.text(458, 335, "msg, quit (variables)", 11, ACCENT)
     svg.save(os.path.join(out, "flappy-structure.svg"))
 
 
@@ -1104,6 +1155,239 @@ def fig_score(names, font, out):
     svg.save(os.path.join(out, "flappy-score.svg"))
 
 
+# --- music ----------------------------------------------------------------------
+
+VOICE_COL = ["#BA7517", ACCENT, GREEN]          # bass, melody, drums/arpeggio
+NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def note_name(v):
+    return f"{NOTE_NAMES[v % 12]}{v // 12}"
+
+
+def fig_pianoroll(songs, patterns, insts, out):
+    """The first bars of the game theme as a piano roll."""
+    order = songs["game"]["order"][:6]
+    rows = 16 * len(order)
+    lo, hi = 24, 86                             # C2 .. D7
+    W, cw = 600, 600 / rows
+    nh = 4.2
+    x0, y0 = 60, 76
+    H = (hi - lo + 1) * nh
+    svg = Svg(680, y0 + H + 150, "Piano roll of the game theme")
+    svg.text(30, 30, "The game theme, first 6 patterns: " + ", ".join(order), 15, INK,
+             weight=500)
+    svg.text(30, 48, f"One column = one row of the pattern = {songs['game']['speed']} "
+                     "frames (a sixteenth note at 125 beats per minute).", 12)
+    for v in range(lo, hi + 1):
+        if v % 12 in (1, 3, 6, 8, 10):
+            svg.rect(x0, y0 + (hi - v) * nh, W, nh, "#F4F3EF")
+        if v % 12 == 0:
+            svg.line(x0, y0 + (hi - v + 1) * nh, x0 + W, y0 + (hi - v + 1) * nh, FAINT, 0.4)
+            svg.text(x0 - 6, y0 + (hi - v + 1) * nh, note_name(v), 9, TEXT, "end", mono=True)
+    for b in range(len(order) + 1):
+        svg.line(x0 + b * 16 * cw, y0, x0 + b * 16 * cw, y0 + H, TEXT, 0.8)
+        if b < len(order):
+            svg.text(x0 + (b * 16 + 8) * cw, y0 - 6, order[b], 10, INK, "middle", 600,
+                     mono=True)
+            for q in range(1, 4):
+                xq = x0 + (b * 16 + 4 * q) * cw
+                svg.line(xq, y0, xq, y0 + H, FAINT, 0.3, "2 2")
+    # notes: a note lasts until the next event of its voice (drums: one row)
+    for voice in range(3):
+        events = []
+        for b, name in enumerate(order):
+            cells = patterns[name][voice::3]
+            for r, c in enumerate(cells):
+                if c is not None:
+                    events.append((b * 16 + r, c))
+        for k, (t, c) in enumerate(events):
+            if c == "off":
+                continue
+            nxt = events[k + 1][0] if k + 1 < len(events) else rows
+            v, inst = c
+            if insts[inst - 1][0][0] == 3 or voice == 2:
+                nxt = min(nxt, t + 1)
+            svg.rect(x0 + t * cw + 0.5, y0 + (hi - v) * nh, max((nxt - t) * cw - 1, 2),
+                     nh, VOICE_COL[voice], rx=1)
+    ly = y0 + H + 24
+    for k, (label, sub) in enumerate((("voice 1: bass", "bouncing octaves, pulse"),
+                                      ("voice 2: melody", "pulse 25 %"),
+                                      ("voice 3: drums", "kick, snare, hi-hat"))):
+        x = 60 + k * 210
+        svg.rect(x, ly, 14, 14, VOICE_COL[k], rx=2)
+        svg.text(x + 20, ly + 11, label, 12, INK, weight=500)
+        svg.text(x + 20, ly + 26, sub, 11)
+    svg.text(30, ly + 56, "Drums are noise at a high pitch (snare F5, hi-hat C7) and a "
+             "short low triangle (kick G2): one voice plays all three.", 11)
+    svg.text(30, ly + 74, "Chords: C and G in the intro, then C, Am, F, G: the melody "
+             "and the bass outline them, with no chord notes as such.", 11)
+    svg.save(os.path.join(out, "flappy-pianoroll.svg"))
+
+
+def fig_song(songs, patterns, out):
+    """From a song to a cell: the data format."""
+    svg = Svg(680, 470, "The music data: songs, patterns, rows, cells")
+    svg.text(30, 30, "The music data, from a song down to a byte", 15, INK, weight=500)
+    svg.text(30, 48, "Patterns, cells and instruments are in the format of the SID "
+                     "piano's tracker; songs are Flappy's addition.", 12)
+    g = songs["game"]
+    order = g["order"]
+    loop = int(g["end"][1])
+    y = 80
+    svg.text(30, y, f"song_game: speed {g['speed']}, {len(order)} patterns, then "
+             f"SONG_LOOP to position {loop}", 12, INK, weight=500)
+    w = 620 / len(order)
+    part = {"i": "#D3D1C7", "a": ACCENT_BG, "b": GREEN_BG}
+    for k, name in enumerate(order):
+        x = 30 + k * w
+        svg.rect(x, y + 12, w - 3, 30, part[name[0]], TEXT, 0.5, 3)
+        svg.text(x + (w - 3) / 2, y + 31, name, 9 if len(name) > 3 else 10, INK, "middle",
+                 mono=True)
+    lx = 30 + loop * w + (w - 3) / 2
+    ex = 30 + len(order) * w - 3
+    svg.path(f"M{ex} {y + 27} h6 V{y + 56} H{lx} V{y + 46}", TEXT, 1, arrow="a")
+    svg.text((lx + ex) / 2, y + 70, "loop: the intro plays once", 11, TEXT, "middle")
+    y = 180
+    name = "a1"
+    svg.text(30, y, f"pattern {name}: 16 rows × 3 cells, 6 bytes per row, 96 bytes",
+             12, INK, weight=500)
+    cells = patterns[name]
+    for r in range(16):
+        x = 30 + r * 38.5
+        svg.text(x + 18, y + 18, f"{r:02d}", 9, TEXT, "middle", mono=True)
+        for v in range(3):
+            c = cells[r * 3 + v]
+            fill = "#ffffff"
+            label = "·"
+            if c == "off":
+                label = "off"
+            elif c is not None:
+                label = note_name(c[0])
+                fill = ["#F6E7D2", ACCENT_BG, GREEN_BG][v]
+            svg.rect(x, y + 24 + v * 24, 36, 21, fill, TEXT, 0.4, 2)
+            svg.text(x + 18, y + 38 + v * 24, label, 9, INK, "middle", mono=True)
+    for v, lab in enumerate(("v1", "v2", "v3")):
+        svg.text(26, y + 38 + v * 24, lab, 9, TEXT, "end", mono=True)
+    y = 300
+    svg.text(30, y, "One cell: 2 bytes", 12, INK, weight=500)
+    svg.rect(30, y + 12, 120, 40, ACCENT_BG, ACCENT, 0.8, 4)
+    svg.text(90, y + 30, "note", 12, "#3C3489", "middle", 600)
+    svg.text(90, y + 45, "E5 = 5×12+4+1 = 65", 10, TEXT, "middle", mono=True)
+    svg.rect(156, y + 12, 120, 40, ACCENT_BG, ACCENT, 0.8, 4)
+    svg.text(216, y + 30, "instrument", 12, "#3C3489", "middle", 600)
+    svg.text(216, y + 45, "2 = lead", 10, TEXT, "middle", mono=True)
+    svg.text(30, y + 72, "note 0: empty, the voice goes on (the note is held)", 11)
+    svg.text(30, y + 88, "note $FF: note off, the release starts", 11)
+    svg.text(30, y + 104, "else: gate off, load the instrument, frequency, gate on", 11)
+    x = 330
+    svg.text(x, y, "One instrument: 6 bytes", 12, INK, weight=500)
+    fields = ["wave", "A", "D", "S", "R", "PW"]
+    vals = ["2", "0", "9", "8", "5", "4"]
+    for k, (f, v) in enumerate(zip(fields, vals)):
+        svg.rect(x + k * 54, y + 12, 50, 40, GREEN_BG, GREEN, 0.8, 4)
+        svg.text(x + k * 54 + 25, y + 30, f, 11, "#085041", "middle", 600)
+        svg.text(x + k * 54 + 25, y + 45, v, 10, TEXT, "middle", mono=True)
+    svg.text(x, y + 72, "wave: 0 triangle, 1 sawtooth, 2 pulse, 3 noise", 11)
+    svg.text(x, y + 88, "A D S R: 0-15, written to $D405/$D406 as nibbles", 11)
+    svg.text(x, y + 104, "PW: 0-15, the high bits of the pulse width (8 = square)", 11)
+    svg.text(30, 440, "Lead instrument above: pulse 25 %, instant attack, decay 750 ms "
+             "to a high sustain, release 168 ms.", 11, INK)
+    svg.save(os.path.join(out, "flappy-song.svg"))
+
+
+ATTACK_MS = [2, 8, 16, 24, 38, 56, 68, 80, 100, 250, 500, 800, 1000, 3000, 5000, 8000]
+DECAY_MS = [6, 24, 48, 72, 114, 168, 204, 240, 300, 750, 1500, 2400, 3000, 9000, 15000,
+            24000]
+
+
+def fig_adsr(insts, out):
+    """The envelopes of the instruments."""
+    svg = Svg(680, 420, "SID envelopes of Flappy's instruments")
+    svg.text(30, 30, "The SID's envelope (ADSR) of each instrument", 15, INK, weight=500)
+    svg.text(30, 48, "Volume over time for a note held 200 ms, then released. "
+                     "The waveform is in brackets.", 12)
+    waves = ["triangle", "sawtooth", "pulse", "noise"]
+    cols = ["#BA7517", ACCENT, "#7F77DD", RED, "#888780", "#B4B2A9", GREEN, "#D85A30"]
+    for k, ((w, a, d, s_, r, pw), name) in enumerate(insts):
+        col, row = k % 4, k // 4
+        x0, y0, pw_, ph = 30 + col * 160, 76 + row * 160, 140, 80
+        svg.rect(x0, y0, pw_, ph, "#FAFAF7", FAINT, 0.6)
+        total = 1000.0                       # ms shown
+        hold = 200.0
+        sx = pw_ / total
+        level = s_ / 15
+        ta, td = ATTACK_MS[a], DECAY_MS[d]
+        pts = [(0, 0), (ta, 1)]
+        t = ta
+        while t < hold:
+            frac = min((t - ta) / max(td, 1), 1)
+            pts.append((t, level + (1 - level) * (1 - frac) ** 2))
+            t += 8
+        lv = pts[-1][1]
+        tr = DECAY_MS[r]
+        t = hold
+        while t < total:
+            frac = min((t - hold) / max(tr, 1), 1)
+            pts.append((t, lv * (1 - frac) ** 2))
+            t += 8
+        poly = " ".join(f"{x0 + t * sx:.1f},{y0 + ph - v * (ph - 6):.1f}" for t, v in pts)
+        svg.parts.append(f'<polyline points="{poly}" fill="none" stroke="{cols[k]}" '
+                         'stroke-width="2"/>')
+        svg.line(x0 + hold * sx, y0, x0 + hold * sx, y0 + ph, FAINT, 0.6, "2 2")
+        svg.text(x0, y0 + ph + 16, f"{k + 1} {name.split(':')[0]}", 12, INK, weight=500)
+        svg.text(x0, y0 + ph + 31, f"({waves[w]})  A{a} D{d} S{s_} R{r}", 10, TEXT, mono=True)
+    svg.text(30, 400, "Dashed line: gate off (release). Times from the SID data sheet; "
+             "the curves are a sketch: the real decay is exponential-like.", 11)
+    svg.save(os.path.join(out, "flappy-adsr.svg"))
+
+
+def fig_voices(out):
+    """Voice 3 shared by the music and the sound effects."""
+    svg = Svg(680, 300, "Voice 3 shared by the drums and the sound effects")
+    svg.text(30, 30, "Three voices: the effects borrow voice 3 for a moment", 15, INK,
+             weight=500)
+    svg.text(30, 48, "One second of play: the bird flaps twice and passes a pipe.", 12)
+    x0, w = 130, 520
+    frames = 50
+    sx = w / frames
+    rows = [("voice 1", "bass"), ("voice 2", "melody"), ("voice 3", "drums / effects")]
+    for k, (a, b) in enumerate(rows):
+        y = 80 + k * 50
+        svg.text(30, y + 18, a, 12, INK, weight=500)
+        svg.text(30, y + 32, b, 10)
+        svg.rect(x0, y, w, 36, "#FAFAF7", FAINT, 0.5)
+        for f in range(0, frames, 6):           # a row every 6 frames
+            svg.line(x0 + f * sx, y, x0 + f * sx, y + 36, FAINT, 0.3)
+    # bass and melody: notes every 12 frames
+    for k in range(0, frames, 12):
+        ln = min(12, frames - k)
+        svg.rect(x0 + k * sx + 1, 84, ln * sx - 2, 28, "#F6E7D2", "#BA7517", 0.6, 3)
+        svg.rect(x0 + k * sx + 1, 134, ln * sx - 2, 28, ACCENT_BG, ACCENT, 0.6, 3)
+    # voice 3: a drum hit every 6 frames, skipped while an effect has the voice
+    effects = [(3, 6, "flap"), (27, 6, "flap"), (36, 14, "point")]
+    busy = set()
+    for st, ln, _ in effects:
+        busy.update(range(st, st + ln + 1))
+    for f in range(0, frames, 6):
+        x = x0 + f * sx
+        if f in busy:
+            svg.rect(x + 1, 202, 2 * sx, 14, "none", GREEN, 1, 2,
+                     extra=' stroke-dasharray="3 2"')
+        else:
+            svg.rect(x + 1, 202, 2 * sx, 14, GREEN, rx=2)
+    for st, ln, name in effects:
+        svg.rect(x0 + st * sx, 182, ln * sx, 18, RED, rx=3)
+        svg.text(x0 + (st + ln / 2) * sx, 195, name, 10, "#ffffff", "middle", 600)
+    for f in range(0, frames + 1, 10):
+        svg.text(x0 + f * sx, 240, f"{f * 20} ms", 9, TEXT, "middle", mono=True)
+    svg.text(30, 268, "Red: an effect has voice 3 (sfx_active); dashed: a drum that "
+             "play_row skips meanwhile. The next drum loads its instrument again.", 11)
+    svg.text(30, 286, "Effects: a list of frames (control register, frequency high "
+             "byte); flap 6 frames, point 16, crash 38.", 11)
+    svg.save(os.path.join(out, "flappy-voices.svg"))
+
+
 # --- main -------------------------------------------------------------------------
 
 
@@ -1116,6 +1400,8 @@ def main():
     args = ap.parse_args()
     names, chars, frames = read_source(args.source)
     font = read_font(args.source)
+    insts, songs, patterns = read_songs(os.path.join(os.path.dirname(args.source),
+                                                     "songs.s"))
     os.makedirs(args.out, exist_ok=True)
     fig_structure(names, args.out)
     fig_states(names, args.out)
@@ -1125,6 +1411,10 @@ def main():
     fig_sprite(names, frames, args.out)
     fig_collision(names, frames, chars, args.out)
     fig_score(names, font, args.out)
+    fig_pianoroll(songs, patterns, insts, args.out)
+    fig_song(songs, patterns, args.out)
+    fig_adsr(insts, args.out)
+    fig_voices(args.out)
     fig_flight(names, args.out)
     fig_fine_scroll(names, chars, args.out)
     fig_coarse_scroll(names, chars, args.out)

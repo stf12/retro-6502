@@ -8,10 +8,14 @@
 ; Step 3: collisions and score. Touching a pipe makes the bird fall; every
 ; pipe passed is a point, shown at the top by a sprite; the game over screen
 ; shows the score and the best score.
+; Step 4: music and sound. Three original tunes (title, game, game over) in
+; the format of the SID piano's tracker, and sound effects on voice 3 (flap,
+; point, crash): see sound.s and songs.s.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
 ;   space                               flap
+;   S                                   music on / off
 ;   run/stop                            back to BASIC
 ;
 ; Structure
@@ -100,8 +104,8 @@ K_RESTOR   = $FF8A
 K_CINT     = $FF81
 
 ; Free zero page locations: $FB-$FE for print (main loop), $22-$23 for the
-; collision test (IRQ). $22-$23 are BASIC's temporary pointer, unused while
-; the program runs.
+; collision test (IRQ), $24-$29 for the sound (IRQ, see sound.s). $22-$29
+; are BASIC's temporary pointers, unused while the program runs.
 dst     = $FB
 src     = $FD
 rowptr  = $22
@@ -155,7 +159,7 @@ Y_DEAD   = GROUND_Y - BIRD_H    ; the bird touches the ground here
 Y_TOP    = 30                   ; highest the bird can go (in the border)
 Y_START  = 110                  ; where the bird hovers before the start
 DEAD_WAIT = 40                  ; frames before a press restarts (0.8 s)
-MSG_ROW  = 12                   ; messages use rows MSG_ROW..MSG_ROW+4
+MSG_ROW  = 12                   ; messages use rows MSG_ROW..MSG_ROW+6
 
 SPEED    = 2                    ; scrolling, pixels per frame (1-7)
 PLAY_ROWS = GROUND_ROW          ; rows 0-20 scroll with the pipes
@@ -204,17 +208,16 @@ M_OVER   = 1
 
 ; BASIC's SYS jumps here: this must stay the first code of the program.
 start:
-        ; silence the SID (it is not used yet, but may be playing)
-        ldx #$18
-        lda #0
-@sid:   sta SID,x
-        dex
-        bpl @sid
+        jsr sound_init          ; SID silent, volume up
+        lda #1
+        sta music_on
 
         ; program state
+        lda #0
         sta quit
         sta tick
         sta button
+        sta skey
         lda #M_NONE
         sta msg_shown
         lda #1
@@ -332,6 +335,9 @@ leave:
         lda #0
         sta VIC_IRQMASK
         sta SPR_ENABLE
+        jsr sound_init          ; silence ...
+        lda #0
+        sta SID_VOL             ; ... and volume 0
         lda #$FF
         sta VIC_IRQFLAG
         jsr K_IOINIT
@@ -390,13 +396,15 @@ frame:
         cmp #ST_FALL
         beq @fall
         jsr do_ready
-        jmp update_sprite
+        jmp @sound
 @play:  jsr do_play
-        jmp update_sprite
+        jmp @sound
 @fall:  jsr do_fall
-        jmp update_sprite
+        jmp @sound
 @dead:  jsr do_dead
-        jmp update_sprite
+@sound: jsr update_sprite
+        jsr sfx_tick            ; voice 3, when an effect has it
+        jmp music_tick
 
 ; --- scrolling ------------------------------------------------------------------
 
@@ -546,6 +554,25 @@ read_controls:
         txa
         and #$10
         ora tmp                 ; non zero: some flap button is down
+        sta tmp
+        ; keyboard column 1: S is row 5 (music on / off)
+        lda #$FD
+        sta CIA1_PRA
+        lda CIA1_PRB
+        lda CIA1_PRB
+        eor #$FF
+        and #$20
+        tax
+        eor skey                ; went down now: toggle the music
+        and #$20
+        beq @nos
+        stx skey
+        txa
+        beq @nos2
+        jsr toggle_music
+        jmp @nos2
+@nos:   stx skey
+@nos2:  lda tmp
         ldx #$FF
         stx CIA1_PRA            ; release the column again
 .ifdef AUTOPLAY
@@ -614,7 +641,8 @@ new_game:
         sta msg
         lda #%001               ; only the bird: the title is on screen
         sta SPR_ENABLE
-        rts
+        lda #SONG_TITLE
+        jmp play_song
 
 ; Hovering: bob up and down gently until the first flap.
 do_ready:
@@ -661,6 +689,8 @@ start_play:
         jsr render_score
         lda #%111               ; bird, score and its shadow
         sta SPR_ENABLE
+        lda #SONG_GAME
+        jsr play_song
         jmp flap
 
 ; Flying: flaps, gravity, ceiling, pipes and ground.
@@ -691,7 +721,9 @@ do_play:
         sta vel+1
         lda #1                  ; wing down from now on
         sta wing
-        rts
+        jsr stop_music
+        lda #SFX_HIT
+        jmp play_sfx
 @alive: jmp animate_wings
 @ground:
         jmp game_over
@@ -736,6 +768,13 @@ fall_step:
 
 ; The bird is on the ground: keep the best score, show the game over.
 game_over:
+        lda state               ; straight into the ground: the crash now
+        cmp #ST_PLAY
+        bne @fell
+        lda #SFX_HIT
+        jsr play_sfx
+@fell:  lda #SONG_OVER
+        jsr play_song
         lda #ST_DEAD
         sta state
         lda #DEAD_WAIT
@@ -841,6 +880,8 @@ add_point:
         adc #0
         sta score+1
         cld
+        lda #SFX_POINT
+        jsr play_sfx
 .ifdef AUTOPLAY
         lda gaps_out            ; this pipe is behind: aim at the next
         clc
@@ -898,12 +939,31 @@ render_score:
 .endrepeat
         rts
 
+; S: music on and off (the sound effects stay), then the song of the moment.
+toggle_music:
+        lda music_on
+        eor #1
+        sta music_on
+        bne @on
+        jmp stop_music
+@on:    lda state
+        cmp #ST_READY
+        bne @game
+        lda #SONG_TITLE
+        jmp play_song
+@game:  cmp #ST_PLAY
+        bne @none
+        lda #SONG_GAME
+        jmp play_song
+@none:  rts
+
 flap:
         lda #<FLAP_VEL
         sta vel
         lda #>FLAP_VEL
         sta vel+1
-        rts
+        lda #SFX_FLAP
+        jmp play_sfx
 
 ; Wing up / wing down, changing every 4 frames.
 animate_wings:
@@ -922,6 +982,10 @@ update_sprite:
         adc #SPRBASE
         sta SPRPTR
         rts
+
+; --- sound -------------------------------------------------------------------------
+
+        .include "sound.s"
 
 ; --- screen -----------------------------------------------------------------------
 
@@ -1064,8 +1128,8 @@ print:
 bob:    .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
 
 ; Messages: first text line and number of lines
-msg_first: .byte 0, 3
-msg_lines: .byte 3, 3
+msg_first: .byte 0, 4
+msg_lines: .byte 4, 3
 
 L0_TXT: scrcode "f l a p   6 4"
         .byte 0
@@ -1073,28 +1137,31 @@ L1_TXT: scrcode "get ready!"
         .byte 0
 L2_TXT: scrcode "fire or space to flap"
         .byte 0
-L3_TXT: scrcode "game over"
+L3_TXT: scrcode "s: music on/off"
         .byte 0
-L4_TXT: scrcode "score 000   best 000"
+L4_TXT: scrcode "game over"
         .byte 0
-L5_TXT: scrcode "fire or space to try again"
+L5_TXT: scrcode "score 000   best 000"
+        .byte 0
+L6_TXT: scrcode "fire or space to try again"
         .byte 0
 
 ; centred: column = (40 - length) / 2
 L0_SCR = SCREEN + 2*40 + (40-13)/2
 L1_SCR = SCREEN + MSG_ROW*40 + (40-10)/2
 L2_SCR = SCREEN + (MSG_ROW+2)*40 + (40-21)/2
-L3_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
-L4_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
-L5_SCR = SCREEN + (MSG_ROW+4)*40 + (40-26)/2
-SCORE_LINE = L4_SCR             ; put_number writes the numbers here
+L3_SCR = SCREEN + (MSG_ROW+6)*40 + (40-15)/2
+L4_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
+L5_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
+L6_SCR = SCREEN + (MSG_ROW+4)*40 + (40-26)/2
+SCORE_LINE = L5_SCR             ; put_number writes the numbers here
 SCORE_AT = 6                    ; "score " is 6 characters
 BEST_AT  = 17                   ; "score 000   best " is 17
 
-lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR, <L5_SCR
-lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR, >L5_SCR
-lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT, <L5_TXT
-lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT, >L5_TXT
+lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR, <L5_SCR, <L6_SCR
+lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR, >L5_SCR, >L6_SCR
+lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT, <L5_TXT, <L6_TXT
+lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT, >L5_TXT, >L6_TXT
 
 ; Start of each scrolling row in screen memory, for check_hit
 row_lo:
@@ -1227,6 +1294,7 @@ hit_cr:     .res 1
 numlo:      .res 1              ; put_number
 numhi:      .res 1
 started:    .res 1
+skey:       .res 1              ; S was down (bit 5)
 .ifdef AUTOPLAY
 gaps:       .res 4              ; gap_top of the pipes not yet passed
 gaps_in:    .res 1              ; ring buffer: next free entry

@@ -181,6 +181,12 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · flappy: build the music as a SID file",
+      "type": "shell",
+      "command": "make flappy-sid",
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",

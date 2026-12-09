@@ -6,13 +6,18 @@ A Flappy Bird style game for the C64, built one step at a time.
   flaps when you press a button and dies when it reaches the ground.
 - **Step 2: the pipes.** They scroll in from the right, smoothly, two pixels per frame, each with
   its gap at a random height.
-- **Step 3: collisions and score (this version).** Touching a pipe makes the bird drop to the
-  ground; every pipe passed is a point, shown at the top of the screen; the game over screen shows
-  the score and the best score.
+- **Step 3: collisions and score.** Touching a pipe makes the bird drop to the ground; every pipe
+  passed is a point, shown at the top of the screen; the game over screen shows the score and the
+  best score.
+- **Step 4: music and sound (this version).** Three original tunes (title, game, game over) on
+  the SID, in the format of the SID piano's tracker, and sound effects for the flap, the point and
+  the crash.
 
-Source: `apps/flappy/flappy.s`. Build with `make flappy`, try it with `make flappy-run` (VICE) or
-copy `build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
-`make flappy-demo-run` builds and opens a version that plays by itself.
+Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects) and `songs.s`
+(the music). Build with `make flappy`, try it with `make flappy-run` (VICE) or copy
+`build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
+`make flappy-demo-run` builds and opens a version that plays by itself; `make flappy-sid` builds
+`build/flappy.sid`, the soundtrack for any SID player.
 
 ![Flappy on a C64 PAL: the yellow bird flies between green pipes over a strip of grass and sand, the score 12 at the top](images/flappy.png)
 
@@ -22,6 +27,7 @@ copy `build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
 |---------|--------|
 | joystick in port 2: fire or up | flap |
 | `space` | flap |
+| `S` | music on / off (the sound effects stay) |
 | `run/stop` | back to BASIC |
 
 - **Get ready**: the bird hovers and bobs gently. The first flap starts the game.
@@ -72,7 +78,9 @@ PAL machine). All of the game runs there, in `frame`, in a fixed order:
    (see *Racing the beam* below);
 2. `read_controls`, then the state machine moves the bird and tests the collisions;
 3. `update_sprite` puts the new position and wing frame in the VIC-II registers. The beam is in
-   the border, so the bird never moves while it is being drawn.
+   the border, so the bird never moves while it is being drawn;
+4. `sfx_tick` and `music_tick` play the next frame of the sound effect and, every few frames, the
+   next row of the music.
 
 The main loop only does the slow, non urgent work: printing a message when `msg` changes, and
 leaving when `quit` is set. The CIA timer interrupt of the KERNAL is switched off, which also
@@ -320,6 +328,76 @@ beam**.
 The figure is computed from the exact cycles of the instructions in `shift_playfield`; the
 simulator (see *Testing*) gives the same numbers.
 
+### Music and sound
+
+The SID has three voices; each has a frequency, a waveform (triangle, sawtooth, pulse or noise),
+a pulse width and an envelope (attack, decay, sustain, release). Setting the gate bit starts the
+attack; clearing it starts the release. Everything the game plays comes down to writing those
+registers at the right moment, once per frame, from the raster interrupt.
+
+**The format.** The music is written in the format of the SID piano's tracker
+(`apps/sidpiano`, branch `feat_sidpiano-tracker`), so that tunes can one day be composed there:
+
+![From a song down to a byte: the game song as a strip of 18 patterns with a loop back to the third; pattern a1 as 16 rows by 3 cells with their notes; one cell of 2 bytes, note and instrument; one instrument of 6 bytes, waveform, A, D, S, R and pulse width.](images/flappy-song.svg)
+
+- a **pattern** is 16 rows × 3 cells, one cell per voice; a **cell** is 2 bytes: a note (0 = empty,
+  the voice goes on; `$FF` = note off; else octave × 12 + semitone + 1) and an instrument (1-8);
+- an **instrument** is 6 bytes: waveform, attack, decay, sustain, release, pulse width;
+- a **song** is Flappy's addition: a speed (frames per row), a list of pattern numbers, and an
+  end: `SONG_LOOP` and a position to go back to, or `SONG_STOP`.
+
+The macros `NOTE`, `EMPTY` and `OFF` in `songs.s` are the tracker's: a pattern copied from one
+source file to the other works unchanged.
+
+**The player** (`sound.s`) is the tracker's `play_row` with songs added. `music_tick` counts
+frames; every `speed` frames it plays a row: for each voice, a note means gate off (so the
+envelope starts again), load the instrument, set the frequency, gate on. The frequency comes from
+a table of the 12 notes of octave 7, shifted right once per octave below, as in the tracker. After
+16 rows it moves to the next pattern of the song. A row costs at most about 1,300 cycles.
+
+**The tunes**, all original and all in C major, so that they sound like one game:
+
+| Song | Speed | Patterns | Voices |
+|---|---|---|---|
+| title | 8 frames per row | 8, loops | bass, the theme on a soft triangle, a running arpeggio |
+| game | 6 frames per row (125 beats per minute) | 2 of intro, then 16 that loop | bouncing bass, the theme on a 25 % pulse, drums |
+| game over | 7 frames per row | 2, then stops | a falling phrase on a sawtooth over the bass |
+
+![The game theme as a piano roll: the drums alone in the intro with the bass jumping by octaves, then the melody from pattern a1 over C, A minor, F and G.](images/flappy-pianoroll.svg)
+
+The game theme has two parts: *A*, a bouncy melody over C, A minor, F and G, played twice with a
+different ending, and *B*, longer notes and a syncopated bass for contrast; then back to *A*. The
+drums are all on voice 3: a kick (a short low triangle), a snare and a hi-hat (noise, at two
+pitches), with a fill at the end of each part. The title plays the same melody, slower and softer,
+over an arpeggio, so the game theme sounds familiar when it starts.
+
+![The envelope of each of the 8 instruments: bass, lead, soft lead, kick, snare, hi-hat, arpeggio and jingle, with their waveforms and A, D, S, R values.](images/flappy-adsr.svg)
+
+The envelopes do most of the character: a bass that decays quickly so the octaves bounce, a lead
+that holds, drums that are only a few milliseconds long. No filter is used: the 6581 and 8580
+filters sound very different, the envelopes and waveforms sound the same on both.
+
+**Sound effects** take voice 3 for a moment. An effect is a short list of frames, each a value of
+the control register (waveform and gate) and a frequency high byte, ended by 0:
+
+| Effect | Frames | Sound |
+|---|---|---|
+| flap | 6 | noise sweeping up: a whoosh |
+| point | 16 | square wave, B5 then E6: ding-ding |
+| crash | 38 | a burst of noise falling in pitch, then a triangle whistle falling with the bird |
+
+![One second of play on the three voices: bass and melody go on; on voice 3 two flaps and a point take over, and the drums that fall during them are skipped.](images/flappy-voices.svg)
+
+`play_sfx` turns the gate of voice 3 off, sets the effect's envelope and pulse width, and from the
+next frame `sfx_tick` plays the frames; meanwhile `play_row` leaves voice 3 alone, so the bass and
+the melody never stop. When the effect ends, the next drum loads its instrument again. The game
+calls them from `flap`, `add_point`, the pipe hit and `game_over`; the music changes in
+`new_game` (title), `start_play` (game), the hit (stop) and `game_over` (the jingle).
+
+**Listening outside the game**: `make flappy-sid` builds `build/flappy.sid`, a PSID file with the
+same player and songs (`flappy-sid.s`, `flappy-sid.cfg`): init with the song number, play 50 times
+a second. It plays in `sidplayfp`, in VICE's `vsid`, or in a SID player on the C64.
+
 ### Timing and memory
 
 ![Eight frames of flying: one in four uses about 14,000 of the 19,656 cycles of a PAL frame for the coarse scroll; the other three about 600.](images/flappy-frame-budget.svg)
@@ -331,19 +409,21 @@ Measured in the simulator on the demo build (a PAL frame has 19,656 cycles):
 | bird only (title, game over, falling) | about 200-350 |
 | flying without a coarse scroll (collision test included) | about 600 |
 | flying, with a coarse scroll (every 4th frame) | about 14,300; 14,700 with a point |
-| the first flap (clears rows 0-20, draws the score) | about 12,300 |
+| the first flap (clears rows 0-20, draws the score, starts the song) | about 13,100 |
+| any of the above with a row of music | up to about 1,300 more; at most 15,000 measured |
 
 | Address | What |
 |---|---|
 | `$0801` | BASIC line `SYS 2061` |
-| `$080D-$0FAE` | code |
-| `$0FAF-$1185` | data: texts, row table, bobbing table, digits, characters, sprite frames |
-| `$1186-$11BA` | variables |
+| `$080D-$1238` | code (the game, then the sound) |
+| `$1239-$1E4A` | data: texts, tables, digits, characters, sprite frames, sound effects, the music (about 2,300 bytes of patterns) |
+| `$1E4B-$1E90` | variables |
 | `$3000-$307F` | bird frames, copied here at start |
 | `$3080-$30BF` | score sprite, drawn by `render_score` |
 | `$3800-$3A3F` | charset: 64 characters from the ROM, 8 of ours |
 | `$FB-$FE` | zero page pointers for `print` (main loop) |
 | `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs |
+| `$24-$29` | zero page pointers for the song, the pattern row and the sound effect (IRQ) |
 
 ### Controls
 
@@ -353,6 +433,10 @@ Measured in the simulator on the demo build (a PAL frame has 19,656 cycles):
 |---|---|---|
 | joystick 2 | write `$FF` to `$DC00` (no keyboard column selected), read `$DC00` | bit 0 up, bit 4 fire |
 | `space`, `run/stop` | write `$7F` to `$DC00` (column 7), read `$DC01` | row 4 space, row 7 run/stop |
+| `S` | write `$FD` to `$DC00` (column 1), read `$DC01` | row 5 |
+
+`S` is in row 5 on purpose: a joystick in port 1 pulls rows 0-4 low, and with `M` (row 4) its
+fire button would switch the music at every flap.
 
 The buttons are merged into `button` (1 while any flap button is down). `press` is 1 only in the
 frame where `button` goes from 0 to 1: that is what makes a held button flap once.
@@ -373,11 +457,18 @@ frame where `button` goes from 0 to 1: that is what makes a held button flap onc
     of flight, `check_hit` was compared with a test of every character under the hit box: no
     difference. The game over lines were read back from screen memory, and the score sprite's
     position checked for 1, 2 and 3 digits.
+  - Step 4: the player run as in `flappy.sid` (init, then play once per frame): the frequency of
+    every gate on, turned back into a note name, matches the patterns, voice by voice; a row
+    costs at most 1,274 cycles. The demo build with music: 15,000 frames, at most 14,974 cycles
+    in a frame. `S` switches the music off and on again.
 - **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
   after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
+- **sidplayfp** (reSID, 6581): `build/flappy.sid` rendered to audio, song by song; and the whole
+  demo build, loaded as a program with the C64 ROMs, recorded with its sound effects.
 
 ## Next steps
 
-1. **Sound**: SID effects for flap, point and crash, perhaps music.
-2. **Polish**: a title screen, difficulty that grows, the ground scrolling on the title screen,
-   messages that do not cut holes in the pipes, a best score that survives a reset.
+1. **Polish**: difficulty that grows, a nicer title screen, the ground scrolling on the title
+   screen, messages that do not cut holes in the pipes, a best score that survives a reset.
+2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
+   and compose new tunes there.

@@ -221,17 +221,19 @@ arithmetic itself. On the C64 it is instant.
 
 A Flappy Bird style game for the C64 (PAL), written step by step.
 Done so far: the bird (step 1: gravity, flaps, death on the ground), the
-pipes (step 2: smooth scrolling, random gaps) and the game (step 3:
-collisions, score in a sprite, best score). Sound comes next.
+pipes (step 2: smooth scrolling, random gaps), the game (step 3:
+collisions, score in a sprite, best score) and the sound (step 4: three
+original tunes in the SID tracker's format, sound effects).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · flappy: build* | `make flappy` | builds `build/flappy.prg` |
 | Tasks → *C64 · flappy: run in VICE* | `make flappy-run` | opens it in VICE |
 | Tasks → *C64 · flappy: demo in VICE (plays by itself)* | `make flappy-demo-run` | builds `build/flappy-demo.prg` and opens it |
+| Tasks → *C64 · flappy: build the music as a SID file* | `make flappy-sid` | builds `build/flappy.sid`, the music for any SID player |
 
-Flap with fire (or up) on a joystick in port 2, or with `space`;
-`run/stop` goes back to BASIC. On the real machine, copy `build/flappy.prg`
+Flap with fire (or up) on a joystick in port 2, or with `space`; `S`
+switches the music on and off; `run/stop` goes back to BASIC. On the real machine, copy `build/flappy.prg`
 to the Kung Fu Flash SD card and pick it from the menu.
 
 ![Flappy: the bird flying between scrolling pipes over grass and sand, the score at the top](docs/images/flappy.png)
@@ -239,7 +241,8 @@ to the Kung Fu Flash SD card and pick it from the menu.
 How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
 coarse scrolling racing the beam, multicolour characters and sprites,
 collisions read from screen memory, a BCD score drawn into a sprite,
-reading joystick and keyboard straight from the CIA):
+a music player and sound effects on the SID, reading joystick and
+keyboard straight from the CIA):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 
