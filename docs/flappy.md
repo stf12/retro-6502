@@ -4,15 +4,17 @@ A Flappy Bird style game for the C64, built one step at a time.
 
 - **Step 1: the bird.** It hovers on the title screen, falls under gravity once the game starts,
   flaps when you press a button and dies when it reaches the ground.
-- **Step 2: the pipes (this version).** They scroll in from the right, smoothly, two pixels per
-  frame, each with its gap at a random height. The bird still flies through them: collisions and
-  score are step 3.
+- **Step 2: the pipes.** They scroll in from the right, smoothly, two pixels per frame, each with
+  its gap at a random height.
+- **Step 3: collisions and score (this version).** Touching a pipe makes the bird drop to the
+  ground; every pipe passed is a point, shown at the top of the screen; the game over screen shows
+  the score and the best score.
 
 Source: `apps/flappy/flappy.s`. Build with `make flappy`, try it with `make flappy-run` (VICE) or
 copy `build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
 `make flappy-demo-run` builds and opens a version that plays by itself.
 
-![Flappy on a C64 PAL: the yellow bird flies between green pipes over a strip of grass and sand](images/flappy.png)
+![Flappy on a C64 PAL: the yellow bird flies between green pipes over a strip of grass and sand, the score 12 at the top](images/flappy.png)
 
 ## Playing
 
@@ -23,11 +25,17 @@ copy `build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
 | `run/stop` | back to BASIC |
 
 - **Get ready**: the bird hovers and bobs gently. The first flap starts the game.
-- **Flying**: the pipes start coming from the right. Every flap throws the bird up by about 35
-  pixels; in between it falls faster and faster. Holding the button does not keep it flying: only
-  pressing it again counts. The bird cannot leave the top of the screen.
-- **Game over**: touching the grass ends the round and stops the scrolling. After a short pause
-  (0.8 s, so that a late flap does not restart by mistake) a new press goes back to *get ready*.
+- **Flying**: the pipes start coming from the right; fly through the gaps. Every flap throws the
+  bird up by about 35 pixels; in between it falls faster and faster. Holding the button does not
+  keep it flying: only pressing it again counts. The bird cannot leave the top of the screen, and
+  it cannot fly over the pipes either: they reach up into the border.
+- **Score**: one point for every pipe passed, shown in big digits at the top.
+- **Game over**: touching a pipe stops the scrolling and the bird drops to the grass; touching the
+  grass ends the round at once. The screen shows the score and the best score since the program
+  was started. After a short pause (0.8 s, so that a late flap does not restart by mistake) a new
+  press goes back to *get ready*.
+
+![Game over: the bird on the grass between two pipes, the score 20 at the top, and the messages GAME OVER, SCORE 20 BEST 20, FIRE OR SPACE TO TRY AGAIN](images/flappy-gameover.png)
 
 ![The title screen: FLAP 64, the bird hovering, GET READY! and the hint to flap with fire or space](images/flappy-title.png)
 
@@ -38,7 +46,12 @@ with the keyboard rows, and its fire line is the same row as `space`.
 
 `make flappy-demo` builds `build/flappy-demo.prg` from the same source with `AUTOPLAY` defined.
 It presses the button by itself: on the title and game over screens every 1.3 s, and in flight
-whenever the bird is falling below the middle of the newest gap. Handy for screenshots and as an
+whenever the bird is below its target and not climbing. The target is the gap of the next pipe to
+pass: `next_column` puts every new `gap_top` in a small queue (`gaps`, 4 entries), and
+`add_point` takes it off when the pipe is passed. The target is 36 pixels below the top of the
+gap: a flap lifts the bird 34 pixels, so it swings between the top and the bottom of the gap
+with a few pixels to spare. It is not perfect (in the simulator its scores go from 1 to 36), and
+it shouldn't be: it plays a real game, collisions included. Handy for screenshots and as an
 attract mode in the museum. The joystick and the keyboard still work.
 
 ## How it works
@@ -57,7 +70,7 @@ PAL machine). All of the game runs there, in `frame`, in a fixed order:
 
 1. `scroll` first, because it must finish moving the screen before the beam comes back to the top
    (see *Racing the beam* below);
-2. `read_controls`, then the state machine moves the bird;
+2. `read_controls`, then the state machine moves the bird and tests the collisions;
 3. `update_sprite` puts the new position and wing frame in the VIC-II registers. The beam is in
    the border, so the bird never moves while it is being drawn.
 
@@ -67,27 +80,33 @@ stops its keyboard scan: it would fight with `read_controls` for the CIA1 port.
 
 ### Game states
 
-![Three states: ST_READY goes to ST_PLAY at the first press, ST_PLAY goes to ST_DEAD when the bird reaches the ground, ST_DEAD goes back to ST_READY with a press after 40 frames.](images/flappy-states.svg)
+![Four states: ST_READY goes to ST_PLAY at the first press; ST_PLAY goes to ST_DEAD when the bird reaches the ground, or to ST_FALL when it hits a pipe; ST_FALL goes to ST_DEAD on the ground; ST_DEAD goes back to ST_READY with a press after 40 frames.](images/flappy-states.svg)
 
 | State | Each frame | Screen | Message |
 |---|---|---|---|
 | `ST_READY` | `ypos = Y_START + bob[...]`, wings flap | still | title, GET READY! |
-| `ST_PLAY` | scroll, gravity, flap on press, ceiling, ground test, wings flap | scrolls | none |
-| `ST_DEAD` | count down `deadwait`, then wait for a press | still, pipes stay | GAME OVER |
+| `ST_PLAY` | scroll, points, flap on press, gravity, ceiling, ground, `check_hit` | scrolls | none |
+| `ST_FALL` | gravity only, until the ground | still | none |
+| `ST_DEAD` | count down `deadwait`, then wait for a press | still, pipes stay | GAME OVER, scores |
 
-`new_game` (entering `ST_READY`) clears rows 0-20 with the text colour; `start_play` (the first
-flap) clears them again, this time with the pipe colour, and prepares the first column.
+- `new_game` (entering `ST_READY`) clears rows 0-20 with the text colour and hides the score.
+- `start_play` (the first flap) clears them again with the pipe colour, prepares the first column,
+  sets the score to 0 and shows it.
+- `fall_step` is the gravity of both `ST_PLAY` and `ST_FALL`; it reports when the bird is on the
+  ground, and `game_over` then keeps the best score and asks for the GAME OVER message.
 
 ### Screen layout
 
 ![The 40 by 25 character screen: rows 0 to 20 are sky, scrolled by shift_playfield, with the title on row 2 and the messages on rows 12 and 14; row 21 is grass, rows 22 to 24 sand. Columns 0 and 39 are hatched: hidden by the border. The bird is a sprite near column 9.](images/flappy-screen.svg)
 
 - **Rows 0-20**: the sky, where the pipes scroll. The texts are printed here when the screen is
-  still; a message drawn over the pipes after a game over cuts its letters out of them.
+  still (title on row 2, messages on rows 12, 14 and 16); a message drawn over the pipes after a
+  game over cuts its letters out of them.
 - **Row 21**: grass; **rows 22-24**: sand. Every column is the same, so these rows are never
   copied: the fine scroll alone moves them.
 - **Columns 0 and 39** are hidden by the border in 38 column mode (see *Scrolling*).
-- The bird is a sprite, not characters: it has its own coordinates and floats over the screen.
+- The bird and the score are sprites, not characters: they have their own coordinates and float
+  over the screen, untouched by the scrolling.
 - Sprite coordinates: row 0 starts at Y = 50, so the grass is at `GROUND_Y = 50 + 21 × 8 = 218`
   and the bird (18 pixels high) touches it at `Y_DEAD = 200`.
 - Texts: a table of lines (`lines_scr_*` for the screen address, `lines_txt_*` for the text in
@@ -183,6 +202,65 @@ A flap rises for 22 frames (0.45 s) and climbs 34 pixels. All the numbers are co
 top of `flappy.s` (*game tuning*), so the feel of the game can be changed without touching the
 code, and the figure follows.
 
+### Collisions
+
+![The hit box of the bird drawn over the character grid, with fine scroll 6: its top right corner falls on a pipe body character in column 10, row 5, and that is a hit. Beside it, the column and row of each corner: (x minus fine scroll) divided by 8, (sprite Y minus 50) divided by 8.](images/flappy-collision.svg)
+
+The C64 has a hardware collision register (`$D01F`, sprite against characters), but here the test
+is done in software, by `check_hit`, for two reasons:
+
+- in multicolour characters the VIC-II counts the `%01` pixels as background: the light green
+  highlight of the pipes would never be hit;
+- it is pixel-exact: the tip of a wing touching the edge of a pipe would end the game, which feels
+  unfair. The original game is forgiving too.
+
+`check_hit` looks at four points only: the corners of a **hit box** of 18 × 12 pixels, 3 pixels
+inside the 24 × 18 bird on every side (`HIT_X0`, `HIT_X1`, `HIT_Y0`, `HIT_Y1`). For each corner it
+finds the character under it in screen memory:
+
+- **column** = (screen X − fine scroll) / 8, because the VIC-II draws column *c* from
+  x = 8*c* + fine scroll. The bird never moves sideways, so only the fine scroll changes it;
+- **row** = (sprite Y − 50) / 8, with a table of row addresses (`row_lo`, `row_hi`). Above the top
+  of the screen (the bird can fly into the border) it counts as row 0, where every pipe reaches
+  the top: so the bird cannot fly over a pipe;
+- a character from 64 to 69 (body or end of a pipe) is a hit.
+
+Four corners are enough: a pipe is 3 columns (24 pixels) wide and a gap is 7 rows high, so no
+pipe can sit between two corners without touching one of them. The test costs about 250 cycles.
+
+A hit sets `ST_FALL`: the scrolling stops, the speed is set to 0, and the bird drops to the grass
+with its wing down, through the pipe if it is in the way.
+
+### Score
+
+A pipe is passed when its right column has gone behind the hit box. That can only change at a
+coarse scroll, so `scroll` checks it right after `shift_playfield`: if the character in row 0,
+column `SCORE_COL` (7) is the right body column of a pipe, `add_point` adds 1. Row 0 always holds
+pipe body (the gap never starts above row 2), so one character is enough.
+
+The score is kept in **BCD**, two decimal digits per byte (`score` = tens and units, `score+1` =
+hundreds): the 6502's decimal mode (`sed` ... `cld`) does the carry from 9 to 10 by itself, and
+each digit is just 4 bits to show. `best` is updated by `game_over`; BCD numbers compare like
+binary ones, high byte first.
+
+![The score sprite: three 8 by 8 digits side by side in the top 8 rows of a 24 by 21 sprite, one byte each per row; on screen at double width and height with a black shadow 2 pixels right and down; centring for 7, 42 and 107 by moving the sprites 8 pixels right per blank leading zero.](images/flappy-score.svg)
+
+The score must stay still while the screen scrolls, so it cannot be made of characters: the fine
+scroll moves all of them. It is a **sprite** instead, which the scrolling does not touch:
+
+- `render_score` draws three 8 × 8 digits side by side into the top 8 rows of a sprite
+  (`SCOREDATA` at `$3080`, 3 bytes per row), only when the score changes;
+- the digits are ours (`score_font`), bold, 2 pixels per stroke: the ROM zero has a slash and,
+  enlarged, looks like a 9;
+- sprite 1 (white) and sprite 2 (black) show the same data, both expanded to double width and
+  height; sprite 2 is 2 pixels right and down, and lower numbered sprites are drawn in front, so
+  the black one becomes a shadow;
+- leading zeros are left blank (glyph 10), and both sprites move 8 pixels right per blank, so the
+  number stays centred.
+
+On the game over screen the score and the best are printed as text by `put_number` (three
+characters, leading zeros as spaces) into the line "score ... best ...".
+
 ### Scrolling
 
 The VIC-II can move the whole picture of the characters 0-7 pixels to the right: it reads the
@@ -244,23 +322,28 @@ simulator (see *Testing*) gives the same numbers.
 
 ### Timing and memory
 
-![Eight frames of flying: one in four uses about 14,000 of the 19,656 cycles of a PAL frame for the coarse scroll; the other three about 280.](images/flappy-frame-budget.svg)
+![Eight frames of flying: one in four uses about 14,000 of the 19,656 cycles of a PAL frame for the coarse scroll; the other three about 600.](images/flappy-frame-budget.svg)
+
+Measured in the simulator on the demo build (a PAL frame has 19,656 cycles):
 
 | Frame | Cycles |
 |---|---|
-| bird only (title, game over, flying without a coarse scroll) | about 280 |
-| flying, with a coarse scroll (every 4th frame) | about 14,100 |
-| the first flap (clears rows 0-20, screen and colour RAM) | about 11,900 |
+| bird only (title, game over, falling) | about 200-350 |
+| flying without a coarse scroll (collision test included) | about 600 |
+| flying, with a coarse scroll (every 4th frame) | about 14,300; 14,700 with a point |
+| the first flap (clears rows 0-20, draws the score) | about 12,300 |
 
 | Address | What |
 |---|---|
 | `$0801` | BASIC line `SYS 2061` |
-| `$080D-$0D64` | code |
-| `$0D65-$0EA0` | data: texts, bobbing table, characters, sprite frames |
-| `$0EA1-$0EC9` | variables |
-| `$3000-$307F` | sprite frames, copied here at start |
+| `$080D-$0FAE` | code |
+| `$0FAF-$1185` | data: texts, row table, bobbing table, digits, characters, sprite frames |
+| `$1186-$11BA` | variables |
+| `$3000-$307F` | bird frames, copied here at start |
+| `$3080-$30BF` | score sprite, drawn by `render_score` |
 | `$3800-$3A3F` | charset: 64 characters from the ROM, 8 of ours |
-| `$FB-$FE` | zero page pointers for `print` |
+| `$FB-$FE` | zero page pointers for `print` (main loop) |
+| `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs |
 
 ### Controls
 
@@ -286,12 +369,15 @@ frame where `button` goes from 0 to 1: that is what makes a held button flap onc
     scrolls every pipe column on screen has exactly two ends, eight rows apart, with sky between;
     pipes are 3 columns wide and 10 apart; the cycle counts in the table above, and the time at
     which each row of the coarse scroll is finished compared with the beam.
+  - Step 3: 20,000 frames of the demo build (22 games, scores 1 to 36, best kept). In every frame
+    of flight, `check_hit` was compared with a test of every character under the hit box: no
+    difference. The game over lines were read back from screen memory, and the score sprite's
+    position checked for 1, 2 and 3 digits.
+- **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
+  after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
 
 ## Next steps
 
-1. **Collisions and score**: the bird against the pipes (a test on `gap_top` of the pipe under
-   the bird, or the sprite-background collision register `$D01F`), a point for each pipe passed,
-   best score.
-2. **Sound**: SID effects for flap, point and crash, perhaps music.
-3. **Polish**: a title screen, difficulty that grows, the ground scrolling on the title screen,
-   messages that do not cut holes in the pipes.
+1. **Sound**: SID effects for flap, point and crash, perhaps music.
+2. **Polish**: a title screen, difficulty that grows, the ground scrolling on the title screen,
+   messages that do not cut holes in the pipes, a best score that survives a reset.

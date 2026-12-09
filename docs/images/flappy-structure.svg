@@ -12,14 +12,14 @@
 <text x="266" y="92" font-size="14" fill="#3C3489" text-anchor="start" font-weight="500">irq → frame</text>
 <rect x="266" y="104" width="368" height="34" rx="6" fill="#ffffff" stroke="#534AB7" stroke-width="0.6"/>
 <text x="278" y="125" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="600" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">scroll</text>
-<text x="400" y="125" font-size="11" fill="#5F5E5A" text-anchor="start">$D016; every 4th frame: coarse scroll</text>
+<text x="400" y="125" font-size="11" fill="#5F5E5A" text-anchor="start">$D016; every 4th frame: coarse scroll + point?</text>
 <rect x="266" y="146" width="368" height="34" rx="6" fill="#ffffff" stroke="#534AB7" stroke-width="0.6"/>
 <text x="278" y="167" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="600" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">read_controls</text>
 <text x="400" y="167" font-size="11" fill="#5F5E5A" text-anchor="start">CIA1: joystick 2, space, run/stop → press, quit</text>
 <line x1="330" y1="138" x2="330" y2="145" stroke="#534AB7" stroke-width="1" marker-end="url(#a)"/>
 <rect x="266" y="188" width="368" height="34" rx="6" fill="#ffffff" stroke="#534AB7" stroke-width="0.6"/>
 <text x="278" y="209" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="600" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">state machine</text>
-<text x="400" y="209" font-size="11" fill="#5F5E5A" text-anchor="start">do_ready / do_play / do_dead → ypos, wing, msg</text>
+<text x="400" y="209" font-size="11" fill="#5F5E5A" text-anchor="start">do_play: flap, gravity, check_hit → state, msg</text>
 <line x1="330" y1="180" x2="330" y2="187" stroke="#534AB7" stroke-width="1" marker-end="url(#a)"/>
 <rect x="266" y="230" width="368" height="34" rx="6" fill="#ffffff" stroke="#534AB7" stroke-width="0.6"/>
 <text x="278" y="251" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="600" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">update_sprite</text>

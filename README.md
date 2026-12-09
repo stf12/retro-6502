@@ -220,9 +220,9 @@ arithmetic itself. On the C64 it is instant.
 ## Flappy (C64 game)
 
 A Flappy Bird style game for the C64 (PAL), written step by step.
-Done so far: the bird (step 1: gravity, flaps, death on the ground) and
-the pipes (step 2: smooth scrolling, random gaps). Collisions, score and
-sound come next.
+Done so far: the bird (step 1: gravity, flaps, death on the ground), the
+pipes (step 2: smooth scrolling, random gaps) and the game (step 3:
+collisions, score in a sprite, best score). Sound comes next.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -234,10 +234,11 @@ Flap with fire (or up) on a joystick in port 2, or with `space`;
 `run/stop` goes back to BASIC. On the real machine, copy `build/flappy.prg`
 to the Kung Fu Flash SD card and pick it from the menu.
 
-![Flappy: the bird flying between scrolling pipes over grass and sand](docs/images/flappy.png)
+![Flappy: the bird flying between scrolling pipes over grass and sand, the score at the top](docs/images/flappy.png)
 
 How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
-coarse scrolling racing the beam, multicolour characters and sprite,
+coarse scrolling racing the beam, multicolour characters and sprites,
+collisions read from screen memory, a BCD score drawn into a sprite,
 reading joystick and keyboard straight from the CIA):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).

@@ -4,7 +4,10 @@
 ; Step 1: the bird. It hovers on the title screen, falls under gravity once
 ; the game starts, flaps when a button is pressed and dies on the ground.
 ; Step 2: the pipes. They scroll in from the right, smoothly, with a random
-; gap. The bird does not hit them yet: collisions and score are step 3.
+; gap.
+; Step 3: collisions and score. Touching a pipe makes the bird fall; every
+; pipe passed is a point, shown at the top by a sprite; the game over screen
+; shows the score and the best score.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
@@ -14,8 +17,8 @@
 ; Structure
 ;   - A raster IRQ at line 250 (once per PAL frame, 50 Hz) replaces the KERNAL
 ;     IRQ. First it scrolls the screen, racing the raster beam to the top of
-;     the next frame; then it reads the controls, moves the bird and updates
-;     the sprite.
+;     the next frame; then it reads the controls, moves the bird, tests the
+;     collisions and updates the sprites.
 ;   - The main loop only prints the messages when they change.
 ;
 ; The bird is sprite 0, multicolour, 12 x 9 double-width pixels with every
@@ -28,6 +31,11 @@
 ; scroll); every 8 pixels the program moves the characters of rows 0-20 one
 ; column to the left (coarse scroll) and draws a new column on the right.
 ; The 38 column mode hides the columns that come and go at the edges.
+;
+; Collisions are tested in software: the characters under four points of
+; the bird (the corners of a box a little smaller than the sprite) are read
+; from screen memory. The score is in sprite 1 (white) over sprite 2 (black,
+; its shadow): sprites ignore the fine scroll, so the score stays still.
 ;
 ; Build: make flappy  ->  build/flappy.prg   (then RUN in BASIC)
 ;        make flappy-demo  ->  build/flappy-demo.prg, plays by itself (AUTOPLAY)
@@ -53,6 +61,12 @@ SPR_MC  = $D01C                 ; 1 = multicolour
 SPR_MC0 = $D025                 ; colour of the %01 pixels (all sprites)
 SPR_MC1 = $D026                 ; colour of the %11 pixels (all sprites)
 SPR0_COL = $D027                ; colour of the %10 pixels (sprite 0)
+SPR1_COL = $D028
+SPR2_COL = $D029
+SPR1_X  = $D002
+SPR1_Y  = $D003
+SPR2_X  = $D004
+SPR2_Y  = $D005
 
 VIC_CTRL1 = $D011               ; bit 7 = raster line bit 8
 VIC_RASTER = $D012
@@ -85,21 +99,27 @@ K_IOINIT   = $FF84
 K_RESTOR   = $FF8A
 K_CINT     = $FF81
 
-; Free zero page locations for the print routine
+; Free zero page locations: $FB-$FE for print (main loop), $22-$23 for the
+; collision test (IRQ). $22-$23 are BASIC's temporary pointer, unused while
+; the program runs.
 dst     = $FB
 src     = $FD
+rowptr  = $22
 
 ; Memory for the VIC-II, all in bank 0 ($0000-$3FFF). The VIC sees the
 ; character ROM at $1000-$1FFF instead of RAM, so its data must be elsewhere.
 SPRDATA = $3000                 ; sprite frames, copied here at start
 SPRBASE = SPRDATA / 64          ; pointer of the first frame
-NFRAMES = 2
+NFRAMES = 2                     ; bird frames: SPRBASE, SPRBASE+1
+SCOREDATA = SPRDATA + NFRAMES*64 ; the score sprite, drawn by render_score
+SCOREPTR = SPRBASE + NFRAMES
 CHARSET = $3800                 ; our charset (2 KB at most)
 MEMSETUP = ((SCREEN / $0400) << 4) | ((CHARSET / $0800) << 1)  ; for $D018
 
 ; Characters (screen codes). 0-63 are copied from the ROM (letters, digits,
 ; punctuation), the rest are ours.
 CH_SPACE = 32
+CH_ZERO  = 48                   ; digits 0-9 are screen codes 48-57
 CH_BODY  = 64                   ; pipe body: left, middle, right
 CH_CAP   = 67                   ; pipe end: left, middle, right
 CH_GRASS = 70
@@ -109,6 +129,7 @@ NOURCHARS = 8
 
 ; Colours
 C_BLACK  = 0
+C_WHITE  = 1
 C_CYAN   = 3
 C_GREEN  = 5
 C_YELLOW = 7
@@ -134,7 +155,7 @@ Y_DEAD   = GROUND_Y - BIRD_H    ; the bird touches the ground here
 Y_TOP    = 30                   ; highest the bird can go (in the border)
 Y_START  = 110                  ; where the bird hovers before the start
 DEAD_WAIT = 40                  ; frames before a press restarts (0.8 s)
-MSG_ROW  = 12                   ; messages use rows MSG_ROW..MSG_ROW+2
+MSG_ROW  = 12                   ; messages use rows MSG_ROW..MSG_ROW+4
 
 SPEED    = 2                    ; scrolling, pixels per frame (1-7)
 PLAY_ROWS = GROUND_ROW          ; rows 0-20 scroll with the pipes
@@ -145,10 +166,32 @@ GAP_ROWS = 7                    ; height of the gap, rows (56 pixels)
 GAP_MIN  = 2                    ; at least 2 rows of pipe above the gap...
 GAP_MAX  = PLAY_ROWS - 2 - GAP_ROWS  ; ... and below it (first gap row)
 
+; The bird's hit box, in pixels from the top left of its sprite. The drawn
+; bird is 24 x 18; the box leaves 3 pixels on every side, so a wing tip or
+; the beak touching a pipe edge is forgiven.
+HIT_X0   = 3
+HIT_X1   = 20
+HIT_Y0   = 3
+HIT_Y1   = 14
+HIT_XL   = BIRD_X - 24 + HIT_X0 ; screen X of the box's left side (75)
+HIT_XR   = BIRD_X - 24 + HIT_X1 ; ... and of its right side (92)
+
+; A pipe is a point when its right column reaches SCORE_COL after a coarse
+; scroll: it is then shown at x = 8 * SCORE_COL + 6 .. + 13, left of the
+; hit box.
+SCORE_COL = (HIT_XL - 8 - (8 - SPEED)) / 8
+
+; The score: sprite 1 (white) and its shadow, sprite 2 (black), both
+; expanded to double size: 3 digits of 16 x 16 pixels.
+SCORE_X  = 24 + 160 - 24        ; centred with 3 digits
+SCORE_Y  = 58
+SHADOW   = 2                    ; shadow offset, pixels right and down
+
 ; Game states
 ST_READY = 0                    ; hovering, waiting for the first flap
 ST_PLAY  = 1
 ST_DEAD  = 2
+ST_FALL  = 3                    ; hit a pipe: falling to the ground
 
 ; Messages (index into the msg_* tables)
 M_NONE   = $FF
@@ -184,6 +227,15 @@ start:
         dex
         cpx #$FF
         bne @spr
+        lda #0                  ; an empty score sprite
+        ldx #63
+@clr:   sta SCOREDATA,x
+        dex
+        bpl @clr
+        sta score
+        sta score+1
+        sta best
+        sta best+1
 
         jsr make_charset
 
@@ -215,20 +267,32 @@ start:
         lda #C_YELLOW
         sta SPR0_COL
         lda #$01
-        sta SPR_MC
-        lda #0
-        sta SPR_XEXP
+        sta SPR_MC              ; bird multicolour, score hires
+        lda #%110
+        sta SPR_XEXP            ; score sprites double size
         sta SPR_YEXP
+        lda #0
         sta SPR_PRIO
         sta SPR_XMSB
         lda #BIRD_X
         sta SPR0_X
 
+        ; the score: sprite 1 white, in front of sprite 2, its black shadow
+        lda #C_WHITE
+        sta SPR1_COL
+        lda #C_BLACK
+        sta SPR2_COL
+        lda #SCOREPTR
+        sta SPRPTR+1
+        sta SPRPTR+2
+        lda #SCORE_Y
+        sta SPR1_Y
+        lda #SCORE_Y + SHADOW
+        sta SPR2_Y
+
         jsr new_game
         jsr set_scroll
-        jsr update_sprite
-        lda #$01
-        sta SPR_ENABLE
+        jsr update_sprite       ; (new_game showed only the bird)
 
         ; take over the IRQ: one raster interrupt per frame, no CIA timer
         ; (the KERNAL keyboard scan would also fight us for CIA1 port A)
@@ -323,9 +387,13 @@ frame:
         beq @play
         cmp #ST_DEAD
         beq @dead
+        cmp #ST_FALL
+        beq @fall
         jsr do_ready
         jmp update_sprite
 @play:  jsr do_play
+        jmp update_sprite
+@fall:  jsr do_fall
         jmp update_sprite
 @dead:  jsr do_dead
         jmp update_sprite
@@ -343,7 +411,15 @@ scroll:
         sta xscroll
         jsr set_scroll
         jsr shift_playfield
-        jmp next_column         ; prepare the column for the next time
+        jsr next_column         ; prepare the column for the next time
+        ; a pipe's right column just reached SCORE_COL: one more point
+        ; (row 0 is always pipe body, never a gap or an end)
+        lda SCREEN + SCORE_COL
+        cmp #CH_BODY + PIPE_W - 1
+        bne @nopoint
+        jmp add_point
+@nopoint:
+        rts
 @fine:  sta xscroll
         ; (falls through)
 
@@ -390,6 +466,14 @@ next_column:
         lda #PIPE_SPACE + 1     ; sky columns after this pipe, + 1
         sta pipe_wait
         jsr pick_gap
+.ifdef AUTOPLAY
+        ldx gaps_in             ; remember the gap for the autopilot
+        sta gaps,x
+        inx
+        txa
+        and #3
+        sta gaps_in
+.endif
 @pipe:  ldx pipe_part           ; pipe column to draw: 0 left, 1, 2 right
         txa
         clc
@@ -479,21 +563,28 @@ read_controls:
         rts
 
 .ifdef AUTOPLAY
-; Demo mode: flap whenever the bird is below the middle of the next gap
-; (or of the screen), starting the game and restarting it by itself.
+; Demo mode: flap whenever the bird is below its target and not climbing,
+; starting the game and restarting it by itself. The target keeps the bird
+; in the gap of the next pipe to pass (or mid screen when there is none):
+; next_column queues every new gap_top in gaps, add_point takes it off.
+AP_GAP_OFF = 36                 ; target = gap top + this (see docs/flappy.md)
 autopilot:
         lda state
         cmp #ST_PLAY
         beq @fly
-        lda tick                ; READY and DEAD: press now and then
+        lda tick                ; other states: press now and then
         and #$20
         rts
-@fly:   lda gap_top
-        asl                     ; gap centre in sprite Y:
-        asl                     ; 50 + 8 * (gap_top + GAP_ROWS/2) - BIRD_H/2
+@fly:   lda #Y_START            ; no pipe coming: mid screen
+        ldx gaps_out
+        cpx gaps_in
+        beq @aim
+        lda gaps,x              ; target = 50 + 8 * gap_top + AP_GAP_OFF
         asl
-        adc #50 + 8*GAP_ROWS/2 - BIRD_H/2
-        cmp ypos
+        asl
+        asl
+        adc #50 + AP_GAP_OFF
+@aim:   cmp ypos
         lda #0
         bcs @done               ; bird above the target: no flap
         lda vel+1
@@ -521,6 +612,8 @@ new_game:
         jsr clear_playfield
         lda #M_READY
         sta msg
+        lda #%001               ; only the bird: the title is on screen
+        sta SPR_ENABLE
         rts
 
 ; Hovering: bob up and down gently until the first flap.
@@ -541,7 +634,7 @@ do_ready:
 @wait:  rts
 
 ; The first flap: clear the texts, colour the sky for the pipes, prepare
-; the scenery.
+; the scenery, show the score.
 start_play:
         lda #ST_PLAY
         sta state
@@ -553,21 +646,67 @@ start_play:
         sta pipe_wait
         lda #0
         sta pipe_part
+        sta score
+        sta score+1
+.ifdef AUTOPLAY
+        sta gaps_in
+        sta gaps_out
+.endif
         lda seed                ; mix in the time of the first flap
         eor tick
         bne @seed
         lda #1
 @seed:  sta seed
         jsr next_column
+        jsr render_score
+        lda #%111               ; bird, score and its shadow
+        sta SPR_ENABLE
         jmp flap
 
-; Flying: gravity, flaps, ceiling and ground.
+; Flying: flaps, gravity, ceiling, pipes and ground.
 do_play:
         lda press
         beq @nopress
         jsr flap
 @nopress:
-        ; vel += GRAVITY, but never faster than MAX_FALL downwards
+        jsr fall_step
+        bcs @ground
+        ; the ceiling stops the bird and its climb
+        lda ypos
+        cmp #Y_TOP
+        bcs @below_top
+        lda #Y_TOP
+        sta ypos
+        lda #0
+        sta yfrac
+        sta vel
+        sta vel+1
+@below_top:
+        jsr check_hit
+        bcc @alive
+        lda #ST_FALL            ; hit a pipe: stop and drop
+        sta state
+        lda #0
+        sta vel
+        sta vel+1
+        lda #1                  ; wing down from now on
+        sta wing
+        rts
+@alive: jmp animate_wings
+@ground:
+        jmp game_over
+
+; After hitting a pipe: no control, no scrolling, gravity only.
+do_fall:
+        jsr fall_step
+        bcc @still
+        jmp game_over
+@still: rts
+
+; One frame of gravity: vel += GRAVITY (at most MAX_FALL downwards), then
+; ypos.yfrac += vel (8.8 fixed point, vel signed). Returns C = 1 when the
+; bird has reached the ground (and leaves it there).
+fall_step:
         clc
         lda vel
         adc #<GRAVITY
@@ -582,42 +721,41 @@ do_play:
         sta vel+1
         lda #0
         sta vel
-@move:
-        ; ypos.yfrac += vel (8.8 fixed point, vel signed)
-        clc
+@move:  clc
         lda yfrac
         adc vel
         sta yfrac
         lda ypos
         adc vel+1
         sta ypos
-        ; the ceiling stops the bird and its climb
-        cmp #Y_TOP
-        bcs @below_top
-        lda #Y_TOP
-        sta ypos
-        lda #0
-        sta yfrac
-        sta vel
-        sta vel+1
-@below_top:
-        ; the ground ends the round
-        lda ypos
-        cmp #Y_DEAD
-        bcc @alive
+        cmp #Y_DEAD             ; C = 1: at or below the ground
+        bcc @air
         lda #Y_DEAD
         sta ypos
+@air:   rts
+
+; The bird is on the ground: keep the best score, show the game over.
+game_over:
         lda #ST_DEAD
         sta state
         lda #DEAD_WAIT
         sta deadwait
-        lda #M_OVER
-        sta msg
         lda #1                  ; lying on the ground, wing down
         sta wing
+        lda score+1             ; best = max(best, score), BCD compares
+        cmp best+1              ; like binary
+        bcc @msg
+        bne @new
+        lda score
+        cmp best
+        bcc @msg
+@new:   lda score
+        sta best
+        lda score+1
+        sta best+1
+@msg:   lda #M_OVER
+        sta msg
         rts
-@alive:
-        jmp animate_wings
 
 ; On the ground: wait a moment, then a press goes back to the start.
 do_dead:
@@ -630,6 +768,135 @@ do_dead:
         jsr new_game
         jsr set_scroll
 @wait:  rts
+
+; --- collisions and score ---------------------------------------------------------
+
+; C = 1 if one of the four corners of the hit box is on a pipe character.
+; Column of a screen X: the VIC draws column c from x = 8c + xscroll, so
+; c = (x - xscroll) / 8. Row of a sprite Y: (y - 50) / 8; above the screen
+; (in the top border) counts as row 0, where the pipes reach up to the top.
+check_hit:
+        lda #HIT_XL
+        sec
+        sbc xscroll
+        lsr
+        lsr
+        lsr
+        sta hit_cl
+        lda #HIT_XR
+        sec
+        sbc xscroll
+        lsr
+        lsr
+        lsr
+        sta hit_cr
+        lda ypos                ; top corners
+        clc
+        adc #HIT_Y0
+        jsr test_row
+        bcs @done
+        lda ypos                ; bottom corners
+        clc
+        adc #HIT_Y1
+        jsr test_row
+@done:  rts
+
+; A = sprite Y of a line of the hit box: test its two corners.
+test_row:
+        sec
+        sbc #50
+        bcs @onscreen
+        lda #0                  ; in the top border: row 0
+@onscreen:
+        lsr
+        lsr
+        lsr
+        tax
+        lda row_lo,x
+        sta rowptr
+        lda row_hi,x
+        sta rowptr+1
+        ldy hit_cl
+        jsr @pipe
+        bcs @hit
+        ldy hit_cr
+@pipe:  lda (rowptr),y          ; C = 1 if CH_BODY <= char < CH_BODY + 6
+        sec
+        sbc #CH_BODY
+        cmp #2 * PIPE_W
+        bcs @no
+        sec
+@hit:   rts
+@no:    clc
+        rts
+
+; One more point (decimal mode: score is BCD, 0-999).
+add_point:
+        sed
+        clc
+        lda score
+        adc #1
+        sta score
+        lda score+1
+        adc #0
+        sta score+1
+        cld
+.ifdef AUTOPLAY
+        lda gaps_out            ; this pipe is behind: aim at the next
+        clc
+        adc #1
+        and #3
+        sta gaps_out
+.endif
+        ; (falls through)
+
+; Draw the score into its sprite with our digits (score_font): 3 digits
+; side by side, 8 x 8 each, in rows 0-7 of the sprite (3 bytes per row).
+; Leading zeros are left blank, and the sprites move right so that the
+; digits stay centred.
+render_score:
+        lda score+1             ; the three digits, hundreds first
+        and #$0F
+        sta digits
+        lda score
+        lsr
+        lsr
+        lsr
+        lsr
+        sta digits+1
+        lda score
+        and #$0F
+        sta digits+2
+        ldx #0                  ; blank the leading zeros (at most 2)
+@lead:  lda digits,x
+        bne @centre
+        lda #10                 ; the blank glyph
+        sta digits,x
+        inx
+        cpx #2
+        bne @lead
+@centre:
+        txa                     ; 8 pixels right per blank digit
+        asl
+        asl
+        asl
+        clc
+        adc #SCORE_X
+        sta SPR1_X
+        adc #SHADOW
+        sta SPR2_X
+.repeat 3, k
+        lda digits + k          ; Y = 8 * glyph
+        asl
+        asl
+        asl
+        tay
+  .repeat 8, row
+        lda score_font + row,y
+        sta SCOREDATA + row*3 + k
+  .endrepeat
+.endrepeat
+        rts
 
 flap:
         lda #<FLAP_VEL
@@ -716,7 +983,51 @@ show_message:
         inx
         dec count
         bne @line
+        lda msg_shown
+        cmp #M_OVER
+        bne @done
+        ldy #SCORE_AT           ; the numbers in the "score ... best" line
+        lda score
+        ldx score+1
+        jsr put_number
+        ldy #BEST_AT
+        lda best
+        ldx best+1
+        jsr put_number
 @done:  rts
+
+; Print the BCD number X:A (hundreds in X) at SCORE_LINE + Y, three
+; characters, leading zeros as spaces. Returns Y after the last character.
+put_number:
+        sta numlo
+        stx numhi
+        lda #0
+        sta started
+        lda numhi
+        and #$0F
+        jsr @digit
+        lda numlo
+        lsr
+        lsr
+        lsr
+        lsr
+        jsr @digit
+        inc started             ; the last digit, even if 0
+        lda numlo
+        and #$0F
+@digit: bne @num
+        ldx started
+        bne @num
+        lda #CH_SPACE
+        bne @put
+@num:   ldx #1
+        stx started
+        ora #CH_ZERO
+@put:   sta SCORE_LINE,y
+        lda #C_TEXT
+        sta SCORE_LINE + (COLORRAM - SCREEN),y
+        iny
+        rts
 
 ; Print text line X (table lines_*) in C_TEXT. Keeps X.
 print:
@@ -754,7 +1065,7 @@ bob:    .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
 
 ; Messages: first text line and number of lines
 msg_first: .byte 0, 3
-msg_lines: .byte 3, 2
+msg_lines: .byte 3, 3
 
 L0_TXT: scrcode "f l a p   6 4"
         .byte 0
@@ -764,7 +1075,9 @@ L2_TXT: scrcode "fire or space to flap"
         .byte 0
 L3_TXT: scrcode "game over"
         .byte 0
-L4_TXT: scrcode "fire or space to try again"
+L4_TXT: scrcode "score 000   best 000"
+        .byte 0
+L5_TXT: scrcode "fire or space to try again"
         .byte 0
 
 ; centred: column = (40 - length) / 2
@@ -772,12 +1085,56 @@ L0_SCR = SCREEN + 2*40 + (40-13)/2
 L1_SCR = SCREEN + MSG_ROW*40 + (40-10)/2
 L2_SCR = SCREEN + (MSG_ROW+2)*40 + (40-21)/2
 L3_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
-L4_SCR = SCREEN + (MSG_ROW+2)*40 + (40-26)/2
+L4_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
+L5_SCR = SCREEN + (MSG_ROW+4)*40 + (40-26)/2
+SCORE_LINE = L4_SCR             ; put_number writes the numbers here
+SCORE_AT = 6                    ; "score " is 6 characters
+BEST_AT  = 17                   ; "score 000   best " is 17
 
-lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
-lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
-lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
-lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
+lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR, <L5_SCR
+lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR, >L5_SCR
+lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT, <L5_TXT
+lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT, >L5_TXT
+
+; Start of each scrolling row in screen memory, for check_hit
+row_lo:
+.repeat PLAY_ROWS, r
+        .byte <(SCREEN + r*40)
+.endrepeat
+row_hi:
+.repeat PLAY_ROWS, r
+        .byte >(SCREEN + r*40)
+.endrepeat
+
+; Our digits for the score, 8 x 8, drawn bold so that they stay readable
+; when the sprite is expanded (the ROM zero has a slash and looks like a 9).
+;   .XXXXX.  ...XX..  .XXXXX.  .XXXXX.  ....XX.
+;   XX...XX  ..XXX..  XX...XX  XX...XX  ...XXX.
+;   XX...XX  .XXXX..  .....XX  .....XX  ..XXXX.
+;   XX...XX  ...XX..  ..XXXX.  ...XXX.  .XX.XX.
+;   XX...XX  ...XX..  .XX....  .....XX  XXXXXXX
+;   XX...XX  ...XX..  XX.....  XX...XX  ....XX.
+;   .XXXXX.  .XXXXXX  XXXXXXX  .XXXXX.  ....XX.
+;
+;   XXXXXXX  ..XXXX.  XXXXXXX  .XXXXX.  .XXXXX.
+;   XX.....  .XX....  .....XX  XX...XX  XX...XX
+;   XXXXXX.  XX.....  ....XX.  XX...XX  XX...XX
+;   .....XX  XXXXXX.  ...XX..  .XXXXX.  .XXXXXX
+;   .....XX  XX...XX  ..XX...  XX...XX  .....XX
+;   XX...XX  XX...XX  ..XX...  XX...XX  ....XX.
+;   .XXXXX.  .XXXXX.  ..XX...  .XXXXX.  .XXXX..
+score_font:
+        .byte $7C, $C6, $C6, $C6, $C6, $C6, $7C, $00    ; 0
+        .byte $18, $38, $78, $18, $18, $18, $7E, $00    ; 1
+        .byte $7C, $C6, $06, $3C, $60, $C0, $FE, $00    ; 2
+        .byte $7C, $C6, $06, $1C, $06, $C6, $7C, $00    ; 3
+        .byte $0C, $1C, $3C, $6C, $FE, $0C, $0C, $00    ; 4
+        .byte $FE, $C0, $FC, $06, $06, $C6, $7C, $00    ; 5
+        .byte $3C, $60, $C0, $FC, $C6, $C6, $7C, $00    ; 6
+        .byte $FE, $06, $0C, $18, $30, $30, $30, $00    ; 7
+        .byte $7C, $C6, $C6, $7C, $C6, $C6, $7C, $00    ; 8
+        .byte $7C, $C6, $C6, $7E, $06, $0C, $78, $00    ; 9
+        .byte $00, $00, $00, $00, $00, $00, $00, $00    ; blank (a leading zero)
 
 ; Our characters, from screen code 64. Multicolour: four double-width
 ; pixels per row, two bits each:
@@ -862,3 +1219,16 @@ pipe_wait:  .res 1              ; sky columns left before the next pipe
 pipe_part:  .res 1              ; pipe column to draw next (0 = none or left)
 gap_top:    .res 1              ; first row of the current pipe's gap
 colbuf:     .res PLAY_ROWS      ; the next column to enter on the right
+score:      .res 2              ; BCD, lo (tens, units) and hi (hundreds)
+best:       .res 2              ; best score since the program started
+digits:     .res 3              ; render_score: glyphs to draw (10 = blank)
+hit_cl:     .res 1              ; check_hit: columns of the box's sides
+hit_cr:     .res 1
+numlo:      .res 1              ; put_number
+numhi:      .res 1
+started:    .res 1
+.ifdef AUTOPLAY
+gaps:       .res 4              ; gap_top of the pipes not yet passed
+gaps_in:    .res 1              ; ring buffer: next free entry
+gaps_out:   .res 1              ; ... and the next pipe to pass
+.endif
