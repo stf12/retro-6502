@@ -1,0 +1,264 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="575" viewBox="0 0 680 575" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Flappy's memory</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="575" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">The file: build/flappy.prg, 7,462 bytes (30 blocks on a 1541 disk)</text>
+<rect x="30" y="50" width="1.16323" height="34" fill="#888780" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="31.1632" y="50" width="263.139" height="34" fill="#534AB7" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="294.302" y="50" width="42.5409" height="34" fill="#7F77DD" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="336.843" y="50" width="202.9" height="34" fill="#BA7517" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="539.743" y="50" width="16.3683" height="34" fill="#EF9F27" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="556.111" y="50" width="42.5409" height="34" fill="#0F6E56" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="598.652" y="50" width="23.2645" height="34" fill="#1D9E75" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="621.916" y="50" width="20.2734" height="34" fill="#5DCAA5" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="642.19" y="50" width="7.81024" height="34" fill="#9FE1CB" stroke="#ffffff" stroke-width="0.8"/>
+<path d="M32.1632 92v5H335.843v-5" fill="none" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="184.003" y="112" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">code: 3,679 bytes (49 %)</text>
+<path d="M337.843 92v5H649v-5" fill="none" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="493.421" y="112" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">data: 3,769 bytes (51 %)</text>
+<rect x="30" y="125" width="12" height="12" rx="2" fill="#888780"/>
+<text x="48" y="135" font-size="11.5" fill="#5F5E5A" text-anchor="start">BASIC line SYS 2061 and load address</text>
+<text x="330" y="135" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">14</text>
+<rect x="350" y="125" width="12" height="12" rx="2" fill="#534AB7"/>
+<text x="368" y="135" font-size="11.5" fill="#5F5E5A" text-anchor="start">game code (flappy.s)</text>
+<text x="650" y="135" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">3,167</text>
+<rect x="30" y="145" width="12" height="12" rx="2" fill="#7F77DD"/>
+<text x="48" y="155" font-size="11.5" fill="#5F5E5A" text-anchor="start">music and effects player (sound.s)</text>
+<text x="330" y="155" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">512</text>
+<rect x="350" y="145" width="12" height="12" rx="2" fill="#BA7517"/>
+<text x="368" y="155" font-size="11.5" fill="#5F5E5A" text-anchor="start">music: 3 songs (songs.s)</text>
+<text x="650" y="155" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">2,442</text>
+<rect x="30" y="165" width="12" height="12" rx="2" fill="#EF9F27"/>
+<text x="48" y="175" font-size="11.5" fill="#5F5E5A" text-anchor="start">sound effects and note table (sound.s)</text>
+<text x="330" y="175" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">197</text>
+<rect x="350" y="165" width="12" height="12" rx="2" fill="#0F6E56"/>
+<text x="368" y="175" font-size="11.5" fill="#5F5E5A" text-anchor="start">skyline and clouds (scenery.s)</text>
+<text x="650" y="175" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">512</text>
+<rect x="30" y="185" width="12" height="12" rx="2" fill="#1D9E75"/>
+<text x="48" y="195" font-size="11.5" fill="#5F5E5A" text-anchor="start">bird, pipes, ground, score digits</text>
+<text x="330" y="195" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">280</text>
+<rect x="350" y="185" width="12" height="12" rx="2" fill="#5DCAA5"/>
+<text x="368" y="195" font-size="11.5" fill="#5F5E5A" text-anchor="start">texts and their tables</text>
+<text x="650" y="195" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">244</text>
+<rect x="30" y="205" width="12" height="12" rx="2" fill="#9FE1CB"/>
+<text x="48" y="215" font-size="11.5" fill="#5F5E5A" text-anchor="start">other tables: stages, rows, clouds</text>
+<text x="330" y="215" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">94</text>
+<text x="30" y="255" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">While it runs: the 64 KB, one square per KB</text>
+<text x="30" y="273" font-size="12" fill="#5F5E5A" text-anchor="start">The game uses 9,865 bytes (15 %); 34,166 bytes of RAM are still free.</text>
+<rect x="88" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="291" width="34" height="36" fill="#888780"/>
+<rect x="88" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="80" y="313" font-size="11" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$0000</text>
+<rect x="124" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="291" width="34" height="36" fill="#EF9F27"/>
+<rect x="124" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="160" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="160.033" y="291" width="0.398438" height="36" fill="#888780"/>
+<rect x="160.432" y="291" width="33.5684" height="36" fill="#534AB7"/>
+<rect x="160" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="196" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="291" width="34" height="36" fill="#534AB7"/>
+<rect x="196" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="232" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="232" y="291" width="34" height="36" fill="#534AB7"/>
+<rect x="232" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="268" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="268" y="291" width="20.5859" height="36" fill="#534AB7"/>
+<rect x="288.586" y="291" width="13.4141" height="36" fill="#0F6E56"/>
+<rect x="268" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="304" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="304" y="291" width="34" height="36" fill="#0F6E56"/>
+<rect x="304" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="340" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="340" y="291" width="34" height="36" fill="#0F6E56"/>
+<rect x="340" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="376" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="376" y="291" width="34" height="36" fill="#0F6E56"/>
+<rect x="376" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="412" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="412" y="291" width="9.72852" height="36" fill="#0F6E56"/>
+<rect x="421.729" y="291" width="3.35352" height="36" fill="#EF9F27"/>
+<rect x="425.082" y="291" width="20.918" height="36" fill="#ffffff"/>
+<rect x="412" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="448" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="484" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="484" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="484" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="520" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="520" y="291" width="12.75" height="36" fill="#EF9F27"/>
+<rect x="532.75" y="291" width="21.25" height="36" fill="#ffffff"/>
+<rect x="520" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="556" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="556" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="556" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="592" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="592" y="291" width="29.75" height="36" fill="#EF9F27"/>
+<rect x="621.75" y="291" width="4.25" height="36" fill="#ffffff"/>
+<rect x="592" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="628" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="628" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="628" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="88" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="80" y="355" font-size="11" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$4000</text>
+<rect x="124" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="160" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="160" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="160" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="196" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="232" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="232" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="232" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="268" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="268" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="268" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="304" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="304" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="304" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="340" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="340" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="340" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="376" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="376" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="376" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="412" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="412" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="412" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="448" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="484" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="484" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="484" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="520" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="520" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="520" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="556" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="556" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="556" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="592" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="592" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="592" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="628" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="628" y="333" width="34" height="36" fill="#ffffff"/>
+<rect x="628" y="333" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="88" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="80" y="397" font-size="11" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$8000</text>
+<rect x="124" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="160" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="160" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="160" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="196" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="232" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="232" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="232" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="268" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="268" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="268" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="304" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="304" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="304" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="340" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="340" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="340" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="376" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="376" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="376" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="412" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="412" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="412" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="448" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="448" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="484" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="484" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="484" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="520" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="520" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="520" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="556" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="556" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="556" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="592" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="592" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="592" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="628" y="375" width="34" height="36" fill="#ffffff"/>
+<rect x="628" y="375" width="34" height="36" fill="#D3D1C7"/>
+<rect x="628" y="375" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="88" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="88" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="80" y="439" font-size="11" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$C000</text>
+<rect x="124" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="124" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="160" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="160" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="160" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="196" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="196" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="232" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="232" y="417" width="34" height="36" fill="#B4B2A9"/>
+<rect x="232" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="268" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="268" y="417" width="34" height="36" fill="#B4B2A9"/>
+<rect x="268" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="304" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="304" y="417" width="34" height="36" fill="#B4B2A9"/>
+<rect x="304" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="340" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="340" y="417" width="34" height="36" fill="#B4B2A9"/>
+<rect x="340" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="376" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="376" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="376" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="412" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="412" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="412" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="448" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="448" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="484" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="484" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="484" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="520" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="520" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="520" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="556" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="556" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="556" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="592" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="592" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="592" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="628" y="417" width="34" height="36" fill="#ffffff"/>
+<rect x="628" y="417" width="34" height="36" fill="#D3D1C7"/>
+<rect x="628" y="417" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
+<rect x="30" y="465" width="12" height="12" rx="2" fill="#888780" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="48" y="475" font-size="11.5" fill="#5F5E5A" text-anchor="start">system: zero page, stack, KERNAL work area</text>
+<rect x="350" y="465" width="12" height="12" rx="2" fill="#534AB7" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="368" y="475" font-size="11.5" fill="#5F5E5A" text-anchor="start">code (from the file)</text>
+<rect x="30" y="485" width="12" height="12" rx="2" fill="#0F6E56" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="48" y="495" font-size="11.5" fill="#5F5E5A" text-anchor="start">data (from the file)</text>
+<rect x="350" y="485" width="12" height="12" rx="2" fill="#EF9F27" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="368" y="495" font-size="11.5" fill="#5F5E5A" text-anchor="start">built at start: screen, variables, sprites, charset</text>
+<rect x="30" y="505" width="12" height="12" rx="2" fill="#ffffff" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="48" y="515" font-size="11.5" fill="#5F5E5A" text-anchor="start">free RAM</text>
+<rect x="350" y="505" width="12" height="12" rx="2" fill="#D3D1C7" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="368" y="515" font-size="11.5" fill="#5F5E5A" text-anchor="start">BASIC and KERNAL ROM (RAM underneath, unused)</text>
+<rect x="30" y="525" width="12" height="12" rx="2" fill="#B4B2A9" stroke="#B4B2A9" stroke-width="0.6"/>
+<text x="48" y="535" font-size="11.5" fill="#5F5E5A" text-anchor="start">I/O: VIC-II, SID, colour RAM, CIA</text>
+</svg>

@@ -193,6 +193,12 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · flappy: measure the memory",
+      "type": "shell",
+      "command": "make flappy-memory",
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",

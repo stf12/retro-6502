@@ -1754,6 +1754,166 @@ def fig_skyline(names, sky, out):
 # --- main -------------------------------------------------------------------------
 
 
+# --- memory ----------------------------------------------------------------------
+
+MEM_COL = {"header": "#888780", "game": ACCENT, "player": "#7F77DD", "music": "#BA7517",
+           "effects": "#EF9F27", "scenery": GREEN, "graphics": "#1D9E75",
+           "texts": "#5DCAA5", "tables": "#9FE1CB"}
+RAM_COL = {"system": "#888780", "file": None, "built": "#EF9F27", "rom": "#D3D1C7",
+           "io": "#B4B2A9", "free": "#ffffff"}
+
+
+def fig_memory(mem, out):
+    """The file part by part, and the 64 KB while the game runs."""
+    size = mem["file_size"]
+    svg = Svg(680, 575, "Flappy's memory")
+    svg.text(30, 30, f"The file: build/flappy.prg, {size:,} bytes "
+                     f"({mem['blocks']} blocks on a 1541 disk)", 15, INK, weight=500)
+    x0, w, y = 30, 620, 50
+    sx = w / size
+    x = x0
+    for p in mem["parts"]:
+        svg.rect(x, y, p["bytes"] * sx, 34, MEM_COL[p["key"]], "#ffffff", 0.8)
+        x += p["bytes"] * sx
+    code = sum(p["bytes"] for p in mem["parts"] if p["group"] == "code")
+    data = sum(p["bytes"] for p in mem["parts"] if p["group"] == "data")
+    xc = x0 + mem["parts"][0]["bytes"] * sx
+    for lo, n, label in ((xc, code, "code"), (xc + code * sx, data, "data")):
+        svg.path(f"M{lo + 1:g} {y + 42}v5H{lo + n * sx - 1:g}v-5", TEXT, 0.8)
+        svg.text(lo + n * sx / 2, y + 62, f"{label}: {n:,} bytes ({100 * n / size:.0f} %)",
+                 12, INK, "middle", 500)
+    # legend, two columns
+    y = 135
+    for i, p in enumerate(mem["parts"]):
+        cx, cy = 30 + 320 * (i % 2), y + 20 * (i // 2)
+        svg.rect(cx, cy - 10, 12, 12, MEM_COL[p["key"]], rx=2)
+        svg.text(cx + 18, cy, p["label"], 11.5)
+        svg.text(cx + 300, cy, f"{p['bytes']:,}", 11.5, INK, "end", mono=True)
+
+    # the 64 KB, one square per KB
+    y0 = 255
+    svg.text(30, y0, "While it runs: the 64 KB, one square per KB", 15, INK, weight=500)
+    svg.text(30, y0 + 18, f"The game uses {mem['used']:,} bytes ({100 * mem['used'] / 65536:.0f} %); "
+                          f"{mem['free_total']:,} bytes of RAM are still free.", 12)
+    regs = [(r["start"], r["end"], r["kind"], r["name"]) for r in mem["ram"]]
+    regs += [(f["start"], f["end"], "free", "free") for f in mem["free"]]
+    filecol = {"BASIC line": "#888780", "code": ACCENT, "data": GREEN}
+    cell, gx, gy = 36, 88, y0 + 36
+    for k in range(64):
+        cx, cy = gx + (k % 16) * cell, gy + (k // 16) * (cell + 6)
+        lo, hi = k * 1024, (k + 1) * 1024
+        svg.rect(cx, cy, cell - 2, cell, "#ffffff")
+        for s, e, kind, name in regs:
+            a, b = max(s, lo), min(e, hi)
+            if a >= b:
+                continue
+            col = filecol[name] if kind == "file" else RAM_COL[kind]
+            svg.rect(cx + (a - lo) / 1024 * (cell - 2), cy, (b - a) / 1024 * (cell - 2), cell,
+                     col)
+        svg.rect(cx, cy, cell - 2, cell, "none", FAINT, 0.6)
+        if k % 16 == 0:
+            svg.text(gx - 8, cy + cell / 2 + 4, f"${lo:04X}", 11, TEXT, "end", mono=True)
+    leg = [("#888780", "system: zero page, stack, KERNAL work area"),
+           (ACCENT, "code (from the file)"), (GREEN, "data (from the file)"),
+           ("#EF9F27", "built at start: screen, variables, sprites, charset"),
+           ("#ffffff", "free RAM"),
+           ("#D3D1C7", "BASIC and KERNAL ROM (RAM underneath, unused)"),
+           ("#B4B2A9", "I/O: VIC-II, SID, colour RAM, CIA")]
+    y = gy + 4 * (cell + 6) + 16
+    for i, (col, label) in enumerate(leg):
+        cx, cy = 30 + 320 * (i % 2), y + 20 * (i // 2)
+        svg.rect(cx, cy - 10, 12, 12, col, FAINT, 0.6, 2)
+        svg.text(cx + 18, cy, label, 11.5)
+    svg.save(os.path.join(out, "flappy-memory.svg"))
+
+
+def fig_phone(out):
+    """A smartphone, as a C64 would draw it: multicolour pixels, 16 colours."""
+    W, H = 22, 90                       # multicolour pixels: 2 hires pixels wide
+    BLACK, WHITE, CYAN, GREEN, BLUE, YELLOW, ORANGE = 0, 1, 3, 5, 6, 7, 8
+    DGREY, GREY, LBLUE = 11, 12, 14
+    px = [[None] * W for _ in range(H)]
+
+    def fill(x0, y0, x1, y1, c):        # inclusive
+        for yy in range(y0, y1 + 1):
+            for xx in range(x0, x1 + 1):
+                if 0 <= xx < W and 0 <= yy < H:
+                    px[yy][xx] = c
+
+    # body: dark grey, black outline, the corners cut
+    fill(0, 0, W - 1, H - 1, BLACK)
+    fill(1, 1, W - 2, H - 2, DGREY)
+    for (x, y) in ((0, 0), (1, 0), (0, 1), (W - 1, 0), (W - 2, 0), (W - 1, 1),
+                   (0, H - 1), (1, H - 1), (0, H - 2),
+                   (W - 1, H - 1), (W - 2, H - 1), (W - 1, H - 2)):
+        px[y][x] = None
+    for (x, y) in ((1, 1), (W - 2, 1), (1, H - 2), (W - 2, H - 2)):
+        px[y][x] = BLACK
+    fill(2, 2, 2, 8, GREY)                          # a glint on the edge
+    fill(8, 6, 13, 7, BLACK)                        # speaker
+    fill(5, 6, 5, 7, BLACK)                         # camera
+    # the screen: our game, of course
+    sx0, sy0, sx1, sy1 = 2, 12, W - 3, 75
+    fill(sx0, sy0, sx1, sy1, CYAN)
+    fill(sx0, sy1 - 7, sx1, sy1 - 7, GREEN)         # grass
+    fill(sx0, sy1 - 6, sx1, sy1, YELLOW)            # sand
+    fill(sx0, sy1 - 5, sx1, sy1 - 5, ORANGE)
+    # skyline
+    for x, h in ((2, 7), (3, 7), (4, 10), (5, 10), (6, 5), (7, 12), (8, 12), (9, 8),
+                 (10, 8), (11, 6), (16, 9), (17, 9), (18, 4)):
+        fill(x, sy1 - 7 - h, x, sy1 - 8, WHITE)
+    # a cloud
+    fill(3, 23, 7, 24, WHITE)
+    fill(4, 22, 6, 22, WHITE)
+    # pipes, top and bottom, with their lips
+    px0, px1 = 13, 16
+    fill(px0, sy0, px1, 31, GREEN)
+    fill(px0 - 1, 29, px1 + 1, 32, GREEN)
+    fill(px0 - 1, 32, px1 + 1, 32, BLACK)
+    fill(px0 - 1, 47, px1 + 1, 50, GREEN)
+    fill(px0 - 1, 47, px1 + 1, 47, BLACK)
+    fill(px0, 50, px1, sy1 - 8, GREEN)
+    fill(px0, sy0, px0, 28, WHITE)
+    fill(px0, 51, px0, sy1 - 8, WHITE)
+    fill(px1 + 1, sy0, px1 + 1, 28, BLACK)
+    fill(px1 + 1, 51, px1 + 1, sy1 - 8, BLACK)
+    # the bird
+    for y, (a, b) in zip(range(37, 44), ((6, 8), (5, 9), (4, 9), (4, 9), (4, 9), (5, 8),
+                                         (6, 7))):
+        fill(a, y, b, y, YELLOW)
+    fill(8, 38, 9, 39, WHITE)                       # eye
+    fill(9, 39, 9, 39, BLACK)
+    fill(10, 40, 11, 41, ORANGE)                    # beak
+    fill(9, 41, 9, 41, ORANGE)
+    fill(4, 40, 6, 41, WHITE)                       # wing
+    # score
+    for y, (a, b) in zip(range(14, 19), ((9, 11), (11, 11), (10, 11), (11, 11), (9, 11))):
+        fill(a, y, b, y, WHITE)
+    # home button
+    fill(9, 79, 12, 79, GREY)
+    fill(9, 85, 12, 85, GREY)
+    fill(8, 80, 8, 84, GREY)
+    fill(13, 80, 13, 84, GREY)
+
+    sc = 3                                          # one hires pixel = 3 x 3
+    border, bw = LBLUE, 24
+    pw, ph = 2 * sc, sc
+    iw = 2 * W * sc + 2 * 60
+    ih = H * ph + 40 + 44
+    svg = Svg(iw + 2 * bw, ih + 2 * bw, "A smartphone, as a C64 would draw it", crisp=True)
+    svg.rect(0, 0, iw + 2 * bw, ih + 2 * bw, hexrgb(border))
+    svg.rect(bw, bw, iw, ih, hexrgb(BLUE))
+    ox, oy = bw + 60, bw + 24
+    for yy in range(H):
+        for xx in range(W):
+            if px[yy][xx] is not None:
+                svg.rect(ox + xx * pw, oy + yy * ph, pw, ph, hexrgb(px[yy][xx]))
+    ty = oy + H * ph + 30
+    svg.text(bw + 8, ty, "READY.", 16, hexrgb(LBLUE), mono=True, weight=700)
+    svg.rect(bw + 8, ty + 8, 10, 14, hexrgb(LBLUE))
+    svg.save(os.path.join(out, "flappy-phone.svg"))
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
@@ -1797,6 +1957,12 @@ def main():
         fig_performance(profile, args.out)
     else:
         print("no", prof_path, "(make flappy-profile): performance figure skipped")
+    mem_path = os.path.join(args.out, "flappy-memory.json")
+    if os.path.exists(mem_path):
+        fig_memory(json.load(open(mem_path)), args.out)
+    else:
+        print("no", mem_path, "(make flappy-memory): memory figure skipped")
+    fig_phone(args.out)
     fig_flight(names, args.out)
     fig_fine_scroll(names, chars, args.out)
     fig_coarse_scroll(names, chars, args.out)

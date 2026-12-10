@@ -583,19 +583,72 @@ and the band of colour on the screen is the time it took, a raster line per 63 c
 
 ### Memory
 
-| Address | What |
-|---|---|
-| `$0801` | BASIC line `SYS 2061` |
-| `$080D-$166B` | code (the game, then the sound) |
-| `$166C-$2524` | data: texts, tables, stages, digits, characters, skyline, sprite frames, sound effects, the music (about 2,300 bytes of patterns) |
-| `$2525-$2589` | variables |
-| `$3000-$307F` | bird frames, copied here at start |
-| `$3080-$30BF` | score sprite, drawn by `render_score` |
-| `$30C0-$317F` | cloud frames, copied here at start |
-| `$3800-$3B7F` | charset: 64 characters from the ROM, 8 for the pipes and the ground, 40 for the skyline |
-| `$FB-$FE` | zero page pointers for `print` (main loop) |
-| `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs |
-| `$24-$29` | zero page pointers for the song, the pattern row and the sound effect (IRQ) |
+How big is the game, and how much of the C64 does it take?
+
+![Above, the 7,462 bytes of build/flappy.prg part by part: code 3,679 bytes (49 %), of which the game 3,167 and the music player 512; data 3,769 bytes (51 %), of which the music 2,442, the skyline and the clouds 512, the sound effects 197, the bird, pipes, ground and score digits 280, the texts 244, other tables 94. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 9,865 bytes used (15 %), 34,166 bytes of RAM still free.](images/flappy-memory.svg)
+
+**How it is measured.** `make flappy` asks ca65 and ld65 for a debug file
+(`build/flappy.dbg`, `-g` and `--dbgfile`; the program does not change by a byte): it tells, for
+every byte of the program, the source file and the line it comes from. `make flappy-memory` runs
+`tools/flappy_memory.py`, which adds the bytes up by part (code by source file, data by file and
+by label), prints the table and writes `docs/images/flappy-memory.json` for the figure. So the
+numbers follow the code, step after step.
+
+**The file: 7,462 bytes**, 30 blocks of the 664 on a 1541 disk.
+
+| Part | Bytes | Share |
+|---|---|---|
+| BASIC line `SYS 2061` and load address | 14 | 0.2 % |
+| game code (`flappy.s`) | 3,167 | 42.4 % |
+| music and effects player (`sound.s`) | 512 | 6.9 % |
+| music: three songs (`songs.s`) | 2,442 | 32.7 % |
+| skyline and clouds (`scenery.s`) | 512 | 6.9 % |
+| bird, pipes, ground, score digits | 280 | 3.8 % |
+| texts and their tables | 244 | 3.3 % |
+| sound effects and note table (`sound.s`) | 197 | 2.6 % |
+| other tables: stages, rows, clouds | 94 | 1.3 % |
+
+- **A third of the game is music.** The 24 patterns are stored as they are, 96 bytes each, in
+  the tracker's format: simple to play and to edit, not compact. A packed format (only the rows
+  that change something) could make them much smaller, if room were ever needed.
+- **The graphics are tiny**, because the C64 does much of the work: the letters come from the
+  character ROM, a whole pipe is 6 characters repeated, the ground 2, the skyline is one tile of
+  40 characters repeated five times, and a cloud is a hires sprite shown at double size.
+- **The code is half.** The biggest routine is `shift_playfield`, 400 bytes: 21 copies of the
+  same loop, one per row, each with the row's addresses written in, so there is no pointer to
+  update and the copy keeps ahead of the beam (see *Racing the beam*): speed paid with memory,
+  the classic trade.
+
+**While it runs.** The game uses more memory than the file: the screen, the variables, the
+sprite frames and the charset are built at start and never loaded.
+
+| Address | What | Bytes |
+|---|---|---|
+| `$0000-$03FF` | zero page, stack, KERNAL and BASIC work area | 1,024 |
+| `$0400-$07FF` | screen (40 × 25) and sprite pointers | 1,024 |
+| `$0801-$080C` | BASIC line `SYS 2061` | 12 |
+| `$080D-$166B` | code (the game, then the sound) | 3,679 |
+| `$166C-$2524` | data: music, effects, texts, tables, skyline, cloud and bird frames, characters | 3,769 |
+| `$2525-$2589` | variables | 101 |
+| `$3000-$307F` | bird frames, copied here at start | 128 |
+| `$3080-$30BF` | score sprite, drawn by `render_score` | 64 |
+| `$30C0-$317F` | cloud frames, copied here at start | 192 |
+| `$3800-$3B7F` | charset: 64 characters from the ROM, 8 for the pipes and the ground, 40 for the skyline | 896 |
+| `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs | |
+| `$24-$29` | zero page pointers for the song, the pattern row and the sound effect (IRQ) | |
+| `$FB-$FE` | zero page pointers for `print` (main loop) | |
+
+Some data is there twice: the bird and cloud frames are in the program and in their copy at
+`$3000`, because the VIC-II sees memory in 16 KB banks and a sprite frame must sit at a multiple of
+64 bytes in its bank, so the program copies them where it wants them. The cost is 320 bytes;
+the gain is a program that can grow without moving anything.
+
+**What is left.** 9,865 bytes are the game's, 15 % of the 64 KB. Free RAM: 34,166 bytes, in four
+places: `$258A-$2FFF` (2.6 KB, where the program can grow without moving the sprites), `$3180-$37FF`,
+`$3B80-$9FFF` (25 KB) and `$C000-$CFFF` (4 KB). And that is without touching the 20 KB of RAM
+under the BASIC and KERNAL ROMs, that a game could switch in. There is room for many more songs,
+levels and pictures before memory becomes a problem; the CPU time (see *Performance*) will run
+out long before.
 
 ### Controls
 
@@ -656,3 +709,30 @@ that is what makes a held button flap once.
    not cut holes in the pipes, best scores that survive a reset (saved to disk).
 2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
    and compose new tunes there.
+
+## One more little thing…
+
+Who said that a bit of healthy fun needs a modern device, a few gigabytes of operating system
+and a program of a few megabytes? The original game, in 2013 and 2014, for comparison:
+
+| | The original | FLAP 64 |
+|---|---|---|
+| Size | 2.6 MB (version 1.2, February 2014) | 7,462 bytes, about 350 times less |
+| On 1541 disks | about 16 disks | 30 blocks: 22 copies on one disk |
+| In C64 memories | about 40 whole C64s, 64 KB each | 15 % of one |
+| Written in | two or three days | six steps, and a lot of fun |
+| Downloads | about 50 million | one, from a Kung Fu Flash |
+| Advertising | about $50,000 a day | none: free admission, like the museum |
+| Withdrawn | February 2014, by its author: too addictive | never: if it gets too addictive, there is a power switch on the right side |
+| Phones with it installed | offered online for thousands of dollars after it was withdrawn | a breadbin, a joystick, and a tape of patience |
+
+Same bird, same pipes, same rage after the first pipe. The fun was never in the megabytes.
+
+![A smartphone as a Commodore 64 would draw it: chunky multicolour pixels, a light blue border, a dark blue screen and, on the phone, the bird between two green pipes in front of a white skyline. Below, READY. and the cursor.](images/flappy-phone.svg)
+
+Sources for the original's numbers: [Wikipedia](https://en.wikipedia.org/wiki/Flappy_Bird)
+(written in two to three days, removed in February 2014),
+[NPR](https://www.npr.org/sections/alltechconsidered/2014/02/08/273662615/creator-of-runaway-mobile-hit-flappy-bird-taking-game-down)
+(50 million downloads, $50,000 a day),
+[PBS NewsHour](https://www.pbs.org/newshour/economy/creator-popular-flappy-bird-discontinues-game)
+(the phones on sale), and a copy of the store page of version 1.2 for its size.

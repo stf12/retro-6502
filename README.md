@@ -234,6 +234,7 @@ skyline at half speed and clouds passing behind the pipes).
 | Tasks → *C64 · flappy: demo in VICE (plays by itself)* | `make flappy-demo-run` | builds `build/flappy-demo.prg` and opens it |
 | Tasks → *C64 · flappy: build the music as a SID file* | `make flappy-sid` | builds `build/flappy.sid`, the music for any SID player |
 | Tasks → *C64 · flappy: measure the performance* | `make flappy-profile` | runs the demo in py65 and shows where the CPU time goes |
+| Tasks → *C64 · flappy: measure the memory* | `make flappy-memory` | shows how many bytes each part takes and how much RAM is free |
 
 Choose the level on the title screen with the joystick (up / down) or
 `1` `2` `3`. Flap with fire (or up) on a joystick in port 2, or with
@@ -248,8 +249,8 @@ coarse scrolling racing the beam, multicolour characters and sprites,
 collisions read from screen memory, parallax with soft-scrolled
 characters and sprites behind the pipes, a BCD score drawn into a sprite,
 a music player and sound effects on the SID, reading joystick and
-keyboard straight from the CIA, the levels, and the performance measured
-cycle by cycle):
+keyboard straight from the CIA, the levels, the performance measured
+cycle by cycle, and the memory byte by byte):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 

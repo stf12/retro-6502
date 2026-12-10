@@ -1,0 +1,175 @@
+{
+ "file_size": 7462,
+ "parts": [
+  {
+   "key": "header",
+   "label": "BASIC line SYS 2061 and load address",
+   "group": "header",
+   "bytes": 14
+  },
+  {
+   "key": "game",
+   "label": "game code (flappy.s)",
+   "group": "code",
+   "bytes": 3167
+  },
+  {
+   "key": "player",
+   "label": "music and effects player (sound.s)",
+   "group": "code",
+   "bytes": 512
+  },
+  {
+   "key": "music",
+   "label": "music: 3 songs (songs.s)",
+   "group": "data",
+   "bytes": 2442
+  },
+  {
+   "key": "effects",
+   "label": "sound effects and note table (sound.s)",
+   "group": "data",
+   "bytes": 197
+  },
+  {
+   "key": "scenery",
+   "label": "skyline and clouds (scenery.s)",
+   "group": "data",
+   "bytes": 512
+  },
+  {
+   "key": "graphics",
+   "label": "bird, pipes, ground, score digits",
+   "group": "data",
+   "bytes": 280
+  },
+  {
+   "key": "texts",
+   "label": "texts and their tables",
+   "group": "data",
+   "bytes": 244
+  },
+  {
+   "key": "tables",
+   "label": "other tables: stages, rows, clouds",
+   "group": "data",
+   "bytes": 94
+  }
+ ],
+ "variables": 101,
+ "ram": [
+  {
+   "start": 0,
+   "end": 1024,
+   "name": "zero page, stack, KERNAL and BASIC work area",
+   "kind": "system"
+  },
+  {
+   "start": 1024,
+   "end": 2048,
+   "name": "screen (40 x 25) and sprite pointers",
+   "kind": "built"
+  },
+  {
+   "start": 2049,
+   "end": 2061,
+   "name": "BASIC line",
+   "kind": "file"
+  },
+  {
+   "start": 2061,
+   "end": 5740,
+   "name": "code",
+   "kind": "file"
+  },
+  {
+   "start": 5740,
+   "end": 9509,
+   "name": "data",
+   "kind": "file"
+  },
+  {
+   "start": 9509,
+   "end": 9610,
+   "name": "variables",
+   "kind": "built"
+  },
+  {
+   "start": 12288,
+   "end": 12672,
+   "name": "sprite frames (6)",
+   "kind": "built"
+  },
+  {
+   "start": 14336,
+   "end": 15232,
+   "name": "charset (112 characters)",
+   "kind": "built"
+  },
+  {
+   "start": 40960,
+   "end": 49152,
+   "name": "BASIC ROM",
+   "kind": "rom"
+  },
+  {
+   "start": 53248,
+   "end": 57344,
+   "name": "I/O: VIC-II, SID, colour RAM, CIA",
+   "kind": "io"
+  },
+  {
+   "start": 57344,
+   "end": 65536,
+   "name": "KERNAL ROM",
+   "kind": "rom"
+  }
+ ],
+ "free": [
+  {
+   "start": 9610,
+   "end": 12288
+  },
+  {
+   "start": 12672,
+   "end": 14336
+  },
+  {
+   "start": 15232,
+   "end": 40960
+  },
+  {
+   "start": 49152,
+   "end": 53248
+  }
+ ],
+ "used": 9865,
+ "free_total": 34166,
+ "zero_page": [
+  [
+   34,
+   35
+  ],
+  [
+   36,
+   37
+  ],
+  [
+   38,
+   39
+  ],
+  [
+   40,
+   41
+  ],
+  [
+   251,
+   252
+  ],
+  [
+   253,
+   254
+  ]
+ ],
+ "blocks": 30
+}
