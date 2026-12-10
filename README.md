@@ -223,8 +223,9 @@ A Flappy Bird style game for the C64 (PAL), written step by step.
 Done so far: the bird (step 1: gravity, flaps, death on the ground), the
 pipes (step 2: smooth scrolling, random gaps), the game (step 3:
 collisions, score in a sprite, best score), the sound (step 4: three
-original tunes in the SID tracker's format, sound effects) and the levels
-(step 5: Beginner, Normal, Champion).
+original tunes in the SID tracker's format, sound effects), the levels
+(step 5: Beginner, Normal, Champion) and the parallax (step 6: a city
+skyline at half speed and clouds passing behind the pipes).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -240,11 +241,12 @@ Choose the level on the title screen with the joystick (up / down) or
 BASIC. On the real machine, copy `build/flappy.prg`
 to the Kung Fu Flash SD card and pick it from the menu.
 
-![Flappy: the bird flying between scrolling pipes over grass and sand, the score at the top](docs/images/flappy.png)
+![Flappy: the bird flying between scrolling pipes, in front of a city skyline and under clouds, over grass and sand, the score at the top](docs/images/flappy.png)
 
 How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
 coarse scrolling racing the beam, multicolour characters and sprites,
-collisions read from screen memory, a BCD score drawn into a sprite,
+collisions read from screen memory, parallax with soft-scrolled
+characters and sprites behind the pipes, a BCD score drawn into a sprite,
 a music player and sound effects on the SID, reading joystick and
 keyboard straight from the CIA, the levels, and the performance measured
 cycle by cycle):

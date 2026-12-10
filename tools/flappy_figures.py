@@ -77,6 +77,27 @@ def read_stages(path):
     return out
 
 
+def read_scenery(path):
+    """scenery.s: the skyline's 40 characters and the 3 cloud sprites."""
+    lines = open(path, encoding="utf-8").read().splitlines()
+
+    def table(label):
+        i = lines.index(label) + 1
+        out = []
+        while i < len(lines) and (lines[i].strip().startswith(".byte")
+                                  or lines[i].strip().startswith(";")):
+            t = lines[i].partition(";")[0].strip()
+            if t.startswith(".byte"):
+                out += [int(v.strip().lstrip("$"), 16) for v in t[5:].split(",")]
+            i += 1
+        return out
+
+    sky = table("skyline_chars:")
+    clouds = table("cloud_frames:")
+    return [sky[k * 8:k * 8 + 8] for k in range(40)], [clouds[k * 64:k * 64 + 63]
+                                                     for k in range(3)]
+
+
 def read_font(path):
     """score_font: 11 glyphs (0-9, blank) of 8 bytes."""
     lines = open(path, encoding="utf-8").read().splitlines()
@@ -236,7 +257,7 @@ class Svg:
 
 # Multicolour characters: bit pairs -> colour (the colour RAM gives %11).
 def char_colours(names, colour_ram):
-    return {0: names["C_SKY"], 1: names["C_LGREEN"], 2: names["C_GREEN"],
+    return {0: names["C_SKY"], 1: names["C_SHINE"], 2: names["C_GREEN"],
             3: colour_ram & 7}
 
 
@@ -316,7 +337,7 @@ def fig_charset(names, chars, out):
 
     y = 510
     swatch(svg, 30, y, names["C_SKY"], "%00", "$D021 background (sky)")
-    swatch(svg, 200, y, names["C_LGREEN"], "%01", "$D022 light green")
+    swatch(svg, 200, y, names["C_SHINE"], "%01", "$D022 white (shine)")
     swatch(svg, 350, y, names["C_GREEN"], "%10", "$D023 green")
     swatch(svg, 480, y, names["C_PIPE"] & 7, "%11", "colour RAM: 8 = MC + black")
     svg.save(os.path.join(out, "flappy-charset.svg"))
@@ -726,15 +747,20 @@ def fig_beam_race(names, out):
     return done, beam, total
 
 
-def fig_frame_budget(names, total, out):
-    """Cycles per frame over 8 frames."""
-    other = 600                 # bird, controls, collisions: measured in the py65 simulator
-    shift_frame = 110 + total + 21 * 8 + 150 + other
+def fig_frame_budget(names, total, out, profile=None):
+    """Cycles per frame over 8 frames (measured means when the profile exists)."""
+    if profile:
+        p = profile["champion"]
+        coarse_c = p["coarse"]["total"]["mean"]
+        rot_c = p["rotation"]["total"]["mean"]
+        fine_c = p["fine"]["total"]["mean"]
+    else:
+        coarse_c, rot_c, fine_c = 110 + total + 21 * 8 + 750, 6300, 1000
     budget = LINES * CYCLES
     svg = Svg(680, 300, "Cycles per frame")
     svg.text(30, 30, "CPU time per frame while flying", 15, INK, weight=500)
-    svg.text(30, 48, f"A PAL frame has {budget:,} cycles. One frame in four does the "
-                     "coarse scroll.", 12)
+    svg.text(30, 48, f"A PAL frame has {budget:,} cycles. Every 4 frames: a coarse "
+                     "scroll, two skyline rotations, one light frame.", 12)
     x0, y0, pw, ph = 90, 70, 540, 170
     sy = ph / budget
     svg.rect(x0, y0, pw, ph, "none", FAINT, 0.6)
@@ -751,17 +777,21 @@ def fig_frame_budget(names, total, out):
         coarse = xs < 0
         if coarse:
             xs += 8
-        v = shift_frame if coarse else other
+        if coarse:
+            v, col = coarse_c, ACCENT
+        elif xs & 3 == 0:
+            v, col = rot_c, "#7F77DD"
+        else:
+            v, col = fine_c, GREEN
         x = x0 + f * bw + 12
-        svg.rect(x, y0 + ph - v * sy, bw - 24, max(v * sy, 1.5),
-                 ACCENT if coarse else GREEN, rx=2)
-        shown = round(v, -3) if v > 5000 else v
+        svg.rect(x, y0 + ph - v * sy, bw - 24, max(v * sy, 1.5), col, rx=2)
+        shown = round(v, -2)
         svg.text(x + (bw - 24) / 2, y0 + ph - v * sy - 6, f"~{shown:,}", 10, INK, "middle")
         svg.text(x + (bw - 24) / 2, y0 + ph + 16, f"$D016={xs}", 10, TEXT, "middle", mono=True)
-    svg.rect(x0, y0 + ph + 30, 14, 14, ACCENT, rx=2)
-    svg.text(x0 + 20, y0 + ph + 41, "coarse scroll + bird", 11, INK)
-    svg.rect(x0 + 180, y0 + ph + 30, 14, 14, GREEN, rx=2)
-    svg.text(x0 + 200, y0 + ph + 41, "fine scroll + bird + collision test", 11, INK)
+    for k, (col, lab) in enumerate(((ACCENT, "coarse scroll"), ("#7F77DD", "skyline rotation"),
+                                    (GREEN, "neither"))):
+        svg.rect(x0 + k * 170, y0 + ph + 30, 14, 14, col, rx=2)
+        svg.text(x0 + k * 170 + 20, y0 + ph + 41, lab, 11, INK)
     svg.save(os.path.join(out, "flappy-frame-budget.svg"))
 
 
@@ -819,7 +849,7 @@ def fig_flight(names, out):
     svg.rect(x0, y0, pw, ph, hexrgb(names["C_SKY"]), None)
     gy = Y(names["GROUND_Y"])
     svg.rect(x0, gy, pw, y0 + ph - gy, hexrgb(names["C_YELLOW"]))
-    svg.rect(x0, gy, pw, 4, hexrgb(names["C_LGREEN"]))
+    svg.rect(x0, gy, pw, 4, hexrgb(names["C_GREEN"]))
     svg.line(x0, Y(names["Y_TOP"]), x0 + pw, Y(names["Y_TOP"]), "#ffffff", 1, "4 3")
     svg.text(x0 + pw - 4, Y(names["Y_TOP"]) - 4, f"Y_TOP = {names['Y_TOP']}", 10, INK, "end")
     svg.text(x0 + pw - 4, gy - 4, f"ground: sprite Y {names['GROUND_Y']}", 10, INK, "end")
@@ -864,18 +894,20 @@ def fig_flight(names, out):
 def fig_screen(names, out):
     c = 11
     x0, y0 = 100, 84
-    svg = Svg(680, y0 + 25 * c + 110, "Screen layout")
+    svg = Svg(680, y0 + 25 * c + 128, "Screen layout")
     svg.text(30, 30, "The screen: 40 × 25 characters", 15, INK, weight=500)
-    svg.text(30, 48, "Sky, pipes and texts in rows 0-20 (scrolled); grass and sand in "
-                     "rows 21-24 (never copied); bird and score are sprites.", 12)
+    svg.text(30, 48, "Rows 0-20 scroll (16-20 with the skyline); grass and sand never "
+                     "copied; bird, score and clouds are sprites.", 12)
     bd = 14
     svg.rect(x0 - bd, y0 - bd, 40 * c + 2 * bd, 25 * c + 2 * bd, hexrgb(0))
     for r in range(25):
         for col in range(40):
-            if r < names["GROUND_ROW"]:
+            if r < names["BAND_ROW"]:
                 fill = names["C_SKY"]
+            elif r < names["GROUND_ROW"]:
+                fill = names["C_SHINE"]
             elif r == names["GROUND_ROW"]:
-                fill = names["C_LGREEN"]
+                fill = names["C_GREEN"]
             else:
                 fill = names["C_YELLOW"]
             svg.rect(x0 + col * c, y0 + r * c, c, c, hexrgb(fill))
@@ -898,6 +930,13 @@ def fig_screen(names, out):
     by = y0 + (names["Y_START"] - 50) / 8 * c
     svg.rect(bx, by, 24 / 8 * c, 18 / 8 * c, hexrgb(names["C_YELLOW"]), INK, 1, 3)
     svg.text(bx + 24 / 8 * c + 4, by + 12, "bird (sprite 0)", 10, INK, weight=600)
+    for cx, cy in ((40, 58), (250, 52)):                 # two of the clouds
+        x = x0 + (cx - 24) / 8 * c
+        y = y0 + (cy - 50) / 8 * c
+        svg.rect(x, y, 48 / 8 * c, 30 / 8 * c, "#ffffff", TEXT, 0.6, 8,
+                 extra=' stroke-dasharray="3 2"')
+    svg.text(x0 + (250 - 24) / 8 * c - 4, y0 + (52 - 50) / 8 * c + 30 / 8 * c + 12,
+             "clouds: sprites 3-5, behind", 10, INK, weight=600)
     sx = x0 + (names["SCORE_X"] - 24) / 8 * c
     sy = y0 + (names["SCORE_Y"] - 50) / 8 * c
     svg.rect(sx + 2, sy + 2, 48 / 8 * c, 16 / 8 * c, hexrgb(0), rx=2)
@@ -919,7 +958,8 @@ def fig_screen(names, out):
         if b:
             svg.text(xr + 10, (ya + yb) / 2 + 14, b, 10)
 
-    brace(0, names["GROUND_ROW"] - 1, "rows 0-20", "shift_playfield")
+    brace(0, names["BAND_ROW"] - 1, "rows 0-15", "sky, pipes")
+    brace(names["BAND_ROW"], names["GROUND_ROW"] - 1, "rows 16-20", "skyline (flying)")
     brace(names["GROUND_ROW"], names["GROUND_ROW"], "grass (MC)")
     brace(names["GROUND_ROW"] + 1, 24, "sand (hires)")
     yb = y0 + 25 * c + bd + 22
@@ -927,6 +967,8 @@ def fig_screen(names, out):
     svg.text(x0 + 18, yb, "columns 0 and 39: under the border in 38 column mode", 11)
     svg.text(x0 + 300, yb, f"game over: rows {names['MSG_ROW']}, {names['MSG_ROW'] + 2}, "
              f"{names['MSG_ROW'] + 4}", 11)
+    svg.text(x0, yb + 56, "The menu and its hints are on the title screen only; the skyline "
+             "is drawn when the game starts.", 11)
     svg.text(x0, yb + 20, f"Sprite Y: row 0 starts at 50, the grass at GROUND_Y = "
              f"{names['GROUND_Y']}; the bird dies at Y_DEAD = {names['Y_DEAD']}.", 11)
     svg.text(x0, yb + 38, "Screen at $0400, colour RAM at $D800, charset at $3800, "
@@ -1432,8 +1474,8 @@ def fig_levels(names, st, out):
             svg.rect(x, y0, 3 * cw, top * c, hexrgb(names["C_GREEN"]))
             svg.rect(x, y0 + (top + g) * c, 3 * cw, (rows - top - g) * c,
                      hexrgb(names["C_GREEN"]))
-            svg.rect(x - 0.5, y0 + (top - 1) * c, 3 * cw + 1, c, hexrgb(names["C_LGREEN"]))
-            svg.rect(x - 0.5, y0 + (top + g) * c, 3 * cw + 1, c, hexrgb(names["C_LGREEN"]))
+            svg.rect(x - 0.5, y0 + (top - 1) * c, 3 * cw + 1, c, "#2C2C2A")
+            svg.rect(x - 0.5, y0 + (top + g) * c, 3 * cw + 1, c, "#2C2C2A")
         # gap height
         gx = x0 + (1 + 3) * cw + 4
         svg.line(gx, y0 + top1 * c, gx, y0 + (top1 + g) * c, INK, 1)
@@ -1480,26 +1522,28 @@ def fig_levels(names, st, out):
 
 # --- performance ----------------------------------------------------------------
 
-PERF_COL = {"irq": "#888780", "scroll": ACCENT, "game": GREEN, "sound": "#BA7517",
-            "demo": "#D3D1C7"}
-PERF_NAME = {"irq": "interrupt", "scroll": "scrolling", "game": "game",
-             "sound": "music and effects", "demo": "demo pilot"}
+PERF_COL = {"irq": "#888780", "scroll": ACCENT, "parallax": "#7F77DD", "game": GREEN,
+            "sound": "#BA7517", "demo": "#D3D1C7"}
+PERF_NAME = {"irq": "interrupt", "scroll": "scrolling", "parallax": "parallax",
+             "game": "game", "sound": "music and effects", "demo": "demo pilot"}
 
 
 def fig_performance(profile, out):
     """Where the CPU time goes, from tools/flappy_profile.py's summary."""
     p = profile["champion"]
     budget = p["frame_cycles"]
-    svg = Svg(680, 560, "Where the 6502's time goes")
+    svg = Svg(680, 610, "Where the 6502's time goes")
     svg.text(30, 30, "Where the 6502's time goes (Champion, measured)", 15, INK, weight=500)
     svg.text(30, 48, f"A PAL frame: {budget:,} cycles = 312 raster lines of 63. "
                      "Bars: the mean of each kind of frame while flying.", 12)
     x0, w = 200, 440
     sx = w / budget
-    cats = ["irq", "scroll", "game", "sound", "demo"]
+    cats = [c for c in PERF_COL if c in p["share"]]
     rows = [("coarse", "coarse scroll", "1 frame in 4"),
-            ("fine_music_row", "fine scroll + music row", "about 1 in 6"),
-            ("fine", "fine scroll only", "the others")]
+            ("rotation", "skyline rotation", "2 frames in 4"),
+            ("fine_music_row", "fine scroll + music row", "a few"),
+            ("fine", "fine scroll only", "1 frame in 4")]
+    rows = [r for r in rows if r[0] in p and p[r[0]]["total"]["mean"] > 0]
     y = 80
     for key, label, sub in rows:
         st = p[key]
@@ -1553,8 +1597,9 @@ def fig_performance(profile, out):
     svg.rect(x, y, 30 + W - x, 30, "#F1EFE8", FAINT, 0.5)
     svg.text((x + 30 + W) / 2, y + 19, f"free: {100 - busy:.0f} %, the main loop waiting", 11,
              TEXT, "middle")
-    svg.text(30, y + 48, f"scrolling {share['scroll']:.0f} %, game {share['game']:.0f} %, "
-             f"music and effects {share['sound']:.1f} %, interrupt and demo pilot "
+    svg.text(30, y + 48, f"scrolling {share['scroll']:.0f} %, parallax "
+             f"{share.get('parallax', 0):.0f} %, game {share['game']:.0f} %, music and effects "
+             f"{share['sound']:.1f} %, interrupt and demo pilot "
              f"{share['irq'] + share['demo']:.1f} %", 11, INK)
     # top routines
     y += 82
@@ -1566,9 +1611,144 @@ def fig_performance(profile, out):
         svg.text(30, yy + 12, r, 11, INK, mono=True)
         svg.rect(170, yy + 2, 4.4 * pct, 14,
                  PERF_COL[{"shift_playfield": "scroll", "next_column": "scroll",
-                           "autopilot": "demo", "frame": "irq"}.get(r, "game")], rx=2)
+                           "rotate_skyline": "parallax", "move_clouds": "parallax",
+                           "band_column": "parallax", "autopilot": "demo",
+                           "frame": "irq"}.get(r, "game")], rx=2)
         svg.text(176 + 4.4 * pct, yy + 13, f"{pct:.1f} %", 10, INK)
     svg.save(os.path.join(out, "flappy-performance.svg"))
+
+
+# --- parallax ---------------------------------------------------------------------
+
+
+def fig_parallax(names, sky, clouds, out):
+    """The layers, their speeds, and frame by frame."""
+    svg = Svg(680, 560, "Parallax: four layers, four speeds")
+    svg.text(30, 30, "Parallax: four layers at four speeds", 15, INK, weight=500)
+    svg.text(30, 48, "How far each layer moves in one second (50 frames), and how.", 12)
+    layers = [
+        ("pipes", "2 px per frame, 100 px/s", "fine scroll + coarse scroll", 100, names["C_GREEN"]),
+        ("ground", "2 px per frame, 100 px/s", "fine scroll only: all columns alike", 100,
+         names["C_YELLOW"]),
+        ("skyline", "1 px per frame, 50 px/s", "its characters rotated back 2 px every "
+         "other frame", 50, names["C_SHINE"]),
+        ("clouds", "0.5 px per frame, 25 px/s", "sprites behind the characters, X - 1 "
+         "every other frame", 25, names["C_WHITE"]),
+    ]
+    y = 74
+    for name, speed, how, px, col in layers:
+        svg.text(30, y + 14, name, 13, INK, weight=500)
+        svg.text(30, y + 29, speed, 10)
+        svg.rect(190, y + 4, 3 * px, 18, hexrgb(col), INK, 1, 3)
+        svg.line(190 + 3 * px, y + 13, 186, y + 13, INK, 1.2, arrow="a")
+        svg.text(190 + 3 * px + 8, y + 17, how, 10, TEXT)
+        y += 44
+    # frame by frame
+    y += 16
+    svg.text(30, y, "Frame by frame (SPEED = 2): the skyline is rotated on the frames "
+                    "without a coarse scroll", 13, INK, weight=500)
+    y += 16
+    hdr = ["frame", "$D016", "coarse scroll", "pipes, ground", "skyline rotated",
+           "skyline moves", "clouds move"]
+    cw, x0 = 62, 150
+    xs = 0
+    for k, h in enumerate(hdr):
+        yy = y + 14 + k * 24
+        svg.text(30, yy + 14, h, 11, INK, weight=500 if k == 0 else None)
+    for f in range(8):
+        xs -= 2
+        coarse = xs < 0
+        if coarse:
+            xs += 8
+        rot = xs & 3 == 0
+        vals = [str(f + 1), str(xs), "yes" if coarse else "", "−2", "+2" if rot else "",
+                "0" if rot else "−2", "−1" if f % 2 else "0"]
+        for k, v in enumerate(vals):
+            yy = y + 14 + k * 24
+            fill = "#ffffff"
+            if k == 2 and coarse:
+                fill = ACCENT_BG
+            if k == 4 and rot:
+                fill = GREEN_BG
+            svg.rect(x0 + f * cw, yy, cw - 4, 20, fill, FAINT, 0.8, 3)
+            svg.text(x0 + f * cw + (cw - 4) / 2, yy + 14, v, 11, INK, "middle",
+                     600 if k == 0 else None, mono=k > 0)
+    y += 14 + 7 * 24 + 18
+    svg.text(30, y, "Over 4 frames: pipes −8 px, skyline −4 px, clouds −2 px. The "
+             "rotations never fall on a coarse scroll frame,", 11)
+    svg.text(30, y + 16, "so the slowest frame does not get slower: about 5,200 "
+             "cycles for a rotation, 13,700 for a coarse scroll.", 11)
+    # a cloud, next to its row, on a patch of sky
+    cx, cy = 610, 196
+    svg.rect(cx - 4, cy - 4, 24 * 2 + 8, 18 * 2 + 8, hexrgb(names["C_SKY"]), rx=4)
+    for r in range(18):
+        for b in range(24):
+            byte = clouds[0][r * 3 + b // 8]
+            if byte >> (7 - b % 8) & 1:
+                svg.rect(cx + b * 2, cy + r * 2, 2.2, 2.2, "#ffffff")
+    svg.save(os.path.join(out, "flappy-parallax.svg"))
+
+
+def fig_skyline(names, sky, out):
+    """The skyline tile, and how a line is rotated."""
+    svg = Svg(680, 470, "The skyline tile and its rotation")
+    svg.text(30, 30, "The skyline: 40 characters, rotated a pixel at a time", 15, INK,
+             weight=500)
+    svg.text(30, 48, "8 characters × 5 rows (screen rows 16-20), repeated every 8 "
+                     "columns. Numbers: screen codes.", 12)
+    colours = char_colours(names, names["C_PIPE"])
+    pw, ph = 10, 5
+    x0, y0 = 60, 70
+    for br in range(5):
+        for ch in range(8):
+            draw_mc_char(svg, x0 + ch * 4 * pw, y0 + br * 8 * ph, sky[br * 8 + ch], colours,
+                         pw, ph, grid=False)
+            svg.rect(x0 + ch * 4 * pw, y0 + br * 8 * ph, 4 * pw, 8 * ph, "none", INK, 0.5,
+                     extra=' stroke-dasharray="2 2"')
+            svg.text(x0 + ch * 4 * pw + 2 * pw, y0 + br * 8 * ph + 8 * ph - 4,
+                     names["CH_SKY0"] + br * 8 + ch, 9, INK, "middle", 600)
+        svg.text(x0 - 8, y0 + br * 8 * ph + 4 * ph + 4, f"row {names['BAND_ROW'] + br}", 10,
+                 TEXT, "end", mono=True)
+    svg.rect(x0, y0, 32 * pw, 40 * ph, "none", INK, 1)
+    tx = x0 + 32 * pw + 20
+    for k, t in enumerate(["%01 white: buildings (and", "the pipes' shine, the grass)",
+                           "%00 sky: the windows", "%10 green: the bushes",
+                           "%11 black: their rim",
+                           "", "The same colours as the pipes:",
+                           "the colour RAM stays the same", "in every cell, as before."]):
+        svg.text(tx, y0 + 14 + k * 16, t, 11, INK if k < 5 else TEXT)
+    # one line, rotated
+    y = y0 + 5 * 8 * ph + 40
+    svg.text(30, y, "One line (row 19, line 6): 8 bytes = 32 multicolour pixels, rotated "
+                    "right by one pixel", 13, INK, weight=500)
+    line = 6                                        # row 19 (band row 3), line 6
+    data = [sky[3 * 8 + ch][line] for ch in range(8)]
+    pix = []
+    for b in data:
+        pix += mc_pixels(b)
+    rot = pix[-1:] + pix[:-1]
+    cw = 18
+    for k, (lab, px) in enumerate((("before", pix), ("after", rot))):
+        yy = y + 16 + k * 56
+        svg.text(30, yy + 15, lab, 11, INK, weight=500)
+        for i, v in enumerate(px):
+            svg.rect(80 + i * cw, yy, cw, 22, hexrgb(colours[v]), "#888780", 0.6)
+        for ch in range(9):
+            svg.line(80 + ch * 4 * cw, yy - 3, 80 + ch * 4 * cw, yy + 25, INK, 1)
+        if k == 0:
+            for ch in range(8):
+                svg.text(80 + ch * 4 * cw + 2 * cw, yy - 6, f"char {ch}", 9, TEXT, "middle")
+    yy = y + 16
+    svg.path(f"M{80 + 31.5 * cw} {yy + 24} C{80 + 31.5 * cw} {yy + 44} {80 + 0.5 * cw} "
+             f"{yy + 36} {80 + 0.5 * cw} {yy + 54}", RED, 1.4, arrow="r")
+    svg.text(80 + 16 * cw, yy + 46, "the pixel that falls off the right comes back on the "
+             "left", 10, RED, "middle")
+    y = y + 16 + 2 * 56 + 6
+    svg.text(30, y, "lda char7,x / lsr / ror char0,x / ror char1,x ... ror char7,x   "
+             "twice per line, x = line 0-7, for each of the 5 rows", 10, INK, mono=True)
+    svg.text(30, y + 18, "5 rows × 8 lines × 2 × (6 + 8 × 7) cycles + loops: about 5,200 "
+             "cycles, every other frame.", 11)
+    svg.save(os.path.join(out, "flappy-skyline.svg"))
 
 
 # --- main -------------------------------------------------------------------------
@@ -1595,6 +1775,8 @@ def main():
     insts, songs, patterns = read_songs(os.path.join(os.path.dirname(args.source),
                                                      "songs.s"))
     os.makedirs(args.out, exist_ok=True)
+    prof_path = os.path.join(args.out, "flappy-profile.json")
+    profile = json.load(open(prof_path)) if os.path.exists(prof_path) else None
     fig_structure(names, args.out)
     fig_states(names, args.out)
     fig_screen(names, args.out)
@@ -1608,16 +1790,18 @@ def main():
     fig_adsr(insts, args.out)
     fig_voices(args.out)
     fig_levels(names, stages, args.out)
-    prof_path = os.path.join(args.out, "flappy-profile.json")
-    if os.path.exists(prof_path):
-        fig_performance(json.load(open(prof_path)), args.out)
+    sky, clouds = read_scenery(os.path.join(os.path.dirname(args.source), "scenery.s"))
+    fig_parallax(names, sky, clouds, args.out)
+    fig_skyline(names, sky, args.out)
+    if profile:
+        fig_performance(profile, args.out)
     else:
         print("no", prof_path, "(make flappy-profile): performance figure skipped")
     fig_flight(names, args.out)
     fig_fine_scroll(names, chars, args.out)
     fig_coarse_scroll(names, chars, args.out)
     done, beam, total = fig_beam_race(names, args.out)
-    fig_frame_budget(names, total, args.out)
+    fig_frame_budget(names, total, args.out, profile)
     print(f"coarse scroll: {total} cycles; row 0 ready {beam[0] - done[0]:.0f} lines "
           f"ahead, row {len(done) - 1} {beam[-1] - done[-1]:.0f} lines ahead")
 

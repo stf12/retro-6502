@@ -7,12 +7,12 @@
 <rect x="30" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="36.6667" y="90" width="20" height="42" fill="#5CAB5E"/>
 <rect x="36.6667" y="186" width="20" height="30" fill="#5CAB5E"/>
-<rect x="36.1667" y="126" width="21" height="6" fill="#9AE29B"/>
-<rect x="36.1667" y="186" width="21" height="6" fill="#9AE29B"/>
+<rect x="36.1667" y="126" width="21" height="6" fill="#2C2C2A"/>
+<rect x="36.1667" y="186" width="21" height="6" fill="#2C2C2A"/>
 <rect x="143.333" y="90" width="20" height="24" fill="#5CAB5E"/>
 <rect x="143.333" y="168" width="20" height="48" fill="#5CAB5E"/>
-<rect x="142.833" y="108" width="21" height="6" fill="#9AE29B"/>
-<rect x="142.833" y="168" width="21" height="6" fill="#9AE29B"/>
+<rect x="142.833" y="108" width="21" height="6" fill="#2C2C2A"/>
+<rect x="142.833" y="168" width="21" height="6" fill="#2C2C2A"/>
 <line x1="60.6667" y1="132" x2="60.6667" y2="186" stroke="#2C2C2A" stroke-width="1"/>
 <text x="64.6667" y="163" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">72 px</text>
 <line x1="56.6667" y1="228" x2="143.333" y2="228" stroke="#2C2C2A" stroke-width="1"/>
@@ -25,12 +25,12 @@
 <rect x="190" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="197" y="90" width="21" height="48" fill="#5CAB5E"/>
 <rect x="197" y="186" width="21" height="30" fill="#5CAB5E"/>
-<rect x="196.5" y="132" width="22" height="6" fill="#9AE29B"/>
-<rect x="196.5" y="186" width="22" height="6" fill="#9AE29B"/>
+<rect x="196.5" y="132" width="22" height="6" fill="#2C2C2A"/>
+<rect x="196.5" y="186" width="22" height="6" fill="#2C2C2A"/>
 <rect x="302" y="90" width="21" height="24" fill="#5CAB5E"/>
 <rect x="302" y="162" width="21" height="54" fill="#5CAB5E"/>
-<rect x="301.5" y="108" width="22" height="6" fill="#9AE29B"/>
-<rect x="301.5" y="162" width="22" height="6" fill="#9AE29B"/>
+<rect x="301.5" y="108" width="22" height="6" fill="#2C2C2A"/>
+<rect x="301.5" y="162" width="22" height="6" fill="#2C2C2A"/>
 <line x1="222" y1="138" x2="222" y2="186" stroke="#2C2C2A" stroke-width="1"/>
 <text x="226" y="166" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">64 px</text>
 <line x1="218" y1="228" x2="302" y2="228" stroke="#2C2C2A" stroke-width="1"/>
@@ -43,12 +43,12 @@
 <rect x="350" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="357" y="90" width="21" height="54" fill="#5CAB5E"/>
 <rect x="357" y="192" width="21" height="24" fill="#5CAB5E"/>
-<rect x="356.5" y="138" width="22" height="6" fill="#9AE29B"/>
-<rect x="356.5" y="192" width="22" height="6" fill="#9AE29B"/>
+<rect x="356.5" y="138" width="22" height="6" fill="#2C2C2A"/>
+<rect x="356.5" y="192" width="22" height="6" fill="#2C2C2A"/>
 <rect x="462" y="90" width="21" height="24" fill="#5CAB5E"/>
 <rect x="462" y="162" width="21" height="54" fill="#5CAB5E"/>
-<rect x="461.5" y="108" width="22" height="6" fill="#9AE29B"/>
-<rect x="461.5" y="162" width="22" height="6" fill="#9AE29B"/>
+<rect x="461.5" y="108" width="22" height="6" fill="#2C2C2A"/>
+<rect x="461.5" y="162" width="22" height="6" fill="#2C2C2A"/>
 <line x1="382" y1="144" x2="382" y2="192" stroke="#2C2C2A" stroke-width="1"/>
 <text x="386" y="172" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">64 px</text>
 <line x1="378" y1="228" x2="462" y2="228" stroke="#2C2C2A" stroke-width="1"/>
@@ -61,12 +61,12 @@
 <rect x="510" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="517.778" y="90" width="23.3333" height="72" fill="#5CAB5E"/>
 <rect x="517.778" y="204" width="23.3333" height="12" fill="#5CAB5E"/>
-<rect x="517.278" y="156" width="24.3333" height="6" fill="#9AE29B"/>
-<rect x="517.278" y="204" width="24.3333" height="6" fill="#9AE29B"/>
+<rect x="517.278" y="156" width="24.3333" height="6" fill="#2C2C2A"/>
+<rect x="517.278" y="204" width="24.3333" height="6" fill="#2C2C2A"/>
 <rect x="618.889" y="90" width="23.3333" height="12" fill="#5CAB5E"/>
 <rect x="618.889" y="144" width="23.3333" height="72" fill="#5CAB5E"/>
-<rect x="618.389" y="96" width="24.3333" height="6" fill="#9AE29B"/>
-<rect x="618.389" y="144" width="24.3333" height="6" fill="#9AE29B"/>
+<rect x="618.389" y="96" width="24.3333" height="6" fill="#2C2C2A"/>
+<rect x="618.389" y="144" width="24.3333" height="6" fill="#2C2C2A"/>
 <line x1="545.111" y1="162" x2="545.111" y2="204" stroke="#2C2C2A" stroke-width="1"/>
 <text x="549.111" y="187" font-size="10" fill="#2C2C2A" text-anchor="start" font-weight="600">56 px</text>
 <line x1="541.111" y1="228" x2="618.889" y2="228" stroke="#2C2C2A" stroke-width="1"/>

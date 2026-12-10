@@ -11,16 +11,18 @@ A Flappy Bird style game for the C64, built one step at a time.
   best score.
 - **Step 4: music and sound.** Three original tunes (title, game, game over) on the SID, in the
   format of the SID piano's tracker, and sound effects for the flap, the point and the crash.
-- **Step 5: levels (this version).** Beginner, Normal and Champion, chosen on the title screen,
+- **Step 5: levels.** Beginner, Normal and Champion, chosen on the title screen,
   each with its own best score. Beginner gets a little harder every 50 points, up to Normal.
+- **Step 6: parallax (this version).** A city skyline scrolls behind the pipes at half their
+  speed, and three clouds drift at a quarter of it, passing behind the pipes.
 
-Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects) and `songs.s`
-(the music). Build with `make flappy`, try it with `make flappy-run` (VICE) or copy
+Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects), `songs.s`
+(the music) and `scenery.s` (the skyline characters and the cloud sprites). Build with `make flappy`, try it with `make flappy-run` (VICE) or copy
 `build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
 `make flappy-demo-run` builds and opens a version that plays by itself; `make flappy-sid` builds
 `build/flappy.sid`, the soundtrack for any SID player.
 
-![Flappy on a C64 PAL: the yellow bird flies between green pipes over a strip of grass and sand, the score 12 at the top](images/flappy.png)
+![Flappy on a C64 PAL: the yellow bird flies between green pipes, in front of a white city skyline and under white clouds, over a strip of grass and sand; the score at the top](images/flappy.png)
 
 ## Playing
 
@@ -87,9 +89,10 @@ when its beam reaches line 250, just below the picture, once per frame (50 times
 PAL machine). All of the game runs there, in `frame`, in a fixed order:
 
 1. `scroll` first, because it must finish moving the screen before the beam comes back to the top
-   (see *Racing the beam* below);
+   (see *Racing the beam* below); then, on the frames without a coarse scroll, `rotate_skyline`
+   (see *Parallax*);
 2. `read_controls`, then the state machine moves the bird and tests the collisions;
-3. `update_sprite` puts the new position and wing frame in the VIC-II registers. The beam is in
+3. `move_clouds`, then `update_sprite` puts the new position and wing frame in the VIC-II registers. The beam is in
    the border, so the bird never moves while it is being drawn;
 4. `sfx_tick` and `music_tick` play the next frame of the sound effect and, every few frames, the
    next row of the music.
@@ -118,16 +121,18 @@ stops its keyboard scan: it would fight with `read_controls` for the CIA1 port.
 
 ### Screen layout
 
-![The 40 by 25 character screen: rows 0 to 20 are sky, scrolled by shift_playfield, with the title on row 2 and the messages on rows 12 and 14; row 21 is grass, rows 22 to 24 sand. Columns 0 and 39 are hatched: hidden by the border. The bird is a sprite near column 9.](images/flappy-screen.svg)
+![The 40 by 25 character screen: rows 0 to 20 are sky, scrolled by shift_playfield, with the title on row 2 and the game over on rows 10 to 14; while the bird flies, rows 16 to 20 hold the skyline. Row 21 is grass, rows 22 to 24 sand. Columns 0 and 39 are hatched: hidden by the border. The bird and the clouds are sprites.](images/flappy-screen.svg)
 
-- **Rows 0-20**: the sky, where the pipes scroll. The texts are printed here when the screen is
-  still (title on row 2, the menu on rows 9-19, the game over on rows 12, 14 and 16); a message
+- **Rows 0-20**: the sky, where the pipes scroll. While the bird flies, rows 16-20 hold the
+  skyline behind the pipes (see *Parallax*); the title and game over screens leave them empty, so
+  the menu and the messages stay readable. The texts are printed here when the screen is
+  still (title on row 2, the menu on rows 9-19, the game over on rows 10, 12 and 14); a message
   drawn over the pipes after a
   game over cuts its letters out of them.
 - **Row 21**: grass; **rows 22-24**: sand. Every column is the same, so these rows are never
   copied: the fine scroll alone moves them.
 - **Columns 0 and 39** are hidden by the border in 38 column mode (see *Scrolling*).
-- The bird and the score are sprites, not characters: they have their own coordinates and float
+- The bird, the score and the three clouds are sprites, not characters: they have their own coordinates and float
   over the screen, untouched by the scrolling.
 - Sprite coordinates: row 0 starts at Y = 50, so the grass is at `GROUND_Y = 50 + 21 × 8 = 218`
   and the bird (18 pixels high) touches it at `Y_DEAD = 200`.
@@ -136,7 +141,7 @@ stops its keyboard scan: it would fight with `read_controls` for the CIA1 port.
 
 ### Characters
 
-![The eight characters of the game, enlarged with their bytes: pipe body left, middle and right; pipe end left, middle and right; grass; sand. Below, how the byte $35 becomes four double-width pixels, and the four colours: sky, light green, green and black.](images/flappy-charset.svg)
+![The eight characters of the game, enlarged with their bytes: pipe body left, middle and right; pipe end left, middle and right; grass; sand. Below, how the byte $35 becomes four double-width pixels, and the four colours: sky, white (the shine), green and black.](images/flappy-charset.svg)
 
 The program builds its own charset at `$3800` (`make_charset`) and tells the VIC-II to use it
 (`$D018 = $1E`: screen at `$0400`, characters at `$3800`):
@@ -144,7 +149,8 @@ The program builds its own charset at `$3800` (`make_charset`) and tells the VIC
 - codes **0-63** are copied from the character ROM: letters, digits and punctuation for the texts.
   The ROM is visible to the CPU only when the I/O is switched out (`$01 = $33`), so the copy runs
   with interrupts off;
-- codes **64-71** are ours: the pipes, the grass and the sand.
+- codes **64-71** are ours: the pipes, the grass and the sand;
+- codes **72-111** are the skyline (see *Parallax*). The charset fills `$3800-$3B7F`.
 
 The screen is in **multicolour character mode** (bit 4 of `$D016`). Each cell decides by its
 colour RAM value how it is drawn:
@@ -156,8 +162,10 @@ colour RAM value how it is drawn:
 
 In a multicolour cell every pair of bits is one pixel, twice as wide as a normal one, and picks
 one of four colours: three are shared by the whole screen (`$D021`, `$D022`, `$D023`), the fourth
-comes from the cell's colour RAM. So a pipe gets a light green highlight on the left, a green
-body and a black outline, in 8 bytes per character.
+comes from the cell's colour RAM. So a pipe gets a white shine on the left (`%01`, `$D022`), a
+green body (`%10`, `$D023`) and a black outline (`%11`, colour RAM), in 8 bytes per character.
+The shine was light green until step 6: white is what lets the clouds pass behind the pipes
+cleanly (see *Parallax*).
 
 ### Pipes
 
@@ -236,8 +244,8 @@ code, and the figure follows.
 The C64 has a hardware collision register (`$D01F`, sprite against characters), but here the test
 is done in software, by `check_hit`, for two reasons:
 
-- in multicolour characters the VIC-II counts the `%01` pixels as background: the light green
-  highlight of the pipes would never be hit;
+- in multicolour characters the VIC-II counts the `%01` pixels as background: the white
+  shine of the pipes would never be hit;
 - it is pixel-exact: the tip of a wing touching the edge of a pipe would end the game, which feels
   unfair. The original game is forgiving too.
 
@@ -348,6 +356,64 @@ beam**.
 The figure is computed from the exact cycles of the instructions in `shift_playfield`; the
 simulator (see *Testing*) gives the same numbers.
 
+### Parallax
+
+![The three layers and their speeds: pipes, grass and sand 2 pixels a frame; the skyline 1 pixel a frame on average (2 pixels every other frame); the clouds half a pixel (1 pixel every other frame). Below, eight frames of flying: which frame does the coarse scroll, which rotates the skyline, which moves the clouds.](images/flappy-parallax.svg)
+
+Parallax is the illusion of depth: things far away move slower than things near. Flappy has
+three layers: the pipes, the grass and the sand at 2 pixels per frame, the skyline at 1, the
+clouds at ½.
+
+**Why not the classic way.** On the C64 parallax is usually done with **raster splits**: the
+screen cut in horizontal bands, and `$D016` changed by an interrupt at the top of each band, so
+each band scrolls at its own speed. That does not work here: the pipes go through every row,
+from the top of the screen to the grass, and they must all move together. A band with its own
+fine scroll would shift the pipes too. So the skyline is moved *inside its characters*.
+
+**The skyline: soft scrolling characters.** The skyline is 40 characters (codes 72-111) making a
+tile 8 characters wide and 5 rows high, repeated across rows 16-20. Every pixel line of the
+tile is 8 bytes, 64 bits: `rotate_skyline` rotates each of these 40 lines right by 2 bits (one
+multicolour pixel), the bit that falls out at the right end going back in at the left. The
+characters change, so every copy of them on the screen moves at once, with no screen memory
+written at all.
+
+![The skyline tile: 8 by 5 characters, codes 72 to 111, with the four colours. Below, one pixel line of row 19 before and after a rotation: the 64 bits move 2 to the right and the last 2 come back at the start.](images/flappy-skyline.svg)
+
+- The screen moves left 2 pixels per frame, and the characters move it back right 2 pixels
+  every other frame: so the skyline goes left 1 pixel per frame on average, half the speed of the
+  pipes. It rotates when `xscroll & 3 = 0`, that is on the frames without a coarse scroll: the
+  heaviest work (`shift_playfield`, about 14,000 cycles) and the rotation (about 5,200) never
+  fall in the same frame.
+- The coarse scroll copies the band with the rest of rows 0-20; the new column 39 is filled by
+  `band_column`: where `next_column` left sky in rows 16-20 it puts the skyline character of the
+  right tile column (`bg_tcol`, counting 0-7). `draw_band` draws the whole band when a game starts.
+- Where a pipe crosses the band, its characters (64-69) take the place of the skyline. The pipe
+  end is one multicolour pixel wider on each side than the body ("the lip"), so beside the body
+  there is a sliver of 2 pixels of sky, not skyline. The skyline is too small to notice, and the
+  only cure would be a pipe without a lip.
+
+**The clouds: sprites behind the pipes.** The clouds are sprites 3, 4 and 5: hires, white,
+double width and height (48 × 42 pixels). `move_clouds` moves each one 1 pixel left every other
+frame, and when one leaves the screen on the left it comes back on the right at a random
+distance. They keep moving on the title screen too.
+
+Why do they go *behind* the pipes? The VIC-II has a priority register, `$D01B`: a bit at 1 puts
+that sprite behind the characters. The game writes `%00111000`: sprites 3-5 (the clouds) behind,
+0-2 (the bird and the score) in front. But "behind" has a precise meaning: a sprite is hidden
+only by the character pixels that are *foreground*. In a multicolour cell the VIC-II counts
+`%00` and `%01` as background, `%10` and `%11` as foreground. So a cloud is hidden by the green
+body (`%10`) and the black outline (`%11`) of a pipe, but it shows *through* the `%01` pixels.
+With the old light green shine, a strip of white cloud appeared on the left side of every pipe it
+crossed. The cure costs nothing: the shine is now white (`$D022`), the same colour as the cloud,
+so when the cloud shows through it nobody can tell.
+
+**Sprite X on PAL.** A sprite X is 9 bits (the low byte in `$D000`+2n, the ninth bit in `$D010`),
+0 to 511. The screen's left edge is X = 24, and a cloud is 48 pixels wide, so to slide off
+smoothly it needs X below 0. On a PAL VIC-II the X positions wrap: 480-503 are drawn as -24 to -1,
+and 504-511 are not drawn at all (checked in VICE). `move_clouds` keeps X as a 16-bit signed number
+and, when it is negative, writes `X + 504`: from -24 to -1 that lands on 480-503. Below -48 the
+cloud is gone and respawns at 344 plus a random number up to 63.
+
 ### Levels
 
 ![Four panels, one per stage, at the same scale: two pipes in a row with their gap height, spacing and largest jump. Stage 0: 72 pixels, 13 columns, plus or minus 3 rows. Stage 1: 64 pixels, 12 columns, 4 rows. Stage 2: 64 pixels, 12 columns, 5 rows. Stage 3: 56 pixels, 10 columns, any jump. Below, Beginner goes through stages 0, 1 and 2 at 50 and 100 points; Normal is stage 2, Champion stage 3.](images/flappy-levels.svg)
@@ -457,7 +523,7 @@ How much of the 6502 does the game use? One PAL frame lasts 312 raster lines of 
 whatever the interrupt leaves is spent by the main loop waiting for a message to print. So the
 question is: how many cycles does `frame` take, frame after frame?
 
-![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,538 cycles on average, 74 % of a frame, almost all of it scrolling; a fine scroll frame with a row of music 1,787 (9 %); a fine scroll frame 828 (4 %). The worst frame measured: 15,070 (77 %). Over a whole game the CPU is busy 22 % of the time: scrolling 18 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 74 %, then read_controls, test_row, check_hit.](images/flappy-performance.svg)
+![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,935 cycles on average, 76 % of a frame, almost all of it scrolling; a frame that rotates the skyline 6,321 (32 %); a fine scroll frame 1,051 (5 %). The worst frame measured: 15,845 (81 %), the first frame of a game. Over a whole game the CPU is busy 36 % of the time: scrolling 17.6 %, parallax 14.3 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 46 %, rotate_skyline 35 %, then move_clouds.](images/flappy-performance.svg)
 
 **How it is measured.** `make flappy-profile` builds the demo with debug labels and runs it in
 py65, a 6502 emulator in Python (`tools/flappy_profile.py`): the program in 64 KB of memory,
@@ -468,21 +534,23 @@ crossings included) added to the routine it belongs to. The demo plays Normal an
 
 | Frame, Champion | Mean | Worst | What takes the time |
 |---|---|---|---|
-| flying, coarse scroll (1 frame in 4) | 14,538 | 15,070 | `shift_playfield`: 13,700 |
-| flying, fine scroll, a row of music | 1,787 | 2,056 | the music row: about 1,000 |
-| flying, fine scroll | 828 | 1,334 | controls, physics, collisions: about 600 |
-| new game or first flap (clears rows 0-20) | about 13,100 | | `clear_playfield` |
+| flying, coarse scroll (1 frame in 4) | 14,935 | 15,496 | `shift_playfield`: 13,700 |
+| flying, skyline rotation (1 frame in 2) | 6,321 | 7,400 | `rotate_skyline`: about 5,200 |
+| flying, fine scroll (1 frame in 4) | 1,051 | 1,273 | controls, physics, collisions, clouds: about 800 |
+| new game or first flap (clears rows 0-20, draws the skyline) | about 13,300 | 15,845 | `clear_playfield`, `draw_band` |
 | title, game over, falling | 200-350 | | |
 
 Normal gives the same numbers within a few cycles: the levels change the pipes, not the work.
 
-**Where the time goes.** Three quarters of all the cycles are one routine, `shift_playfield`: 819
+**Where the time goes.** Almost half of all the cycles are one routine, `shift_playfield`: 819
 characters moved one by one, about 16 cycles each (`lda` 4 or 5, `sta` 5, `inx` 2, `cpx` 2,
 `bne` 3). Everything else is small: reading the CIA (`read_controls`, three keyboard columns
 and the joystick) about 220 cycles, the collision test about 250, a row of music up to 1,300,
-an effect frame a few dozen. Over a whole game the CPU works 22 % of the time and waits 78 %.
+an effect frame a few dozen. The parallax added in step 6 takes about a third: `rotate_skyline`
+(40 lines of 8 bytes, each `lsr` and 8 `ror`, about 5,200 cycles every other frame) and
+`move_clouds` (about 3 %). Over a whole game the CPU works 36 % of the time and waits 64 %.
 
-![Eight frames of flying: one in four uses about 14,000 of the 19,656 cycles of a PAL frame for the coarse scroll; the other three about 600.](images/flappy-frame-budget.svg)
+![Eight frames of flying: one in four uses about 15,000 of the 19,656 cycles of a PAL frame for the coarse scroll; one in two about 6,300 to rotate the skyline; the fourth about 1,000.](images/flappy-frame-budget.svg)
 
 **What the real machine adds.** py65 is a CPU alone; on a C64 three things cost a little more:
 
@@ -492,11 +560,12 @@ an effect frame a few dozen. Over a whole game the CPU works 22 % of the time an
   there are none, except the coarse scroll, which runs into the picture: about 15 bad lines,
   600 cycles (they are counted in *Racing the beam*);
 - **sprites**: on each line where a sprite is shown the VIC-II takes about 2 cycles for it: the
-  bird and the two score sprites, a few dozen lines, about 100 cycles.
+  bird, the two score sprites and the clouds, about 100 cycles while the interrupt runs (it runs
+  mostly in the border and below the clouds).
 
-So the worst frame is about 15,800 cycles on the real machine, **80 % of a frame**: some 3,800
-cycles (60 lines) are still free even then, and on average the CPU is idle more than three
-quarters of the time.
+So the worst flying frame is about 15,496 + 54 + 600 + 100 ≈ 16,250 cycles on the real machine,
+**83 % of a frame**: some 3,400 cycles (54 lines) are still free even then, and on average the
+CPU is idle almost two thirds of the time.
 
 **If more speed were ever needed**, the place is clear, and there are two classic ways:
 
@@ -517,12 +586,13 @@ and the band of colour on the screen is the time it took, a raster line per 63 c
 | Address | What |
 |---|---|
 | `$0801` | BASIC line `SYS 2061` |
-| `$080D-$1424` | code (the game, then the sound) |
-| `$1425-$20CC` | data: texts, tables, stages, digits, characters, sprite frames, sound effects, the music (about 2,300 bytes of patterns) |
-| `$20CD-$2129` | variables |
+| `$080D-$166B` | code (the game, then the sound) |
+| `$166C-$2524` | data: texts, tables, stages, digits, characters, skyline, sprite frames, sound effects, the music (about 2,300 bytes of patterns) |
+| `$2525-$2589` | variables |
 | `$3000-$307F` | bird frames, copied here at start |
 | `$3080-$30BF` | score sprite, drawn by `render_score` |
-| `$3800-$3A3F` | charset: 64 characters from the ROM, 8 of ours |
+| `$30C0-$317F` | cloud frames, copied here at start |
+| `$3800-$3B7F` | charset: 64 characters from the ROM, 8 for the pipes and the ground, 40 for the skyline |
 | `$FB-$FE` | zero page pointers for `print` (main loop) |
 | `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs |
 | `$24-$29` | zero page pointers for the song, the pattern row and the sound effect (IRQ) |
@@ -569,6 +639,12 @@ that is what makes a held button flap once.
     least 2 rows of pipe above and below); Beginner moving to stage 1 at 50 and 2 at 100 and no
     further, Normal and Champion never changing; one best score per level; the demo playing
     each level (scores in *Demo mode*), at most about 15,250 cycles in a frame.
+  - Step 6: 6,000 frames of the demo in Champion: after each of the 2,456 rotations the tile
+    matches a rotation done in Python; in 4,913 flying frames every cell of rows 16-20 is either
+    the skyline character of the right row and tile column, or a pipe (codes 64-69); the cloud X
+    and the `$D010` bits checked against the 16-bit positions. Worst frame 15,831 cycles (the
+    first of a game), coarse scroll 15,546, rotation 7,399. In VICE: sprite X 0, 500, 504 and
+    508 to see where a PAL VIC-II draws them, and screenshots of the clouds behind the pipes.
 - **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
   after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
 - **sidplayfp** (reSID, 6581): `build/flappy.sid` rendered to audio, song by song; and the whole
@@ -576,7 +652,7 @@ that is what makes a held button flap once.
 
 ## Next steps
 
-1. **Polish**: a nicer title screen, the ground scrolling on the title screen, messages that do
+1. **Polish**: a nicer title screen, the ground and the skyline scrolling on the title screen, messages that do
    not cut holes in the pipes, best scores that survive a reset (saved to disk).
 2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
    and compose new tunes there.

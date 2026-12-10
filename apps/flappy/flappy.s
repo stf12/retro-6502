@@ -14,6 +14,9 @@
 ; Step 5: levels. Beginner, Normal and Champion, chosen on the title screen,
 ; each with its best score. Beginner gets harder every 50 points, up to
 ; Normal.
+; Step 6: parallax. A skyline in rows 16-20 moves at half the speed of the
+; pipes (its characters are rotated a pixel to the right every other frame)
+; and clouds, sprites behind the pipes, at a quarter of it.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
@@ -75,6 +78,7 @@ SPR1_X  = $D002
 SPR1_Y  = $D003
 SPR2_X  = $D004
 SPR2_Y  = $D005
+SPR3_COL = $D02A                ; the clouds' colours: $D02A-$D02C
 
 VIC_CTRL1 = $D011               ; bit 7 = raster line bit 8
 VIC_RASTER = $D012
@@ -121,6 +125,9 @@ SPRBASE = SPRDATA / 64          ; pointer of the first frame
 NFRAMES = 2                     ; bird frames: SPRBASE, SPRBASE+1
 SCOREDATA = SPRDATA + NFRAMES*64 ; the score sprite, drawn by render_score
 SCOREPTR = SPRBASE + NFRAMES
+NCLOUDS  = 3                    ; sprites 3, 4, 5, behind the characters
+CLOUDDATA = SCOREDATA + 64      ; their frames, copied here at start
+CLOUDPTR = SCOREPTR + 1
 CHARSET = $3800                 ; our charset (2 KB at most)
 MEMSETUP = ((SCREEN / $0400) << 4) | ((CHARSET / $0800) << 1)  ; for $D018
 
@@ -134,6 +141,11 @@ CH_GRASS = 70
 CH_SAND  = 71
 NROMCHARS = 64
 NOURCHARS = 8
+CH_SKY0  = 72                   ; the skyline: 40 characters from here
+BAND_ROW = 16                   ; screen rows 16-20
+BAND_ROWS = 5
+TILE_W   = 8                    ; the skyline repeats every 8 columns
+SKYCHARS = CHARSET + CH_SKY0*8
 
 ; Colours
 C_BLACK  = 0
@@ -147,6 +159,10 @@ C_LGREEN = 13
 MC       = 8                    ; colour RAM bit 3: multicolour character
 
 C_SKY    = C_CYAN
+C_SHINE  = C_WHITE              ; multicolour %01 ($D022): the pipes' shine,
+                                ; the skyline, the grass; white like the
+                                ; clouds, which show through it (see
+                                ; docs/flappy.md, Parallax)
 C_TEXT   = C_BLACK              ; < 8: a normal (hires) character
 C_MENU   = C_BLUE               ; the levels not chosen
 C_PIPE   = MC | C_BLACK         ; multicolour, %11 pixels black
@@ -165,7 +181,8 @@ Y_DEAD   = GROUND_Y - BIRD_H    ; the bird touches the ground here
 Y_TOP    = 30                   ; highest the bird can go (in the border)
 Y_START  = 92                   ; where the bird hovers before the start
 DEAD_WAIT = 40                  ; frames before a press restarts (0.8 s)
-MSG_ROW  = 12                   ; game over: rows MSG_ROW..MSG_ROW+4
+MSG_ROW  = 10                   ; game over: rows MSG_ROW..MSG_ROW+4 (above
+                                ; the skyline)
 
 SPEED    = 2                    ; scrolling, pixels per frame (1-7)
 PLAY_ROWS = GROUND_ROW          ; rows 0-20 scroll with the pipes
@@ -267,7 +284,7 @@ start:
         sta VIC_BORDER
         lda #C_SKY
         sta VIC_BACKGROUND
-        lda #C_LGREEN
+        lda #C_SHINE
         sta VIC_BGCOL1
         lda #C_GREEN
         sta VIC_BGCOL2
@@ -284,12 +301,13 @@ start:
         lda #C_YELLOW
         sta SPR0_COL
         lda #$01
-        sta SPR_MC              ; bird multicolour, score hires
-        lda #%110
-        sta SPR_XEXP            ; score sprites double size
+        sta SPR_MC              ; bird multicolour, score and clouds hires
+        lda #%111110
+        sta SPR_XEXP            ; score sprites and clouds double size
         sta SPR_YEXP
+        lda #%111000
+        sta SPR_PRIO            ; the clouds behind the characters
         lda #0
-        sta SPR_PRIO
         sta SPR_XMSB
         lda #BIRD_X
         sta SPR0_X
@@ -306,6 +324,30 @@ start:
         sta SPR1_Y
         lda #SCORE_Y + SHADOW
         sta SPR2_Y
+
+        ; the clouds: frames, pointers, colour, height, where they start
+        ldx #NCLOUDS*64-1
+@cf:    lda cloud_frames,x
+        sta CLOUDDATA,x
+        dex
+        cpx #$FF
+        bne @cf
+        ldx #NCLOUDS-1
+@cl:    txa
+        clc
+        adc #CLOUDPTR
+        sta SPRPTR+3,x
+        lda #C_WHITE
+        sta SPR3_COL,x
+        ldy cloud_reg,x
+        lda cloud_y,x
+        sta SPR0_Y,y
+        lda cloud_x0,x
+        sta cloud_xl,x
+        lda #0
+        sta cloud_xh,x
+        dex
+        bpl @cl
 
         jsr new_game
         jsr set_scroll
@@ -390,6 +432,14 @@ make_charset:
         sta CHARSET + NROMCHARS*8,x
         dex
         bpl @ours
+        ldx #0                  ; the skyline, 320 bytes
+@sky:   lda skyline_chars,x
+        sta SKYCHARS,x
+        lda skyline_chars+160,x
+        sta SKYCHARS+160,x
+        inx
+        cpx #160
+        bne @sky
         rts
 
 ; --- interrupt ------------------------------------------------------------------
@@ -407,6 +457,10 @@ frame:
         cmp #ST_PLAY
         bne @noscroll
         jsr scroll              ; first, while the beam is in the border
+        lda xscroll             ; every other frame, never with a coarse
+        and #3                  ; scroll (fine scroll 4 and 0): the skyline
+        bne @noscroll           ; moves a pixel back
+        jsr rotate_skyline
 @noscroll:
         jsr read_controls
         lda state
@@ -423,7 +477,8 @@ frame:
 @fall:  jsr do_fall
         jmp @sound
 @dead:  jsr do_dead
-@sound: jsr update_sprite
+@sound: jsr move_clouds
+        jsr update_sprite
         jsr sfx_tick            ; voice 3, when an effect has it
         jmp music_tick
 
@@ -490,7 +545,7 @@ next_column:
 @sky:   sta colbuf,x
         dex
         bpl @sky
-        rts
+        jmp band_column
 @newpipe:
         ldx pipe_space          ; sky columns after this pipe, + 1
         inx
@@ -535,6 +590,65 @@ next_column:
         inx
         dey
         bne @gap
+        ; (falls through)
+
+; In rows 16-20 the sky of the new column is the skyline: its tile column
+; bg_tcol, which then moves on (0-7).
+band_column:
+        ldx #BAND_ROWS-1
+@row:   lda colbuf+BAND_ROW,x
+        cmp #CH_SPACE
+        bne @next               ; a pipe stays a pipe
+        lda band_first,x
+        clc
+        adc bg_tcol
+        sta colbuf+BAND_ROW,x
+@next:  dex
+        bpl @row
+        lda bg_tcol
+        clc
+        adc #1
+        and #TILE_W-1
+        sta bg_tcol
+        rts
+
+; Rotate the whole skyline tile one multicolour pixel (2 bits) to the right:
+; each line of each band row is 8 bytes (characters 0-7) taken as one
+; 64-bit number, and the bits that fall off the right come back on the
+; left. Called on frames without a coarse scroll, it makes the skyline move
+; 2 pixels less than the screen every other frame: half the speed.
+; About 5,200 cycles.
+rotate_skyline:
+.repeat BAND_ROWS, row
+        ldx #7                  ; line
+:
+  .repeat 2
+        lda SKYCHARS + row*TILE_W*8 + (TILE_W-1)*8,x
+        lsr                     ; the rightmost bit of the line -> carry
+    .repeat TILE_W, ch
+        ror SKYCHARS + row*TILE_W*8 + ch*8,x
+    .endrepeat
+  .endrepeat
+        dex
+        bpl :-
+.endrepeat
+        rts
+
+; Rows 16-20 of every column: the skyline, column c showing tile column
+; c mod 8. The next column to come in (logical column 40) is tile column 0.
+draw_band:
+        ldx #39
+@col:   txa
+        and #TILE_W-1
+.repeat BAND_ROWS, r
+        clc
+        adc #(r = 0) * CH_SKY0 + (r > 0) * TILE_W
+        sta SCREEN + (BAND_ROW + r)*40,x
+.endrepeat
+        dex
+        bpl @col
+        lda #0
+        sta bg_tcol
         rts
 
 ; The next gap_top: random, between GAP_MIN and the lowest that leaves 2
@@ -780,7 +894,8 @@ new_game:
         jsr clear_playfield
         lda #M_READY
         sta msg
-        lda #%001               ; only the bird: the title is on screen
+        lda #%111001            ; the bird and the clouds: the title is on
+                                ; screen, no score
         sta SPR_ENABLE
         lda #SONG_TITLE
         jmp play_song
@@ -811,6 +926,7 @@ start_play:
         sta msg
         lda #C_PIPE
         jsr clear_playfield
+        jsr draw_band
         lda #FIRST_PIPE + 1
         sta pipe_wait
         lda #0
@@ -834,7 +950,7 @@ start_play:
 @seed:  sta seed
         jsr next_column
         jsr render_score
-        lda #%111               ; bird, score and its shadow
+        lda #%111111            ; bird, score, its shadow, the clouds
         sta SPR_ENABLE
         lda #SONG_GAME
         jsr play_song
@@ -1140,6 +1256,61 @@ animate_wings:
         sta wing
         rts
 
+; The clouds drift a pixel left every other frame: a quarter of the pipes'
+; speed. One gone past the left edge comes back from the right, a little
+; further each time. Their X is 16 bits, signed; the VIC-II (PAL) shows a
+; sprite at X = -1 ... -24 when given 503 ... 480, so a cloud slides out
+; of the left border instead of vanishing.
+move_clouds:
+        lda tick
+        lsr
+        bcc @write              ; odd frames only
+        ldx #NCLOUDS-1
+@move:  lda cloud_xl,x
+        sec
+        sbc #1
+        sta cloud_xl,x
+        lda cloud_xh,x
+        sbc #0
+        sta cloud_xh,x
+        bpl @next               ; still 0 or more
+        lda cloud_xl,x          ; below -48 (xl < $D0): gone, start again
+        cmp #<-48               ; off the right edge, 344 + 0..63
+        bcs @next
+        jsr random
+        and #63
+        clc
+        adc #<344
+        sta cloud_xl,x
+        lda #>344
+        adc #0
+        sta cloud_xh,x
+@next:  dex
+        bpl @move
+@write: lda #0
+        sta xmsb
+        ldx #NCLOUDS-1
+@reg:   ldy cloud_reg,x
+        lda cloud_xh,x
+        bmi @neg
+        lda cloud_xl,x          ; 0-511: bit 8 is cloud_xh
+        sta SPR0_X,y
+        lda cloud_xh,x
+        beq @low
+        bne @msb
+@neg:   lda cloud_xl,x          ; -48 ... -1: the VIC-II wants 504 + x
+        clc                     ; = 256 + ($F8 + xl)
+        adc #$F8
+        sta SPR0_X,y
+@msb:   lda msb_bit,x
+        ora xmsb
+        sta xmsb
+@low:   dex
+        bpl @reg
+        lda xmsb                ; the bird and the score are below 256
+        sta SPR_XMSB
+        rts
+
 update_sprite:
         lda flash               ; a stage up: the score flashes yellow
         beq @white
@@ -1438,6 +1609,17 @@ stage_jump:   .byte  3,  4,  5, 15  ; largest change of gap_top, rows
 stage_margin: .byte  4,  4,  3,  3  ; hit box margin, pixels
 level_stage:  .byte  0,  2,  3      ; first stage of Beginner, Normal, Champion
 
+; The clouds: register offset of their X ($D006, $D008, $D00A), bit 8 of
+; it in $D010, height and first X
+cloud_reg:    .byte 6, 8, 10
+msb_bit:      .byte %1000, %10000, %100000
+cloud_y:      .byte 58, 74, 52
+cloud_x0:     .byte 40, 160, 250
+; the first character of each skyline row
+band_first:   .byte CH_SKY0, CH_SKY0+8, CH_SKY0+16, CH_SKY0+24, CH_SKY0+32
+
+        .include "scenery.s"
+
 ; Start of each scrolling row in screen memory, for check_hit
 row_lo:
 .repeat PLAY_ROWS, r
@@ -1480,19 +1662,19 @@ score_font:
 
 ; Our characters, from screen code 64. Multicolour: four double-width
 ; pixels per row, two bits each:
-;   . = %00 sky ($D021)          L = %01 light green ($D022)
+;   . = %00 sky ($D021)          L = %01 white ($D022), the shine
 ;   G = %10 green ($D023)        K = %11 colour RAM: black
 ; The sand is a normal (hires) character, all pixels in its colour RAM's
 ; colour (yellow).
 ;
 ;   pipe body (x8 rows)    pipe end              grass
 ;   .KLL GGGG GGK.         KKKK KKKK KKKK        KKKK
-;                          KLLL GGGG GGGK        LLGG
-;                          (x6 rows)             GLLG
-;                          KKKK KKKK KKKK        GGLL
-;                                                LGGL
-;                                                LLGG
-;                                                GLLG
+;                          KLLL GGGG GGGK        GGGG
+;                          (x6 rows)             GLGG
+;                          KKKK KKKK KKKK        GGGG
+;                                                GGLG
+;                                                GGGG
+;                                                GGGG
 ;                                                GGGG
 our_chars:
         .byte $35, $35, $35, $35, $35, $35, $35, $35    ; 64 body left
@@ -1501,7 +1683,7 @@ our_chars:
         .byte $FF, $D5, $D5, $D5, $D5, $D5, $D5, $FF    ; 67 end left
         .byte $FF, $AA, $AA, $AA, $AA, $AA, $AA, $FF    ; 68 end middle
         .byte $FF, $AB, $AB, $AB, $AB, $AB, $AB, $FF    ; 69 end right
-        .byte $FF, $5A, $96, $A5, $69, $5A, $96, $AA    ; 70 grass
+        .byte $FF, $AA, $A6, $AA, $9A, $AA, $AA, $AA    ; 70 grass
         .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF    ; 71 sand
 
 ; The bird, an original design. Multicolour pixels, two bits each:
@@ -1583,6 +1765,10 @@ col1:       .res 1              ; keyboard column 1
 menu_shown: .res 1              ; the level the menu shows
 menu_k:     .res 1
 numcol:     .res 1              ; put_number's colour
+bg_tcol:    .res 1              ; skyline tile column of the next new column
+cloud_xl:   .res NCLOUDS        ; clouds' X, 16 bits signed
+cloud_xh:   .res NCLOUDS
+xmsb:       .res 1
 digits:     .res 3              ; render_score: glyphs to draw (10 = blank)
 hit_cl:     .res 1              ; check_hit: columns of the box's sides
 hit_cr:     .res 1

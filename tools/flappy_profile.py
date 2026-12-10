@@ -42,8 +42,10 @@ CATEGORY = {
     "sound_init": "sound",
     "irq": "irq", "frame": "irq",
     "autopilot": "demo",
+    "rotate_skyline": "parallax", "band_column": "parallax", "draw_band": "parallax",
+    "move_clouds": "parallax",
 }
-CATEGORIES = ["irq", "scroll", "game", "sound", "demo"]
+CATEGORIES = ["irq", "scroll", "parallax", "game", "sound", "demo"]
 
 
 class Machine:
@@ -132,7 +134,8 @@ def play(prg, labels, level, frames):
 def summary(per_frame, routines):
     play = [f for f in per_frame if f["state"] == 1]
     coarse = [f for f in play if f.get("scroll", 0) > 5000]
-    fine = [f for f in play if f.get("scroll", 0) <= 5000]
+    fine = [f for f in play if f.get("scroll", 0) <= 5000 and f.get("parallax", 0) <= 2000]
+    rotation = [f for f in play if f.get("parallax", 0) > 2000]
 
     def stats(group):
         out = {}
@@ -155,6 +158,7 @@ def summary(per_frame, routines):
         "frame_cycles": FRAME_CYCLES,
         "kernal_irq": KERNAL_IRQ,
         "coarse": stats(coarse),
+        "rotation": stats(rotation),
         "fine_music_row": stats(music_row),
         "fine": stats(no_row),
         "play_mean": round(statistics.mean(
@@ -182,6 +186,7 @@ def main():
               f"(a PAL frame has {FRAME_CYCLES} cycles)")
         print(f"  {'frame':38} {'mean':>7} {'max':>7}   (+{k} KERNAL interrupt entry/exit)")
         for label, key in (("flying, coarse scroll (1 in 4)", "coarse"),
+                           ("flying, skyline rotation (2 in 4)", "rotation"),
                            ("flying, fine scroll, a row of music", "fine_music_row"),
                            ("flying, fine scroll", "fine")):
             t = s[key]["total"]
