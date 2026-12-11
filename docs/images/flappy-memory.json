@@ -1,5 +1,5 @@
 {
- "file_size": 8089,
+ "file_size": 8387,
  "parts": [
   {
    "key": "header",
@@ -11,13 +11,13 @@
    "key": "game",
    "label": "game code (flappy.s)",
    "group": "code",
-   "bytes": 3420
+   "bytes": 3619
   },
   {
    "key": "player",
    "label": "music and effects player (sound.s)",
    "group": "code",
-   "bytes": 512
+   "bytes": 561
   },
   {
    "key": "music",
@@ -29,7 +29,7 @@
    "key": "effects",
    "label": "sound effects and note table (sound.s)",
    "group": "data",
-   "bytes": 197
+   "bytes": 221
   },
   {
    "key": "scenery",
@@ -59,10 +59,10 @@
    "key": "tables",
    "label": "other tables: stages, rows, clouds",
    "group": "data",
-   "bytes": 113
+   "bytes": 139
   }
  ],
- "variables": 111,
+ "variables": 117,
  "ram": [
   {
    "start": 0,
@@ -84,26 +84,26 @@
   },
   {
    "start": 2061,
-   "end": 5993,
+   "end": 6241,
    "name": "code",
    "kind": "file"
   },
   {
-   "start": 5993,
-   "end": 10136,
+   "start": 6241,
+   "end": 10434,
    "name": "data",
    "kind": "file"
   },
   {
-   "start": 10136,
-   "end": 10247,
+   "start": 10434,
+   "end": 10551,
    "name": "variables",
    "kind": "built"
   },
   {
    "start": 12288,
-   "end": 12672,
-   "name": "sprite frames (6)",
+   "end": 12800,
+   "name": "sprite frames (8)",
    "kind": "built"
   },
   {
@@ -133,11 +133,11 @@
  ],
  "free": [
   {
-   "start": 10247,
+   "start": 10551,
    "end": 12288
   },
   {
-   "start": 12672,
+   "start": 12800,
    "end": 14336
   },
   {
@@ -149,8 +149,8 @@
    "end": 53248
   }
  ],
- "used": 10790,
- "free_total": 33241,
+ "used": 11222,
+ "free_total": 32809,
  "zero_page": [
   [
    34,
@@ -177,5 +177,5 @@
    254
   ]
  ],
- "blocks": 32
+ "blocks": 34
 }

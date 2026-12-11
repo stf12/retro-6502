@@ -17,8 +17,10 @@ A Flappy Bird style game for the C64, built one step at a time.
   speed, and three clouds drift at a quarter of it, passing behind the pipes.
 - **Step 7: the title logo.** "FLAP 64" in big letters with a black outline,
   crossed by the six stripes of the old rainbow logos, changed by raster interrupts.
-- **Step 8: a livelier title (this version).** The logo's colours cycle down its stripes, and
+- **Step 8: a livelier title.** The logo's colours cycle down its stripes, and
   FIRE TO FLY blinks on a line of its own, under the menu.
+- **Step 9: HARDER (this version).** When Beginner gets harder, the word HARDER rises over the
+  pipes in changing colours, the border flashes, and a fanfare plays alone while the music waits.
 
 Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects), `songs.s`
 (the music), `scenery.s` (the skyline characters and the cloud sprites) and `logo.s` (the
@@ -43,8 +45,8 @@ title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or c
   with an arrow, the others blue; each shows its best score. Fire or space starts the game.
   The choice stays for the next games.
   - **Beginner**: wide gaps, pipes further apart, gentle changes of height from one gap to the
-    next, a more forgiving hit box. Every 50 points it gets a little harder (a jingle, and the
-    score flashes yellow), and from 100 points it plays like Normal.
+    next, a more forgiving hit box. Every 50 points it gets a little harder (HARDER rises on the
+    screen with a fanfare, see *Levels*), and from 100 points it plays like Normal.
   - **Normal**: a little narrower, a little closer, bigger changes of height.
   - **Champion**: the game as it was before the levels: the narrowest gaps, the closest pipes,
     and a gap can be anywhere, whatever the last one was.
@@ -488,9 +490,31 @@ The difficulty is a **stage**, a row of four small tables at the end of `flappy.
 `set_stage` copies a stage into the variables the game uses (`gap_rows`, `pipe_space`,
 `gap_jump`) and works out the hit box from the margin. `start_play` sets the first stage of the
 level (`level_stage`); for Beginner, `add_point` checks the score after every point and moves to
-stage 1 at 50 and stage 2 at 100, with a jingle (`SFX_LEVELUP`, an arpeggio up to C7) and the
-score sprite flashing yellow for a second (`flash`, in `update_sprite`). A new stage changes the
-pipes still to come; those already on screen keep their gaps.
+stage 1 at 50 and stage 2 at 100. A new stage changes the pipes still to come; those already on
+screen keep their gaps.
+
+**Telling the player.** A stage up must be noticed by someone who is looking at the bird, not at
+the score, and with the music playing. So it speaks to the eye and to the ear at once:
+
+![Beginner at 50 points: the word HARDER in big letters in the middle of the screen, between the pipes, under the score 50](images/flappy-harder.png)
+
+- **HARDER**, in letters 16 pixels high, rises a pixel every other frame for 1.2 seconds in the
+  middle of the screen (`start_harder`, `update_harder`). Its colour changes every 4 frames,
+  yellow, orange, red, purple, blue, white, never green, which would vanish over a pipe; in the
+  last frames it fades through white and light grey into the colour of the sky. The word says what
+  happens: the pipes do not go faster (the speed never changes), they get narrower, closer and
+  more irregular.
+- It is made of **sprites 6 and 7**, the last two free, expanded to 48 × 42 pixels: three letters
+  each, one per byte column. `make_harder` builds them at the start from the letters of the
+  charset (that is, of the character ROM), made bold by ORing each line with itself a pixel to the
+  right. Being sprites, they pass over the pipes without cutting holes in them, as a text in
+  characters would.
+- **The border flashes white** for 4 frames: it is seen out of the corner of the eye.
+- **A fanfare** on a sawtooth (brighter than the square wave of the point's ding): C6, E6, G6,
+  C7, each note struck again with a frame of gate off, then E7 held with a slight vibrato, 0.7 s.
+  So that it is heard, **the music holds** for 40 frames (`hold_music` in `sound.s`): voices 1
+  and 2 are released, the song waits and then goes on from the row where it was.
+- The score still flashes yellow for a second, as before.
 
 Gravity, the flap and the scrolling speed are the same in every level, so the hand does not have
 to learn the bird again. What makes the game hard is mostly the **jump** between two gaps: going
@@ -561,12 +585,14 @@ the control register (waveform and gate) and a frequency high byte, ended by 0:
 | flap | 6 | noise sweeping up: a whoosh |
 | point | 16 | square wave, B5 then E6: ding-ding |
 | crash | 38 | a burst of noise falling in pitch, then a triangle whistle falling with the bird |
+| HARDER | 34 | sawtooth fanfare: C6 E6 G6 C7 struck one by one, then E7 held with a slight vibrato; the music holds meanwhile |
 
 ![One second of play on the three voices: bass and melody go on; on voice 3 two flaps and a point take over, and the drums that fall during them are skipped.](images/flappy-voices.svg)
 
 `play_sfx` turns the gate of voice 3 off, sets the effect's envelope and pulse width, and from the
 next frame `sfx_tick` plays the frames; meanwhile `play_row` leaves voice 3 alone, so the bass and
-the melody never stop. When the effect ends, the next drum loads its instrument again. The game
+the melody never stop (except for HARDER: there `hold_music` releases them too and makes the song
+wait, so that the fanfare sounds alone). When the effect ends, the next drum loads its instrument again. The game
 calls them from `flap`, `add_point`, the pipe hit and `game_over`; the music changes in
 `new_game` (title), `start_play` (game), the hit (stop) and `game_over` (the jingle).
 
@@ -581,7 +607,7 @@ How much of the 6502 does the game use? One PAL frame lasts 312 raster lines of 
 whatever the interrupt leaves is spent by the main loop waiting for a message to print. So the
 question is: how many cycles does `frame` take, frame after frame?
 
-![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,935 cycles on average, 76 % of a frame, almost all of it scrolling; a frame that rotates the skyline 6,321 (32 %); a fine scroll frame 1,051 (5 %). The worst frame measured: 15,845 (81 %), the first frame of a game. Over a whole game the CPU is busy 36 % of the time: scrolling 17.6 %, parallax 14.3 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 46 %, rotate_skyline 35 %, then move_clouds.](images/flappy-performance.svg)
+![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,922 cycles on average, 76 % of a frame, almost all of it scrolling; a frame that rotates the skyline 6,353 (32 %); a fine scroll frame 1,076 (5 %). The worst frame measured: 16,262 (83 %), the first frame of a game. Over a whole game the CPU is busy 37 % of the time: scrolling 17.6 %, parallax 14.3 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 46 %, rotate_skyline 35 %, then move_clouds.](images/flappy-performance.svg)
 
 **How it is measured.** `make flappy-profile` builds the demo with debug labels and runs it in
 py65, a 6502 emulator in Python (`tools/flappy_profile.py`): the program in 64 KB of memory,
@@ -592,10 +618,10 @@ crossings included) added to the routine it belongs to. The demo plays Normal an
 
 | Frame, Champion | Mean | Worst | What takes the time |
 |---|---|---|---|
-| flying, coarse scroll (1 frame in 4) | 14,935 | 15,496 | `shift_playfield`: 13,700 |
-| flying, skyline rotation (1 frame in 2) | 6,321 | 7,400 | `rotate_skyline`: about 5,200 |
-| flying, fine scroll (1 frame in 4) | 1,051 | 1,273 | controls, physics, collisions, clouds: about 800 |
-| new game or first flap (clears rows 0-20, draws the skyline) | about 13,300 | 15,845 | `clear_playfield`, `draw_band` |
+| flying, coarse scroll (1 frame in 4) | 14,922 | 15,482 | `shift_playfield`: 13,700 |
+| flying, skyline rotation (1 frame in 2) | 6,353 | 7,432 | `rotate_skyline`: about 5,300 |
+| flying, fine scroll (1 frame in 4) | 1,076 | 1,297 | controls, physics, collisions, clouds: about 800 |
+| new game or first flap (clears rows 0-20, draws the skyline) | about 13,300 | 16,262 | `clear_playfield`, `draw_band` |
 | title, game over, falling | 200-350 | | |
 
 Normal gives the same numbers within a few cycles: the levels change the pipes, not the work.
@@ -606,7 +632,7 @@ characters moved one by one, about 16 cycles each (`lda` 4 or 5, `sta` 5, `inx` 
 and the joystick) about 220 cycles, the collision test about 250, a row of music up to 1,300,
 an effect frame a few dozen. The parallax added in step 6 takes about a third: `rotate_skyline`
 (40 lines of 8 bytes, each `lsr` and 8 `ror`, about 5,200 cycles every other frame) and
-`move_clouds` (about 3 %). Over a whole game the CPU works 36 % of the time and waits 64 %.
+`move_clouds` (about 3 %). Over a whole game the CPU works 37 % of the time and waits 63 %.
 
 ![Eight frames of flying: one in four uses about 15,000 of the 19,656 cycles of a PAL frame for the coarse scroll; one in two about 6,300 to rotate the skyline; the fourth about 1,000.](images/flappy-frame-budget.svg)
 
@@ -619,10 +645,10 @@ an effect frame a few dozen. The parallax added in step 6 takes about a third: `
   600 cycles (they are counted in *Racing the beam*);
 - **sprites**: on each line where a sprite is shown the VIC-II takes about 2 cycles for it: the
   bird, the two score sprites and the clouds, about 100 cycles while the interrupt runs (it runs
-  mostly in the border and below the clouds).
+  mostly in the border and below the clouds); about 200 more for the 1.2 seconds of HARDER.
 
-So the worst flying frame is about 15,496 + 54 + 600 + 100 ≈ 16,250 cycles on the real machine,
-**83 % of a frame**: some 3,400 cycles (54 lines) are still free even then, and on average the
+So the worst flying frame is about 15,482 + 54 + 600 + 300 ≈ 16,450 cycles on the real machine,
+**84 % of a frame**: some 3,200 cycles (50 lines) are still free even then, and on average the
 CPU is idle almost two thirds of the time.
 
 **If more speed were ever needed**, the place is clear, and there are two classic ways:
@@ -643,7 +669,7 @@ and the band of colour on the screen is the time it took, a raster line per 63 c
 
 How big is the game, and how much of the C64 does it take?
 
-![Above, the 8,089 bytes of build/flappy.prg part by part: code 3,932 bytes (49 %), of which the game 3,420 and the music player 512; data 4,143 bytes (51 %), of which the music 2,442, the skyline and the clouds 512, the title logo 368, the bird, pipes, ground and score digits 280, the texts 231, the sound effects 197, other tables 113. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 10,790 bytes used (16 %), 33,241 bytes of RAM still free.](images/flappy-memory.svg)
+![Above, the 8,387 bytes of build/flappy.prg part by part: code 4,180 bytes (50 %), of which the game 3,619 and the music player 561; data 4,193 bytes (50 %), of which the music 2,442, the skyline and the clouds 512, the title logo 368, the bird, pipes, ground and score digits 280, the texts 231, the sound effects 221, other tables 139. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 11,222 bytes used (17 %), 32,809 bytes of RAM still free.](images/flappy-memory.svg)
 
 **How it is measured.** `make flappy` asks ca65 and ld65 for a debug file
 (`build/flappy.dbg`, `-g` and `--dbgfile`; the program does not change by a byte): it tells, for
@@ -652,20 +678,20 @@ every byte of the program, the source file and the line it comes from. `make fla
 by label), prints the table and writes `docs/images/flappy-memory.json` for the figure. So the
 numbers follow the code, step after step.
 
-**The file: 8,089 bytes**, 32 blocks of the 664 on a 1541 disk.
+**The file: 8,387 bytes**, 34 blocks of the 664 on a 1541 disk.
 
 | Part | Bytes | Share |
 |---|---|---|
 | BASIC line `SYS 2061` and load address | 14 | 0.2 % |
-| game code (`flappy.s`) | 3,420 | 42.3 % |
-| music and effects player (`sound.s`) | 512 | 6.3 % |
-| music: three songs (`songs.s`) | 2,442 | 30.2 % |
-| skyline and clouds (`scenery.s`) | 512 | 6.3 % |
-| title logo (`logo.s`) | 368 | 4.5 % |
-| bird, pipes, ground, score digits | 280 | 3.5 % |
-| texts and their tables | 231 | 2.9 % |
-| sound effects and note table (`sound.s`) | 197 | 2.4 % |
-| other tables: stages, rows, clouds, stripes | 113 | 1.4 % |
+| game code (`flappy.s`) | 3,619 | 43.2 % |
+| music and effects player (`sound.s`) | 561 | 6.7 % |
+| music: three songs (`songs.s`) | 2,442 | 29.1 % |
+| skyline and clouds (`scenery.s`) | 512 | 6.1 % |
+| title logo (`logo.s`) | 368 | 4.4 % |
+| bird, pipes, ground, score digits | 280 | 3.3 % |
+| texts and their tables | 231 | 2.8 % |
+| sound effects and note table (`sound.s`) | 221 | 2.6 % |
+| other tables: stages, rows, clouds, stripes, HARDER | 139 | 1.7 % |
 
 - **A third of the game is music.** The 24 patterns are stored as they are, 96 bytes each, in
   the tracker's format: simple to play and to edit, not compact. A packed format (only the rows
@@ -686,12 +712,13 @@ sprite frames and the charset are built at start and never loaded.
 | `$0000-$03FF` | zero page, stack, KERNAL and BASIC work area | 1,024 |
 | `$0400-$07FF` | screen (40 × 25) and sprite pointers | 1,024 |
 | `$0801-$080C` | BASIC line `SYS 2061` | 12 |
-| `$080D-$1768` | code (the game, then the sound) | 3,932 |
-| `$1769-$2797` | data: music, effects, texts, tables, skyline, logo, cloud and bird frames, characters | 4,143 |
-| `$2798-$2806` | variables | 111 |
+| `$080D-$1860` | code (the game, then the sound) | 4,180 |
+| `$1861-$28C1` | data: music, effects, texts, tables, skyline, logo, cloud and bird frames, characters | 4,193 |
+| `$28C2-$2936` | variables | 117 |
 | `$3000-$307F` | bird frames, copied here at start | 128 |
 | `$3080-$30BF` | score sprite, drawn by `render_score` | 64 |
 | `$30C0-$317F` | cloud frames, copied here at start | 192 |
+| `$3180-$31FF` | HARDER, built by `make_harder` from the charset | 128 |
 | `$3800-$3C9F` | charset: 64 characters from the ROM, 8 for the pipes and the ground, 40 for the skyline, 36 for the logo | 1,184 |
 | `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs | |
 | `$24-$29` | zero page pointers for the song, the pattern row and the sound effect (IRQ) | |
@@ -702,8 +729,8 @@ Some data is there twice: the bird and cloud frames are in the program and in th
 64 bytes in its bank, so the program copies them where it wants them. The cost is 320 bytes;
 the gain is a program that can grow without moving anything.
 
-**What is left.** 10,790 bytes are the game's, 16 % of the 64 KB. Free RAM: 33,241 bytes, in four
-places: `$2807-$2FFF` (2.0 KB, where the program can grow without moving the sprites), `$3180-$37FF`,
+**What is left.** 11,222 bytes are the game's, 17 % of the 64 KB. Free RAM: 32,809 bytes, in four
+places: `$2937-$2FFF` (1.7 KB, where the program can grow without moving the sprites), `$3200-$37FF`,
 `$3CA0-$9FFF` (25 KB) and `$C000-$CFFF` (4 KB). And that is without touching the 20 KB of RAM
 under the BASIC and KERNAL ROMs, that a game could switch in. There is room for many more songs,
 levels and pictures before memory becomes a problem; the CPU time (see *Performance*) will run
@@ -763,6 +790,11 @@ that is what makes a held button flap once.
   - Step 8: eight more title screenshots at unrelated moments: the stripes' colours move down
     one stripe between shots a few frames apart, every pixel line of the logo still has one
     colour, the grass stays green, and FIRE TO FLY is there in some shots and gone in others.
+  - Step 9: a test build of the demo that starts in Beginner, run in VICE (warp) until a stage
+    up, with a breakpoint in `update_harder` that stops it at a chosen frame for a screenshot:
+    HARDER appears at 50 points, the border is white in its first frames and black after, the
+    colours change, and the game goes on. The fanfare and the held music were not listened to in
+    the emulator: to be heard on the real machine.
 - **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
   after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
 - **sidplayfp** (reSID, 6581): `build/flappy.sid` rendered to audio, song by song; and the whole
@@ -782,9 +814,9 @@ and a program of a few megabytes? The original game, in 2013 and 2014, for compa
 
 | | The original | FLAP 64 |
 |---|---|---|
-| Size | 2.6 MB (version 1.2, February 2014) | 8,089 bytes, about 330 times less |
-| On 1541 disks | about 16 disks | 32 blocks: 20 copies on one disk |
-| In C64 memories | about 40 whole C64s, 64 KB each | 16 % of one |
+| Size | 2.6 MB (version 1.2, February 2014) | 8,387 bytes, about 320 times less |
+| On 1541 disks | about 16 disks | 34 blocks: 19 copies on one disk |
+| In C64 memories | about 40 whole C64s, 64 KB each | 17 % of one |
 | Written in | two or three days | six steps, and a lot of fun |
 | Downloads | about 50 million | one, from a Kung Fu Flash |
 | Advertising | about $50,000 a day | none: free admission, like the museum |

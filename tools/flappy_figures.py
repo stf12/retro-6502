@@ -897,7 +897,7 @@ def fig_screen(names, out):
     svg = Svg(680, y0 + 25 * c + 128, "Screen layout")
     svg.text(30, 30, "The screen: 40 × 25 characters", 15, INK, weight=500)
     svg.text(30, 48, "Rows 0-20 scroll (16-20 with the skyline); grass and sand never "
-                     "copied; bird, score and clouds are sprites.", 12)
+                     "copied; bird, score, clouds and HARDER are sprites.", 12)
     bd = 14
     svg.rect(x0 - bd, y0 - bd, 40 * c + 2 * bd, 25 * c + 2 * bd, hexrgb(0))
     for r in range(25):

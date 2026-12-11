@@ -12,7 +12,8 @@
 ;
 ; Both run once per frame from the raster IRQ: sfx_tick, then music_tick.
 ; Needs: SID (= $D400). Entry points: sound_init, play_song, stop_music,
-; music_tick, play_sfx, sfx_tick; music_on switches the songs on and off.
+; hold_music, music_tick, play_sfx, sfx_tick; music_on switches the songs on
+; and off.
 ; ---------------------------------------------------------------------------
 
 ; Zero page pointers (BASIC's temporary pointers, unused while we run)
@@ -25,6 +26,8 @@ V3      = SID + 14              ; voice 3 registers
 
 ; Start song A (SONG_*) from its first pattern; nothing if the music is off.
 play_song:
+        ldx #0
+        stx mus_hold            ; a new song is never held
         ldx music_on
         beq stop_music
         tax
@@ -87,11 +90,34 @@ start_pattern:
         sta mus_playing
         rts
 
+; Hold the music for A frames: voices 1 and 2 (and 3 if no effect has it)
+; are released, and the song waits, then goes on from the row where it was.
+; A fanfare effect sounds alone this way.
+hold_music:
+        sta mus_hold
+        lda mus_playing
+        beq @done
+        ldx #2
+@v:     cpx #2
+        bne @off
+        lda sfx_active
+        bne @next
+@off:   ldy voice_off,x
+        lda vctrl,x
+        sta SID+4,y             ; gate off
+@next:  dex
+        bpl @v
+@done:  rts
+
 ; Every frame: every mus_speed frames, play a row and move to the next.
 music_tick:
         lda mus_playing
         beq @done
-        dec mus_tick
+        lda mus_hold            ; held: wait
+        beq @run
+        dec mus_hold
+        rts
+@run:   dec mus_tick
         bne @done
         lda mus_speed
         sta mus_tick
@@ -291,6 +317,7 @@ sound_init:
         dex
         bpl @clr
         sta mus_playing
+        sta mus_hold
         sta sfx_active
         sta vctrl
         sta vctrl+1
@@ -350,13 +377,19 @@ sfx_hit:
         .byte 0
 
 ; Level up: a quick arpeggio C6 E6 G6, then C7 ringing out.
+; HARDER: a short fanfare on a sawtooth, brighter than the point's square
+; wave. C6 E6 G6 C7, each note struck again (a frame with the gate off), then
+; E7 held with a slight vibrato, ringing out. The music holds meanwhile
+; (hold_music), so it sounds alone.
 sfx_levelup:
-        .byte $09, $00, $08
-        .byte $41, $45,  $41, $45,  $41, $45
-        .byte $41, $57,  $41, $57,  $41, $57
-        .byte $41, $68,  $41, $68,  $41, $68
-        .byte $41, $8B,  $41, $8B,  $41, $8B,  $41, $8B,  $41, $8B,  $41, $8B
-        .byte $41, $8B,  $41, $8B
+        .byte $0A, $A9, $08
+        .byte $20, $45,  $21, $45,  $21, $45
+        .byte $20, $57,  $21, $57,  $21, $57
+        .byte $20, $68,  $21, $68,  $21, $68
+        .byte $20, $8B,  $21, $8B,  $21, $8B,  $21, $8B
+        .byte $20, $AF,  $21, $AF,  $21, $AF,  $21, $B0,  $21, $B0
+        .byte $21, $AF,  $21, $AF,  $21, $B0,  $21, $B0,  $21, $AF,  $21, $AF
+        .byte $21, $B0,  $21, $B0,  $21, $AF,  $21, $AF,  $21, $AF
         .byte 0
 
         .include "songs.s"
@@ -367,6 +400,7 @@ music_on:   .res 1              ; 1: play_song plays; 0: it stops the music
 mus_playing: .res 1             ; a song is playing
 mus_speed:  .res 1              ; frames per row
 mus_tick:   .res 1              ; frames left before the next row
+mus_hold:   .res 1              ; frames left of a hold (hold_music)
 mus_pos:    .res 1              ; position in the song (offset of the pattern)
 mus_row:    .res 1              ; row in the pattern, 0-15
 vctrl:      .res 3              ; waveform bits of each voice's control register

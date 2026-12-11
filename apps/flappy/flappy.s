@@ -22,6 +22,9 @@
 ; $D023 a few lines apart while the beam draws it.
 ; Step 8: the title moves. The logo's colours cycle down its stripes, and
 ; FIRE TO FLY blinks on a line of its own.
+; Step 9: HARDER. When Beginner steps up, HARDER rises over the pipes in
+; rainbow colours (sprites 6 and 7), the border flashes, and a fanfare plays
+; alone while the music holds.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
@@ -84,6 +87,12 @@ SPR1_Y  = $D003
 SPR2_X  = $D004
 SPR2_Y  = $D005
 SPR3_COL = $D02A                ; the clouds' colours: $D02A-$D02C
+SPR6_COL = $D02D                ; HARDER: sprites 6 and 7
+SPR7_COL = $D02E
+SPR6_X  = $D00C
+SPR6_Y  = $D00D
+SPR7_X  = $D00E
+SPR7_Y  = $D00F
 
 VIC_CTRL1 = $D011               ; bit 7 = raster line bit 8
 VIC_RASTER = $D012
@@ -132,6 +141,7 @@ SCOREDATA = SPRDATA + NFRAMES*64 ; the score sprite, drawn by render_score
 SCOREPTR = SPRBASE + NFRAMES
 NCLOUDS  = 3                    ; sprites 3, 4, 5, behind the characters
 CLOUDDATA = SCOREDATA + 64      ; their frames, copied here at start
+HARDERDATA = CLOUDDATA + 3*64   ; HARDER: two sprites, built from the charset
 CLOUDPTR = SCOREPTR + 1
 CHARSET = $3800                 ; our charset (2 KB at most)
 MEMSETUP = ((SCREEN / $0400) << 4) | ((CHARSET / $0800) << 1)  ; for $D018
@@ -169,6 +179,7 @@ C_CYAN   = 3
 C_GREEN  = 5
 C_YELLOW = 7
 C_ORANGE = 8
+C_LGREY  = 15
 C_RED    = 2
 C_PURPLE = 4
 C_LGREEN = 13
@@ -236,6 +247,10 @@ L_CHAMPION = 2
 NLEVELS    = 3
 BEGINNER_TOP = 2                ; Beginner climbs from stage 0 to stage 2
 FLASH_FRAMES = 50               ; the score flashes for 1 s at a stage up
+HARDER_FRAMES = 60              ; HARDER is shown 1.2 s ...
+HARDER_Y = 118                  ; ... rising from this sprite Y
+HARDER_X = 24 + 160 - 48        ; two expanded sprites, 96 pixels, centred
+HOLD_FRAMES = 40                ; the music waits for the fanfare
 
 ; Messages (index into the msg_* tables)
 M_NONE   = $FF
@@ -321,8 +336,8 @@ start:
         sta SPR0_COL
         lda #$01
         sta SPR_MC              ; bird multicolour, score and clouds hires
-        lda #%111110
-        sta SPR_XEXP            ; score sprites and clouds double size
+        lda #%11111110
+        sta SPR_XEXP            ; score sprites, clouds, HARDER double size
         sta SPR_YEXP
         lda #%111000
         sta SPR_PRIO            ; the clouds behind the characters
@@ -330,6 +345,15 @@ start:
         sta SPR_XMSB
         lda #BIRD_X
         sta SPR0_X
+        lda #HARDER_X           ; HARDER: sprites 6 and 7, side by side
+        sta SPR6_X
+        lda #HARDER_X + 48
+        sta SPR7_X
+        lda #CLOUDPTR + 3
+        sta SPRPTR+6
+        lda #CLOUDPTR + 4
+        sta SPRPTR+7
+        jsr make_harder
 
         ; the score: sprite 1 white, in front of sprite 2, its black shadow
         lda #C_WHITE
@@ -554,6 +578,7 @@ frame:
         jmp @sound
 @dead:  jsr do_dead
 @sound: jsr move_clouds
+        jsr update_harder
         jsr update_sprite
         jsr sfx_tick            ; voice 3, when an effect has it
         jmp music_tick
@@ -966,6 +991,8 @@ new_game:
         sta vel
         sta vel+1
         sta xscroll
+        sta harder              ; no HARDER, and the border black again
+        sta VIC_BORDER
         lda #C_TEXT
         jsr clear_playfield
         lda #M_READY
@@ -1254,6 +1281,9 @@ add_point:
         jsr set_stage
         lda #FLASH_FRAMES
         sta flash
+        jsr start_harder
+        lda #HOLD_FRAMES        ; the music waits: the fanfare sounds alone
+        jsr hold_music
         lda #SFX_LEVELUP
         bne @sfx
 @point: lda #SFX_POINT
@@ -1427,6 +1457,99 @@ update_sprite:
 ; --- sound -------------------------------------------------------------------------
 
         .include "sound.s"
+
+; --- HARDER -----------------------------------------------------------------------
+
+; Build the two HARDER sprites from the charset's letters (8 lines each, 3
+; letters a sprite, one per byte column), made bold: each line ORed with
+; itself a pixel to the right. Called once, after make_charset.
+make_harder:
+        lda #0
+        ldx #127
+@clr:   sta HARDERDATA,x
+        dex
+        bpl @clr
+        ldx #5
+@letter:
+        stx hk
+        lda harder_code,x       ; the letter's glyph in the charset
+        asl
+        asl
+        asl
+        tay
+        lda harder_off,x        ; where it goes in the sprites
+        tax
+        lda #8
+        sta hrow
+@row:   lda CHARSET,y
+        sta hb
+        lsr
+        ora hb
+        sta HARDERDATA,x
+        iny
+        inx
+        inx
+        inx
+        dec hrow
+        bne @row
+        ldx hk
+        dex
+        bpl @letter
+        rts
+
+; A stage up: show HARDER from its first frame.
+start_harder:
+        lda #HARDER_FRAMES
+        sta harder
+        lda #HARDER_Y
+        sta harder_y
+        lda SPR_ENABLE
+        ora #%11000000
+        sta SPR_ENABLE
+        rts
+
+; Every frame while HARDER is shown: it rises a pixel every other frame, its
+; colour runs through the rainbow and at the end fades into the sky; the
+; border is white for its first frames.
+update_harder:
+        lda harder
+        beq @done
+        dec harder
+        beq @off
+        ldx harder
+        txa
+        and #1
+        bne @y
+        dec harder_y
+@y:     lda harder_y
+        sta SPR6_Y
+        sta SPR7_Y
+        cpx #6                  ; the last frames: fading out
+        bcs @rainbow
+        lda harder_fade,x
+        bcc @col
+@rainbow:
+        txa
+        lsr
+        lsr
+        and #7
+        tay
+        lda harder_cols,y
+@col:   sta SPR6_COL
+        sta SPR7_COL
+        lda #C_BLACK            ; the border flashes white at the start
+        cpx #HARDER_FRAMES - 4
+        bcc @border
+        lda #C_WHITE
+@border:
+        sta VIC_BORDER
+@done:  rts
+@off:   lda SPR_ENABLE
+        and #%00111111
+        sta SPR_ENABLE
+        lda #C_BLACK
+        sta VIC_BORDER
+        rts
 
 ; --- screen -----------------------------------------------------------------------
 
@@ -1740,6 +1863,14 @@ band_first:   .byte CH_SKY0, CH_SKY0+8, CH_SKY0+16, CH_SKY0+24, CH_SKY0+32
 stripe_line:
         .byte LOGO_TOP+5, LOGO_TOP+10, LOGO_TOP+15, LOGO_TOP+21, LOGO_TOP+26
         .byte LOGO_TOP+31, 0
+; HARDER: screen codes of its letters, their place in the two sprites (byte
+; offset of their first line), the colours while it rises, then its fading.
+harder_code:  .byte 8, 1, 18, 4, 5, 18          ; H A R D E R
+harder_off:   .byte 0, 1, 2, 64, 65, 66
+harder_cols:  .byte C_YELLOW, C_WHITE, C_BLUE, C_PURPLE, C_RED, C_ORANGE ; read
+              .byte C_YELLOW, C_ORANGE          ; backwards; no green (the pipes)
+harder_fade:  .byte C_SKY, C_SKY, C_LGREY, C_LGREY, C_WHITE, C_WHITE
+
 rainbow:
         .byte C_GREEN, C_YELLOW, C_ORANGE, C_RED, C_PURPLE, C_BLUE
         .byte C_GREEN, C_YELLOW, C_ORANGE, C_RED, C_PURPLE, C_BLUE
@@ -1898,6 +2029,11 @@ stripe:     .res 1              ; logo_irq: the next stripe
 stripe_col: .res 6              ; this frame's colours of stripes 2-6, then green
 cyc_off:    .res 1              ; colour cycling: rainbow index of stripe 1
 cyc_timer:  .res 1
+harder:     .res 1              ; frames left of HARDER (0: not shown)
+harder_y:   .res 1
+hk:         .res 1              ; make_harder: letter
+hrow:       .res 1              ; make_harder: line
+hb:         .res 1              ; make_harder: the line being made bold
 digits:     .res 3              ; render_score: glyphs to draw (10 = blank)
 hit_cl:     .res 1              ; check_hit: columns of the box's sides
 hit_cr:     .res 1

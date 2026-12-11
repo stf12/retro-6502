@@ -118,7 +118,7 @@ def analyse(path):
     prog_start = seg["EXEHDR"][0]
     prog_end = seg["BSS"][0] + seg["BSS"][1]          # first free byte
     nchars = syms["CH_LOGO0"] + syms["NLOGOCHARS"]
-    nsprites = syms["NFRAMES"] + 1 + syms["NCLOUDS"]
+    nsprites = (syms["HARDERDATA"] + 128 - syms["SPRDATA"]) // 64
     ram = [  # start, end (exclusive), name, kind
         (0x0000, 0x0400, "zero page, stack, KERNAL and BASIC work area", "system"),
         (syms["SCREEN"], syms["SCREEN"] + 1024, "screen (40 x 25) and sprite pointers", "built"),
