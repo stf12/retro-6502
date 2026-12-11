@@ -20,6 +20,8 @@
 ; Step 7: the title logo. "FLAP 64" in big multicolour characters with a
 ; black outline, crossed by six rainbow stripes: raster interrupts change
 ; $D023 a few lines apart while the beam draws it.
+; Step 8: the title moves. The logo's colours cycle down its stripes, and
+; FIRE TO FLY blinks on a line of its own.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
@@ -154,6 +156,10 @@ LOGOCHARS = CHARSET + CH_LOGO0*8
 LOGO_ROW = 1                    ; screen rows 1-4 ...
 LOGO_COL = 10                   ; ... columns 10-29
 LOGO_TOP = 51 + LOGO_ROW*8      ; raster line of its first pixel line
+.assert C_TEXT = 0, error, "do_ready's blink needs C_TEXT = 0"
+CYCLE_FRAMES = 6                ; the logo's colours move a stripe every 6 frames
+FIRE_ROW = 17                   ; FIRE TO FLY, blinking, below the menu
+FIRE_LEN = 11
 
 ; Colours
 C_BLACK  = 0
@@ -278,6 +284,9 @@ start:
         bpl @best
         sta joyprev
         sta flash
+        sta logo_on             ; no logo yet
+        sta cyc_off
+        sta cyc_timer
         lda #L_NORMAL           ; the level chosen at the start
         sta level
 
@@ -468,6 +477,18 @@ irq:
         jsr frame
         lda logo_on             ; the logo on screen: its stripes this frame
         beq @exit
+        ldx cyc_off             ; the colours of this frame: the first now
+        lda rainbow,x           ; (in the border), the others into
+        sta VIC_BGCOL2          ; stripe_col for logo_irq, then green
+        ldy #0
+@col:   inx
+        lda rainbow,x
+        sta stripe_col,y
+        iny
+        cpy #5
+        bne @col
+        lda #C_GREEN
+        sta stripe_col+5
         lda #0
         sta stripe
         lda stripe_line
@@ -967,6 +988,22 @@ do_ready:
         adc #Y_START
         sta ypos
         jsr animate_wings
+        dec cyc_timer           ; the logo's colours move down a stripe
+        bpl @blink
+        lda #CYCLE_FRAMES-1
+        sta cyc_timer
+        dec cyc_off
+        bpl @blink
+        lda #5
+        sta cyc_off
+@blink: lda tick                ; FIRE TO FLY: 16 frames in black, 16 in
+        and #$10                ; the colour of the sky (hidden)
+        beq @on                 ; A = 0 = C_TEXT
+        lda #C_SKY
+@on:    ldx #FIRE_LEN-1
+@fire:  sta COLORRAM + FIRE_ROW*40 + (40-FIRE_LEN)/2,x
+        dex
+        bpl @fire
         lda press
         beq @wait
         jsr start_play
@@ -1622,8 +1659,11 @@ print:
 bob:    .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
 
 ; Messages: first text line and number of lines
-msg_first: .byte 1, 7
+msg_first: .byte 0, 7
 msg_lines: .byte 6, 3
+
+L0_TXT: scrcode "fire to fly"
+        .byte 0
 
 L1_TXT: scrcode "choose your level"
         .byte 0
@@ -1633,9 +1673,7 @@ L3_TXT: scrcode "  normal       best"
         .byte 0
 L4_TXT: scrcode "  champion     best"
         .byte 0
-L5_TXT: scrcode "up/down or 1-3, fire to fly"
-        .byte 0
-L6_TXT: scrcode "s: music on/off"
+L5_TXT: scrcode "up/down or 1-3: level   s: music"
         .byte 0
 L7_TXT: scrcode "game over"
         .byte 0
@@ -1655,8 +1693,8 @@ L1_SCR = SCREEN + 9*40 + (40-17)/2
 L2_SCR = SCREEN + MENU_ROW*40 + MENU_COL
 L3_SCR = SCREEN + (MENU_ROW+2)*40 + MENU_COL
 L4_SCR = SCREEN + (MENU_ROW+4)*40 + MENU_COL
-L5_SCR = SCREEN + 17*40 + (40-27)/2
-L6_SCR = SCREEN + 19*40 + (40-15)/2
+L5_SCR = SCREEN + 19*40 + (40-32)/2
+L0_SCR = SCREEN + FIRE_ROW*40 + (40-FIRE_LEN)/2
 L7_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
 L8_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
 L9_SCR = SCREEN + (MSG_ROW+4)*40 + (40-26)/2
@@ -1664,14 +1702,14 @@ SCORE_LINE = L8_SCR             ; put_number writes the numbers here
 SCORE_AT = 6                    ; "score " is 6 characters
 BEST_AT  = 17                   ; "score 000   best " is 17
 
-lines_scr_lo: .byte 0, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
-              .byte <L5_SCR, <L6_SCR, <L7_SCR, <L8_SCR, <L9_SCR
-lines_scr_hi: .byte 0, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
-              .byte >L5_SCR, >L6_SCR, >L7_SCR, >L8_SCR, >L9_SCR
-lines_txt_lo: .byte 0, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
-              .byte <L5_TXT, <L6_TXT, <L7_TXT, <L8_TXT, <L9_TXT
-lines_txt_hi: .byte 0, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
-              .byte >L5_TXT, >L6_TXT, >L7_TXT, >L8_TXT, >L9_TXT
+lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
+              .byte <L5_SCR, 0, <L7_SCR, <L8_SCR, <L9_SCR
+lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
+              .byte >L5_SCR, 0, >L7_SCR, >L8_SCR, >L9_SCR
+lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
+              .byte <L5_TXT, 0, <L7_TXT, <L8_TXT, <L9_TXT
+lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
+              .byte >L5_TXT, 0, >L7_TXT, >L8_TXT, >L9_TXT
 menu_lo:      .byte <L2_SCR, <L3_SCR, <L4_SCR
 menu_hi:      .byte >L2_SCR, >L3_SCR, >L4_SCR
 
@@ -1698,11 +1736,13 @@ band_first:   .byte CH_SKY0, CH_SKY0+8, CH_SKY0+16, CH_SKY0+24, CH_SKY0+32
 
 ; The logo's six stripes, as in the old rainbow logo. stripe_line: the
 ; raster line of each interrupt, one before the stripe; 0 ends the list.
+; The colours: rainbow from cyc_off; twice, so cyc_off+5 needs no wrap.
 stripe_line:
         .byte LOGO_TOP+5, LOGO_TOP+10, LOGO_TOP+15, LOGO_TOP+21, LOGO_TOP+26
         .byte LOGO_TOP+31, 0
-stripe_col:
-        .byte C_YELLOW, C_ORANGE, C_RED, C_PURPLE, C_BLUE, C_GREEN
+rainbow:
+        .byte C_GREEN, C_YELLOW, C_ORANGE, C_RED, C_PURPLE, C_BLUE
+        .byte C_GREEN, C_YELLOW, C_ORANGE, C_RED, C_PURPLE, C_BLUE
 
 ; Start of each scrolling row in screen memory, for check_hit
 row_lo:
@@ -1855,6 +1895,9 @@ cloud_xh:   .res NCLOUDS
 xmsb:       .res 1
 logo_on:    .res 1              ; 1: the logo is on screen, with its stripes
 stripe:     .res 1              ; logo_irq: the next stripe
+stripe_col: .res 6              ; this frame's colours of stripes 2-6, then green
+cyc_off:    .res 1              ; colour cycling: rainbow index of stripe 1
+cyc_timer:  .res 1
 digits:     .res 3              ; render_score: glyphs to draw (10 = blank)
 hit_cl:     .res 1              ; check_hit: columns of the box's sides
 hit_cr:     .res 1

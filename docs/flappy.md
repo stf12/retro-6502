@@ -15,8 +15,10 @@ A Flappy Bird style game for the C64, built one step at a time.
   each with its own best score. Beginner gets a little harder every 50 points, up to Normal.
 - **Step 6: parallax.** A city skyline scrolls behind the pipes at half their
   speed, and three clouds drift at a quarter of it, passing behind the pipes.
-- **Step 7: the title logo (this version).** "FLAP 64" in big letters with a black outline,
+- **Step 7: the title logo.** "FLAP 64" in big letters with a black outline,
   crossed by the six stripes of the old rainbow logos, changed by raster interrupts.
+- **Step 8: a livelier title (this version).** The logo's colours cycle down its stripes, and
+  FIRE TO FLY blinks on a line of its own, under the menu.
 
 Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects), `songs.s`
 (the music), `scenery.s` (the skyline characters and the cloud sprites) and `logo.s` (the
@@ -58,7 +60,7 @@ title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or c
 
 ![Game over: the bird on the grass between two pipes, the score 20 at the top, and the messages GAME OVER, SCORE 20 BEST 20, FIRE OR SPACE TO TRY AGAIN](images/flappy-gameover.png)
 
-![The title screen: the FLAP 64 logo in rainbow stripes with a black outline, the bird hovering, and the menu: Beginner, Normal with an arrow, Champion, each with its best score; the hints for the controls and the music](images/flappy-title.png)
+![The title screen: the FLAP 64 logo in rainbow stripes with a black outline, the bird hovering, and the menu: Beginner, Normal with an arrow, Champion, each with its best score; below, FIRE TO FLY, then one line of hints for the level and the music](images/flappy-title.png)
 
 A joystick in port 1 also works for fire, by accident of the hardware: port 1 shares its lines
 with the keyboard rows, and its fire line is the same row as `space`.
@@ -451,6 +453,21 @@ the logo's columns 10-29: no line is ever drawn half in one colour and half in t
 lines before a stripe are never *bad lines*, where the VIC-II would stop the CPU for 40 cycles.
 In VICE the screenshots of many frames show every pixel line of the logo in one colour.
 
+**Colour cycling.** Every `CYCLE_FRAMES` (6) frames, `do_ready` moves `cyc_off` back by one,
+and the colours move down a stripe: in a second the rainbow goes round more than once. The colours
+come from the table `rainbow`, written twice so that `cyc_off` + 5 never needs to wrap. At line
+250, `irq` stores the first stripe's colour (the beam is in the border) and copies the next five
+into `stripe_col`, the table `logo_irq` reads, with green last for the grass: the interrupts
+themselves did not change, and neither did their timing. It moves a whole stripe at a time, like
+the colour cycling of the games of the time. A smooth one, a line at a time, would put the stripe
+boundaries on bad lines too, where the store would fall in the middle of the logo: it would need a
+stable raster routine.
+
+**FIRE TO FLY** has a line of its own, row 17, under the menu, and blinks: `do_ready` writes its
+11 cells of colour RAM every frame, black for 16 frames and the colour of the sky for 16 (bit 4
+of `tick`), so the text appears and disappears without touching the screen memory. The hints for
+the level and the music share row 19.
+
 **What it costs.** Six short interrupts of about 60 cycles, about 400 cycles a frame (2 %), only
 on the title screen. The clouds pass behind the logo, because `%10` and `%11` count as
 foreground (see *Parallax*).
@@ -626,7 +643,7 @@ and the band of colour on the screen is the time it took, a raster line per 63 c
 
 How big is the game, and how much of the C64 does it take?
 
-![Above, the 8,008 bytes of build/flappy.prg part by part: code 3,858 bytes (48 %), of which the game 3,346 and the music player 512; data 4,136 bytes (52 %), of which the music 2,442, the skyline and the clouds 512, the title logo 368, the bird, pipes, ground and score digits 280, the texts 230, the sound effects 197, other tables 107. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 10,701 bytes used (16 %), 33,330 bytes of RAM still free.](images/flappy-memory.svg)
+![Above, the 8,089 bytes of build/flappy.prg part by part: code 3,932 bytes (49 %), of which the game 3,420 and the music player 512; data 4,143 bytes (51 %), of which the music 2,442, the skyline and the clouds 512, the title logo 368, the bird, pipes, ground and score digits 280, the texts 231, the sound effects 197, other tables 113. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 10,790 bytes used (16 %), 33,241 bytes of RAM still free.](images/flappy-memory.svg)
 
 **How it is measured.** `make flappy` asks ca65 and ld65 for a debug file
 (`build/flappy.dbg`, `-g` and `--dbgfile`; the program does not change by a byte): it tells, for
@@ -635,20 +652,20 @@ every byte of the program, the source file and the line it comes from. `make fla
 by label), prints the table and writes `docs/images/flappy-memory.json` for the figure. So the
 numbers follow the code, step after step.
 
-**The file: 8,008 bytes**, 32 blocks of the 664 on a 1541 disk.
+**The file: 8,089 bytes**, 32 blocks of the 664 on a 1541 disk.
 
 | Part | Bytes | Share |
 |---|---|---|
 | BASIC line `SYS 2061` and load address | 14 | 0.2 % |
-| game code (`flappy.s`) | 3,346 | 41.8 % |
-| music and effects player (`sound.s`) | 512 | 6.4 % |
-| music: three songs (`songs.s`) | 2,442 | 30.5 % |
-| skyline and clouds (`scenery.s`) | 512 | 6.4 % |
-| title logo (`logo.s`) | 368 | 4.6 % |
+| game code (`flappy.s`) | 3,420 | 42.3 % |
+| music and effects player (`sound.s`) | 512 | 6.3 % |
+| music: three songs (`songs.s`) | 2,442 | 30.2 % |
+| skyline and clouds (`scenery.s`) | 512 | 6.3 % |
+| title logo (`logo.s`) | 368 | 4.5 % |
 | bird, pipes, ground, score digits | 280 | 3.5 % |
-| texts and their tables | 230 | 2.9 % |
-| sound effects and note table (`sound.s`) | 197 | 2.5 % |
-| other tables: stages, rows, clouds, stripes | 107 | 1.3 % |
+| texts and their tables | 231 | 2.9 % |
+| sound effects and note table (`sound.s`) | 197 | 2.4 % |
+| other tables: stages, rows, clouds, stripes | 113 | 1.4 % |
 
 - **A third of the game is music.** The 24 patterns are stored as they are, 96 bytes each, in
   the tracker's format: simple to play and to edit, not compact. A packed format (only the rows
@@ -669,9 +686,9 @@ sprite frames and the charset are built at start and never loaded.
 | `$0000-$03FF` | zero page, stack, KERNAL and BASIC work area | 1,024 |
 | `$0400-$07FF` | screen (40 × 25) and sprite pointers | 1,024 |
 | `$0801-$080C` | BASIC line `SYS 2061` | 12 |
-| `$080D-$171E` | code (the game, then the sound) | 3,858 |
-| `$171F-$2746` | data: music, effects, texts, tables, skyline, logo, cloud and bird frames, characters | 4,136 |
-| `$2747-$27AD` | variables | 103 |
+| `$080D-$1768` | code (the game, then the sound) | 3,932 |
+| `$1769-$2797` | data: music, effects, texts, tables, skyline, logo, cloud and bird frames, characters | 4,143 |
+| `$2798-$2806` | variables | 111 |
 | `$3000-$307F` | bird frames, copied here at start | 128 |
 | `$3080-$30BF` | score sprite, drawn by `render_score` | 64 |
 | `$30C0-$317F` | cloud frames, copied here at start | 192 |
@@ -685,8 +702,8 @@ Some data is there twice: the bird and cloud frames are in the program and in th
 64 bytes in its bank, so the program copies them where it wants them. The cost is 320 bytes;
 the gain is a program that can grow without moving anything.
 
-**What is left.** 10,701 bytes are the game's, 16 % of the 64 KB. Free RAM: 33,330 bytes, in four
-places: `$27AE-$2FFF` (2.1 KB, where the program can grow without moving the sprites), `$3180-$37FF`,
+**What is left.** 10,790 bytes are the game's, 16 % of the 64 KB. Free RAM: 33,241 bytes, in four
+places: `$2807-$2FFF` (2.0 KB, where the program can grow without moving the sprites), `$3180-$37FF`,
 `$3CA0-$9FFF` (25 KB) and `$C000-$CFFF` (4 KB). And that is without touching the 20 KB of RAM
 under the BASIC and KERNAL ROMs, that a game could switch in. There is room for many more songs,
 levels and pictures before memory becomes a problem; the CPU time (see *Performance*) will run
@@ -743,6 +760,9 @@ that is what makes a held button flap once.
   - Step 7: in VICE, screenshots of the title in six frames taken at unrelated moments: every
     pixel line of the logo has its letters in a single colour (no stripe boundary inside a
     line), and the demo in flight shows green pipes and grass, so `$D023` is set back.
+  - Step 8: eight more title screenshots at unrelated moments: the stripes' colours move down
+    one stripe between shots a few frames apart, every pixel line of the logo still has one
+    colour, the grass stays green, and FIRE TO FLY is there in some shots and gone in others.
 - **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
   after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
 - **sidplayfp** (reSID, 6581): `build/flappy.sid` rendered to audio, song by song; and the whole
@@ -750,7 +770,7 @@ that is what makes a held button flap once.
 
 ## Next steps
 
-1. **Polish**: the ground and the skyline scrolling on the title screen, the logo's colours cycling, messages that do
+1. **Polish**: the ground and the skyline scrolling on the title screen, messages that do
    not cut holes in the pipes, best scores that survive a reset (saved to disk).
 2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
    and compose new tunes there.
@@ -762,7 +782,7 @@ and a program of a few megabytes? The original game, in 2013 and 2014, for compa
 
 | | The original | FLAP 64 |
 |---|---|---|
-| Size | 2.6 MB (version 1.2, February 2014) | 8,008 bytes, about 330 times less |
+| Size | 2.6 MB (version 1.2, February 2014) | 8,089 bytes, about 330 times less |
 | On 1541 disks | about 16 disks | 32 blocks: 20 copies on one disk |
 | In C64 memories | about 40 whole C64s, 64 KB each | 16 % of one |
 | Written in | two or three days | six steps, and a lot of fun |

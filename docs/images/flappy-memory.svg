@@ -2,27 +2,27 @@
 <title>Flappy's memory</title>
 <defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
 <rect width="680" height="575" fill="#ffffff"/>
-<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">The file: build/flappy.prg, 8,008 bytes (32 blocks on a 1541 disk)</text>
-<rect x="30" y="50" width="1.08392" height="34" fill="#888780" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="31.0839" y="50" width="259.056" height="34" fill="#534AB7" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="290.14" y="50" width="39.6404" height="34" fill="#7F77DD" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="329.78" y="50" width="189.066" height="34" fill="#BA7517" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="518.846" y="50" width="15.2522" height="34" fill="#EF9F27" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="534.098" y="50" width="39.6404" height="34" fill="#0F6E56" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="573.739" y="50" width="28.4915" height="34" fill="#D4537E" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="602.23" y="50" width="21.6783" height="34" fill="#1D9E75" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="623.909" y="50" width="17.8072" height="34" fill="#5DCAA5" stroke="#ffffff" stroke-width="0.8"/>
-<rect x="641.716" y="50" width="8.28422" height="34" fill="#9FE1CB" stroke="#ffffff" stroke-width="0.8"/>
-<path d="M32.0839 92v5H328.78v-5" fill="none" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="180.432" y="112" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">code: 3,858 bytes (48 %)</text>
-<path d="M330.78 92v5H649v-5" fill="none" stroke="#5F5E5A" stroke-width="0.8"/>
-<text x="489.89" y="112" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">data: 4,136 bytes (52 %)</text>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">The file: build/flappy.prg, 8,089 bytes (32 blocks on a 1541 disk)</text>
+<rect x="30" y="50" width="1.07306" height="34" fill="#888780" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="31.0731" y="50" width="262.134" height="34" fill="#534AB7" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="293.207" y="50" width="39.2434" height="34" fill="#7F77DD" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="332.45" y="50" width="187.173" height="34" fill="#BA7517" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="519.623" y="50" width="15.0995" height="34" fill="#EF9F27" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="534.722" y="50" width="39.2434" height="34" fill="#0F6E56" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="573.966" y="50" width="28.2062" height="34" fill="#D4537E" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="602.172" y="50" width="21.4612" height="34" fill="#1D9E75" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="623.633" y="50" width="17.7055" height="34" fill="#5DCAA5" stroke="#ffffff" stroke-width="0.8"/>
+<rect x="641.339" y="50" width="8.66114" height="34" fill="#9FE1CB" stroke="#ffffff" stroke-width="0.8"/>
+<path d="M32.0731 92v5H331.45v-5" fill="none" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="181.762" y="112" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">code: 3,932 bytes (49 %)</text>
+<path d="M333.45 92v5H649v-5" fill="none" stroke="#5F5E5A" stroke-width="0.8"/>
+<text x="491.225" y="112" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">data: 4,143 bytes (51 %)</text>
 <rect x="30" y="125" width="12" height="12" rx="2" fill="#888780"/>
 <text x="48" y="135" font-size="11.5" fill="#5F5E5A" text-anchor="start">BASIC line SYS 2061 and load address</text>
 <text x="330" y="135" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">14</text>
 <rect x="350" y="125" width="12" height="12" rx="2" fill="#534AB7"/>
 <text x="368" y="135" font-size="11.5" fill="#5F5E5A" text-anchor="start">game code (flappy.s)</text>
-<text x="650" y="135" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">3,346</text>
+<text x="650" y="135" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">3,420</text>
 <rect x="30" y="145" width="12" height="12" rx="2" fill="#7F77DD"/>
 <text x="48" y="155" font-size="11.5" fill="#5F5E5A" text-anchor="start">music and effects player (sound.s)</text>
 <text x="330" y="155" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">512</text>
@@ -43,12 +43,12 @@
 <text x="650" y="195" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">280</text>
 <rect x="30" y="205" width="12" height="12" rx="2" fill="#5DCAA5"/>
 <text x="48" y="215" font-size="11.5" fill="#5F5E5A" text-anchor="start">texts and their tables</text>
-<text x="330" y="215" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">230</text>
+<text x="330" y="215" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">231</text>
 <rect x="350" y="205" width="12" height="12" rx="2" fill="#9FE1CB"/>
 <text x="368" y="215" font-size="11.5" fill="#5F5E5A" text-anchor="start">other tables: stages, rows, clouds</text>
-<text x="650" y="215" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">107</text>
+<text x="650" y="215" font-size="11.5" fill="#2C2C2A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">113</text>
 <text x="30" y="255" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">While it runs: the 64 KB, one square per KB</text>
-<text x="30" y="273" font-size="12" fill="#5F5E5A" text-anchor="start">The game uses 10,701 bytes (16 %); 33,330 bytes of RAM are still free.</text>
+<text x="30" y="273" font-size="12" fill="#5F5E5A" text-anchor="start">The game uses 10,790 bytes (16 %); 33,241 bytes of RAM are still free.</text>
 <rect x="88" y="291" width="34" height="36" fill="#ffffff"/>
 <rect x="88" y="291" width="34" height="36" fill="#888780"/>
 <rect x="88" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
@@ -67,8 +67,8 @@
 <rect x="232" y="291" width="34" height="36" fill="#534AB7"/>
 <rect x="232" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="268" y="291" width="34" height="36" fill="#ffffff"/>
-<rect x="268" y="291" width="26.5293" height="36" fill="#534AB7"/>
-<rect x="294.529" y="291" width="7.4707" height="36" fill="#0F6E56"/>
+<rect x="268" y="291" width="28.9863" height="36" fill="#534AB7"/>
+<rect x="296.986" y="291" width="5.01367" height="36" fill="#0F6E56"/>
 <rect x="268" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="304" y="291" width="34" height="36" fill="#ffffff"/>
 <rect x="304" y="291" width="34" height="36" fill="#0F6E56"/>
@@ -80,12 +80,12 @@
 <rect x="376" y="291" width="34" height="36" fill="#0F6E56"/>
 <rect x="376" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="412" y="291" width="34" height="36" fill="#ffffff"/>
-<rect x="412" y="291" width="27.8574" height="36" fill="#0F6E56"/>
-<rect x="439.857" y="291" width="3.41992" height="36" fill="#EF9F27"/>
-<rect x="443.277" y="291" width="2.72266" height="36" fill="#ffffff"/>
+<rect x="412" y="291" width="30.5469" height="36" fill="#0F6E56"/>
+<rect x="442.547" y="291" width="3.45312" height="36" fill="#EF9F27"/>
 <rect x="412" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="448" y="291" width="34" height="36" fill="#ffffff"/>
-<rect x="448" y="291" width="34" height="36" fill="#ffffff"/>
+<rect x="448" y="291" width="0.232422" height="36" fill="#EF9F27"/>
+<rect x="448.232" y="291" width="33.7676" height="36" fill="#ffffff"/>
 <rect x="448" y="291" width="34" height="36" fill="none" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="484" y="291" width="34" height="36" fill="#ffffff"/>
 <rect x="484" y="291" width="34" height="36" fill="#ffffff"/>

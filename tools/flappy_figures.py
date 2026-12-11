@@ -923,9 +923,10 @@ def fig_screen(names, out):
     lr, lc = names["LOGO_ROW"], names["LOGO_COL"]
     svg.rect(x0 + lc * c, y0 + lr * c + 2, 20 * c, 4 * c - 4, "#ffffff", None, rx=2,
              extra=' fill-opacity="0.7"')
-    svg.text(x0 + (lc + 10) * c, y0 + (lr + 2) * c + 4, "logo", 10, INK, "middle", 600)
+    svg.text(x0 + (lc + 1) * c, y0 + (lr + 3) * c + 4, "logo (title)", 10, INK, "start", 600)
     for r, label in ((9, "menu"), (mr, "menu"), (mr + 2, "menu"),
-                     (mr + 4, "menu"), (17, "hints"), (19, "hints")):
+                     (mr + 4, "menu"), (names["FIRE_ROW"], "fire to fly (blinks)"),
+                     (19, "hints")):
         svg.rect(x0 + 8 * c, y0 + r * c + 2, 24 * c, c - 4, "#ffffff", None, rx=2,
                  extra=' fill-opacity="0.7"')
         svg.text(x0 + 20 * c, y0 + r * c + c - 3, label, 9, INK, "middle")
@@ -1921,7 +1922,8 @@ def fig_phone(out):
 # --- the title logo ----------------------------------------------------------------
 
 def read_logo(src_dir, names):
-    """logo.s: the picture in its comment (. G K); flappy.s: the stripes."""
+    """logo.s: the picture in its comment (. G K); flappy.s: the stripes' lines
+    and colours (rainbow, as on the first step of the cycling)."""
     art = []
     for line in open(os.path.join(src_dir, "logo.s"), encoding="utf-8"):
         m = re.match(r"^;   ([.GK]{20,})\s*$", line)
@@ -1929,7 +1931,7 @@ def read_logo(src_dir, names):
             art.append(m.group(1))
     tables = {}
     lines = open(os.path.join(src_dir, "flappy.s"), encoding="utf-8").read().splitlines()
-    for label in ("stripe_line:", "stripe_col:"):
+    for label in ("stripe_line:", "rainbow:"):
         i = lines.index(label) + 1
         vals = []
         while lines[i].strip().startswith(".byte"):
@@ -1937,7 +1939,8 @@ def read_logo(src_dir, names):
                      for v in lines[i].partition(";")[0].strip()[5:].split(",")]
             i += 1
         tables[label[:-1]] = vals
-    return art, tables["stripe_line"][:-1], tables["stripe_col"]
+    rainbow = tables["rainbow"]               # colour cycling, at its first step:
+    return art, tables["stripe_line"][:-1], rainbow[1:6] + [names["C_GREEN"]]
 
 
 def fig_logo(names, logo, out):
@@ -1951,12 +1954,14 @@ def fig_logo(names, logo, out):
             c = cols[k]
             k += 1
         colour_at.append(c)
-    svg = Svg(680, 490, "The title logo: one colour register, six stripes", crisp=True)
+    svg = Svg(680, 500, "The title logo: one colour register, six stripes", crisp=True)
     svg.text(30, 30, "The title logo: one colour register, six stripes", 15, INK, weight=500)
     svg.text(30, 48, "The letters are %10 pixels, all drawn in the colour of $D023; an interrupt "
                      "on the line before each stripe changes it.", 12)
+    svg.text(30, 64, f"Every {names['CYCLE_FRAMES']} frames the colours move down a stripe "
+                     "(colour cycling): here, the first of the six steps.", 12)
     px, py = 5, 3                             # one multicolour pixel: 2 hires wide
-    x0, y0 = 30, 75
+    x0, y0 = 30, 85
     w = len(art[0])
     svg.rect(x0 - 4, y0 - 6, w * px + 8, len(art) * py + 12, hexrgb(names["C_SKY"]))
     for y, row in enumerate(art):
@@ -1991,7 +1996,7 @@ def fig_logo(names, logo, out):
     svg.text(xl + 16, yy + 22, "(the grass); then 250", 11, mono=True)
 
     # one raster line: when the store happens
-    ty = 250
+    ty = 260
     svg.text(30, ty, "When the colour changes: the line before a stripe, and the start of the next",
              13, INK, weight=500)
     cyc = 7.6                                 # pixels per cycle

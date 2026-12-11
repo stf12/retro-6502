@@ -1,5 +1,5 @@
 {
- "file_size": 8008,
+ "file_size": 8089,
  "parts": [
   {
    "key": "header",
@@ -11,7 +11,7 @@
    "key": "game",
    "label": "game code (flappy.s)",
    "group": "code",
-   "bytes": 3346
+   "bytes": 3420
   },
   {
    "key": "player",
@@ -53,16 +53,16 @@
    "key": "texts",
    "label": "texts and their tables",
    "group": "data",
-   "bytes": 230
+   "bytes": 231
   },
   {
    "key": "tables",
    "label": "other tables: stages, rows, clouds",
    "group": "data",
-   "bytes": 107
+   "bytes": 113
   }
  ],
- "variables": 103,
+ "variables": 111,
  "ram": [
   {
    "start": 0,
@@ -84,19 +84,19 @@
   },
   {
    "start": 2061,
-   "end": 5919,
+   "end": 5993,
    "name": "code",
    "kind": "file"
   },
   {
-   "start": 5919,
-   "end": 10055,
+   "start": 5993,
+   "end": 10136,
    "name": "data",
    "kind": "file"
   },
   {
-   "start": 10055,
-   "end": 10158,
+   "start": 10136,
+   "end": 10247,
    "name": "variables",
    "kind": "built"
   },
@@ -133,7 +133,7 @@
  ],
  "free": [
   {
-   "start": 10158,
+   "start": 10247,
    "end": 12288
   },
   {
@@ -149,8 +149,8 @@
    "end": 53248
   }
  ],
- "used": 10701,
- "free_total": 33330,
+ "used": 10790,
+ "free_total": 33241,
  "zero_page": [
   [
    34,

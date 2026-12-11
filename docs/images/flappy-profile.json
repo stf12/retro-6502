@@ -2,9 +2,9 @@
  "normal": {
   "share": {
    "irq": 0.4,
-   "scroll": 17.6,
+   "scroll": 17.5,
    "parallax": 14.3,
-   "game": 3.0,
+   "game": 3.1,
    "sound": 0.7,
    "demo": 0.3
   },
@@ -18,19 +18,19 @@
     "max": 80
    },
    "scroll": {
-    "mean": 13736,
-    "max": 14185
+    "mean": 13698,
+    "max": 14147
    },
    "parallax": {
     "mean": 386,
     "max": 521
    },
    "game": {
-    "mean": 616,
-    "max": 1008
+    "mean": 621,
+    "max": 1036
    },
    "sound": {
-    "mean": 53,
+    "mean": 54,
     "max": 232
    },
    "demo": {
@@ -38,8 +38,8 @@
     "max": 72
    },
    "total": {
-    "mean": 14935,
-    "max": 15490
+    "mean": 14903,
+    "max": 15480
    }
   },
   "rotation": {
@@ -52,15 +52,15 @@
     "max": 31
    },
    "parallax": {
-    "mean": 5316,
-    "max": 5343
+    "mean": 5323,
+    "max": 5350
    },
    "game": {
-    "mean": 592,
-    "max": 620
+    "mean": 596,
+    "max": 624
    },
    "sound": {
-    "mean": 229,
+    "mean": 230,
     "max": 1305
    },
    "demo": {
@@ -68,8 +68,8 @@
     "max": 72
    },
    "total": {
-    "mean": 6318,
-    "max": 7403
+    "mean": 6329,
+    "max": 7414
    }
   },
   "fine_music_row": {
@@ -116,11 +116,11 @@
     "max": 302
    },
    "game": {
-    "mean": 592,
-    "max": 620
+    "mean": 596,
+    "max": 624
    },
    "sound": {
-    "mean": 46,
+    "mean": 47,
     "max": 151
    },
    "demo": {
@@ -128,22 +128,22 @@
     "max": 72
    },
    "total": {
-    "mean": 1051,
-    "max": 1222
+    "mean": 1055,
+    "max": 1226
    }
   },
-  "play_mean": 7155,
-  "worst": 15872,
+  "play_mean": 7154,
+  "worst": 15975,
   "routines": [
    [
     "shift_playfield",
-    19994292,
-    46.8
+    19937596,
+    46.6
    ],
    [
     "rotate_skyline",
-    15451152,
-    36.1
+    15472040,
+    36.2
    ],
    [
     "move_clouds",
@@ -152,7 +152,7 @@
    ],
    [
     "test_row",
-    1062304,
+    1086176,
     2.5
    ],
    [
@@ -207,7 +207,7 @@
    ],
    [
     "sfx_tick",
-    160623,
+    163086,
     0.4
    ]
   ]
@@ -217,7 +217,7 @@
    "irq": 0.4,
    "scroll": 17.6,
    "parallax": 14.3,
-   "game": 3.0,
+   "game": 3.1,
    "sound": 0.7,
    "demo": 0.3
   },
@@ -231,19 +231,19 @@
     "max": 80
    },
    "scroll": {
-    "mean": 13740,
-    "max": 14171
+    "mean": 13702,
+    "max": 14133
    },
    "parallax": {
     "mean": 382,
     "max": 463
    },
    "game": {
-    "mean": 615,
-    "max": 1008
+    "mean": 620,
+    "max": 1036
    },
    "sound": {
-    "mean": 52,
+    "mean": 53,
     "max": 232
    },
    "demo": {
@@ -251,8 +251,8 @@
     "max": 72
    },
    "total": {
-    "mean": 14933,
-    "max": 15494
+    "mean": 14900,
+    "max": 15476
    }
   },
   "rotation": {
@@ -265,15 +265,15 @@
     "max": 31
    },
    "parallax": {
-    "mean": 5314,
-    "max": 5343
+    "mean": 5321,
+    "max": 5350
    },
    "game": {
-    "mean": 591,
-    "max": 620
+    "mean": 595,
+    "max": 624
    },
    "sound": {
-    "mean": 232,
+    "mean": 233,
     "max": 1287
    },
    "demo": {
@@ -281,8 +281,8 @@
     "max": 72
    },
    "total": {
-    "mean": 6318,
-    "max": 7399
+    "mean": 6329,
+    "max": 7405
    }
   },
   "fine_music_row": {
@@ -329,11 +329,11 @@
     "max": 302
    },
    "game": {
-    "mean": 592,
-    "max": 620
+    "mean": 596,
+    "max": 624
    },
    "sound": {
-    "mean": 46,
+    "mean": 47,
     "max": 151
    },
    "demo": {
@@ -341,22 +341,22 @@
     "max": 72
    },
    "total": {
-    "mean": 1049,
-    "max": 1271
+    "mean": 1053,
+    "max": 1275
    }
   },
-  "play_mean": 7164,
-  "worst": 15884,
+  "play_mean": 7163,
+  "worst": 15987,
   "routines": [
    [
     "shift_playfield",
-    16309017,
-    45.6
+    16262771,
+    45.4
    ],
    [
     "rotate_skyline",
-    12567006,
-    35.2
+    12583995,
+    35.1
    ],
    [
     "move_clouds",
@@ -370,8 +370,8 @@
    ],
    [
     "test_row",
-    863382,
-    2.4
+    882777,
+    2.5
    ],
    [
     "frame",

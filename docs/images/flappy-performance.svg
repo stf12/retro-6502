@@ -8,32 +8,32 @@
 <text x="30" y="109" font-size="11" fill="#5F5E5A" text-anchor="start">1 frame in 4</text>
 <rect x="200" y="80" width="440" height="30" rx="3" fill="#FAFAF7" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="200" y="80" width="1.7908" height="30" fill="#888780"/>
-<rect x="201.791" y="80" width="307.57" height="30" fill="#534AB7"/>
-<rect x="509.361" y="80" width="8.55108" height="30" fill="#7F77DD"/>
-<rect x="517.912" y="80" width="13.7668" height="30" fill="#0F6E56"/>
-<rect x="531.679" y="80" width="1.16402" height="30" fill="#BA7517"/>
-<rect x="532.843" y="80" width="1.43264" height="30" fill="#D3D1C7"/>
-<text x="501.57" y="99" font-size="11" fill="#ffffff" text-anchor="end" font-weight="600">14,933  (76 %)</text>
+<rect x="201.791" y="80" width="306.72" height="30" fill="#534AB7"/>
+<rect x="508.51" y="80" width="8.55108" height="30" fill="#7F77DD"/>
+<rect x="517.061" y="80" width="13.8787" height="30" fill="#0F6E56"/>
+<rect x="530.94" y="80" width="1.18641" height="30" fill="#BA7517"/>
+<rect x="532.127" y="80" width="1.43264" height="30" fill="#D3D1C7"/>
+<text x="500.72" y="99" font-size="11" fill="#ffffff" text-anchor="end" font-weight="600">14,900  (76 %)</text>
 <text x="30" y="142" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">skyline rotation</text>
 <text x="30" y="157" font-size="11" fill="#5F5E5A" text-anchor="start">2 frames in 4</text>
 <rect x="200" y="128" width="440" height="30" rx="3" fill="#FAFAF7" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="200" y="128" width="1.90273" height="30" fill="#888780"/>
 <rect x="201.903" y="128" width="1" height="30" fill="#534AB7"/>
-<rect x="202.597" y="128" width="118.954" height="30" fill="#7F77DD"/>
-<rect x="321.551" y="128" width="13.2295" height="30" fill="#0F6E56"/>
-<rect x="334.78" y="128" width="5.19333" height="30" fill="#BA7517"/>
-<rect x="339.974" y="128" width="1.43264" height="30" fill="#D3D1C7"/>
-<text x="347.406" y="147" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">6,318  (32 %)</text>
+<rect x="202.597" y="128" width="119.111" height="30" fill="#7F77DD"/>
+<rect x="321.707" y="128" width="13.3191" height="30" fill="#0F6E56"/>
+<rect x="335.026" y="128" width="5.21571" height="30" fill="#BA7517"/>
+<rect x="340.242" y="128" width="1.43264" height="30" fill="#D3D1C7"/>
+<text x="347.675" y="147" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">6,329  (32 %)</text>
 <text x="30" y="190" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">fine scroll only</text>
 <text x="30" y="205" font-size="11" fill="#5F5E5A" text-anchor="start">1 frame in 4</text>
 <rect x="200" y="176" width="440" height="30" rx="3" fill="#FAFAF7" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="200" y="176" width="1.7908" height="30" fill="#888780"/>
 <rect x="201.791" y="176" width="1" height="30" fill="#534AB7"/>
 <rect x="202.485" y="176" width="5.28287" height="30" fill="#7F77DD"/>
-<rect x="207.768" y="176" width="13.2519" height="30" fill="#0F6E56"/>
-<rect x="221.02" y="176" width="1.02971" height="30" fill="#BA7517"/>
-<rect x="222.049" y="176" width="1.43264" height="30" fill="#D3D1C7"/>
-<text x="229.482" y="195" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">1,049  (5 %)</text>
+<rect x="207.768" y="176" width="13.3415" height="30" fill="#0F6E56"/>
+<rect x="221.109" y="176" width="1.0521" height="30" fill="#BA7517"/>
+<rect x="222.161" y="176" width="1.43264" height="30" fill="#D3D1C7"/>
+<text x="229.594" y="195" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">1,053  (5 %)</text>
 <line x1="200" y1="218" x2="200" y2="222" stroke="#5F5E5A" stroke-width="0.8"/>
 <text x="200" y="234" font-size="9" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">0</text>
 <line x1="311.925" y1="218" x2="311.925" y2="222" stroke="#5F5E5A" stroke-width="0.8"/>
@@ -44,8 +44,8 @@
 <text x="535.775" y="234" font-size="9" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">15,000</text>
 <line x1="640" y1="74" x2="640" y2="222" stroke="#C0392B" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="640" y="70" font-size="10" fill="#C0392B" text-anchor="end">one frame</text>
-<line x1="555.564" y1="74" x2="555.564" y2="222" stroke="#2C2C2A" stroke-width="1" stroke-dasharray="2 2"/>
-<text x="551.564" y="70" font-size="10" fill="#2C2C2A" text-anchor="end">worst 15,884 (81 %)</text>
+<line x1="557.869" y1="74" x2="557.869" y2="222" stroke="#2C2C2A" stroke-width="1" stroke-dasharray="2 2"/>
+<text x="553.869" y="70" font-size="10" fill="#2C2C2A" text-anchor="end">worst 15,987 (81 %)</text>
 <rect x="30" y="254" width="12" height="12" rx="2" fill="#888780"/>
 <text x="47" y="264" font-size="11" fill="#2C2C2A" text-anchor="start">interrupt</text>
 <rect x="115.8" y="254" width="12" height="12" rx="2" fill="#534AB7"/>
@@ -62,19 +62,19 @@
 <rect x="30" y="312" width="2.48" height="30" fill="#888780"/>
 <rect x="32.48" y="312" width="109.12" height="30" fill="#534AB7"/>
 <rect x="141.6" y="312" width="88.66" height="30" fill="#7F77DD"/>
-<rect x="230.26" y="312" width="18.6" height="30" fill="#0F6E56"/>
-<rect x="248.86" y="312" width="4.34" height="30" fill="#BA7517"/>
-<rect x="253.2" y="312" width="1.86" height="30" fill="#D3D1C7"/>
-<rect x="255.06" y="312" width="394.94" height="30" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="0.5"/>
-<text x="452.53" y="331" font-size="11" fill="#5F5E5A" text-anchor="middle">free: 64 %, the main loop waiting</text>
+<rect x="230.26" y="312" width="19.22" height="30" fill="#0F6E56"/>
+<rect x="249.48" y="312" width="4.34" height="30" fill="#BA7517"/>
+<rect x="253.82" y="312" width="1.86" height="30" fill="#D3D1C7"/>
+<rect x="255.68" y="312" width="394.32" height="30" fill="#F1EFE8" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="452.84" y="331" font-size="11" fill="#5F5E5A" text-anchor="middle">free: 64 %, the main loop waiting</text>
 <text x="30" y="360" font-size="11" fill="#2C2C2A" text-anchor="start">scrolling 18 %, parallax 14 %, game 3 %, music and effects 0.7 %, interrupt and demo pilot 0.7 %</text>
 <text x="30" y="394" font-size="14" fill="#2C2C2A" text-anchor="start" font-weight="500">The routines that take the most (share of all the cycles)</text>
 <text x="30" y="422" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">shift_playfield</text>
-<rect x="170" y="412" width="200.64" height="14" rx="2" fill="#534AB7"/>
-<text x="376.64" y="423" font-size="10" fill="#2C2C2A" text-anchor="start">45.6 %</text>
+<rect x="170" y="412" width="199.76" height="14" rx="2" fill="#534AB7"/>
+<text x="375.76" y="423" font-size="10" fill="#2C2C2A" text-anchor="start">45.4 %</text>
 <text x="30" y="444" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">rotate_skyline</text>
-<rect x="170" y="434" width="154.88" height="14" rx="2" fill="#7F77DD"/>
-<text x="330.88" y="445" font-size="10" fill="#2C2C2A" text-anchor="start">35.2 %</text>
+<rect x="170" y="434" width="154.44" height="14" rx="2" fill="#7F77DD"/>
+<text x="330.44" y="445" font-size="10" fill="#2C2C2A" text-anchor="start">35.1 %</text>
 <text x="30" y="466" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">move_clouds</text>
 <rect x="170" y="456" width="14.08" height="14" rx="2" fill="#7F77DD"/>
 <text x="190.08" y="467" font-size="10" fill="#2C2C2A" text-anchor="start">3.2 %</text>
@@ -82,8 +82,8 @@
 <rect x="170" y="478" width="12.76" height="14" rx="2" fill="#0F6E56"/>
 <text x="188.76" y="489" font-size="10" fill="#2C2C2A" text-anchor="start">2.9 %</text>
 <text x="30" y="510" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">test_row</text>
-<rect x="170" y="500" width="10.56" height="14" rx="2" fill="#0F6E56"/>
-<text x="186.56" y="511" font-size="10" fill="#2C2C2A" text-anchor="start">2.4 %</text>
+<rect x="170" y="500" width="11" height="14" rx="2" fill="#0F6E56"/>
+<text x="187" y="511" font-size="10" fill="#2C2C2A" text-anchor="start">2.5 %</text>
 <text x="30" y="532" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">frame</text>
 <rect x="170" y="522" width="5.28" height="14" rx="2" fill="#888780"/>
 <text x="181.28" y="533" font-size="10" fill="#2C2C2A" text-anchor="start">1.2 %</text>
