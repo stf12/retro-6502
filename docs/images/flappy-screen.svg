@@ -1074,8 +1074,8 @@
 <line x1="100" y1="359" x2="540" y2="359" stroke="#ffffff" stroke-width="0.3"/>
 <rect x="100" y="84" width="11" height="275" fill="url(#hatch)"/>
 <rect x="529" y="84" width="11" height="275" fill="url(#hatch)"/>
-<rect x="188" y="108" width="264" height="7" rx="2" fill="#ffffff" fill-opacity="0.7"/>
-<text x="320" y="114" font-size="9" fill="#2C2C2A" text-anchor="middle">title</text>
+<rect x="210" y="97" width="220" height="40" rx="2" fill="#ffffff" fill-opacity="0.7"/>
+<text x="320" y="121" font-size="10" fill="#2C2C2A" text-anchor="middle" font-weight="600">logo</text>
 <rect x="188" y="185" width="264" height="7" rx="2" fill="#ffffff" fill-opacity="0.7"/>
 <text x="320" y="191" font-size="9" fill="#2C2C2A" text-anchor="middle">menu</text>
 <rect x="188" y="207" width="264" height="7" rx="2" fill="#ffffff" fill-opacity="0.7"/>
@@ -1117,7 +1117,7 @@
 <rect x="100" y="385" width="12" height="12" fill="url(#hatch)"/>
 <text x="118" y="395" font-size="11" fill="#5F5E5A" text-anchor="start">columns 0 and 39: under the border in 38 column mode</text>
 <text x="400" y="395" font-size="11" fill="#5F5E5A" text-anchor="start">game over: rows 10, 12, 14</text>
-<text x="100" y="451" font-size="11" fill="#5F5E5A" text-anchor="start">The menu and its hints are on the title screen only; the skyline is drawn when the game starts.</text>
+<text x="100" y="451" font-size="11" fill="#5F5E5A" text-anchor="start">The logo, the menu and its hints are on the title screen only; the skyline is drawn when the game starts.</text>
 <text x="100" y="415" font-size="11" fill="#5F5E5A" text-anchor="start">Sprite Y: row 0 starts at 50, the grass at GROUND_Y = 218; the bird dies at Y_DEAD = 200.</text>
 <text x="100" y="433" font-size="11" fill="#5F5E5A" text-anchor="start">Screen at $0400, colour RAM at $D800, charset at $3800, sprite frames at $3000.</text>
 </svg>

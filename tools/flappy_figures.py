@@ -920,7 +920,11 @@ def fig_screen(names, out):
     svg.rect(x0 + 39 * c, y0, c, 25 * c, "url(#hatch)")
     # text rows
     mr = names["MENU_ROW"]
-    for r, label in ((2, "title"), (9, "menu"), (mr, "menu"), (mr + 2, "menu"),
+    lr, lc = names["LOGO_ROW"], names["LOGO_COL"]
+    svg.rect(x0 + lc * c, y0 + lr * c + 2, 20 * c, 4 * c - 4, "#ffffff", None, rx=2,
+             extra=' fill-opacity="0.7"')
+    svg.text(x0 + (lc + 10) * c, y0 + (lr + 2) * c + 4, "logo", 10, INK, "middle", 600)
+    for r, label in ((9, "menu"), (mr, "menu"), (mr + 2, "menu"),
                      (mr + 4, "menu"), (17, "hints"), (19, "hints")):
         svg.rect(x0 + 8 * c, y0 + r * c + 2, 24 * c, c - 4, "#ffffff", None, rx=2,
                  extra=' fill-opacity="0.7"')
@@ -967,8 +971,8 @@ def fig_screen(names, out):
     svg.text(x0 + 18, yb, "columns 0 and 39: under the border in 38 column mode", 11)
     svg.text(x0 + 300, yb, f"game over: rows {names['MSG_ROW']}, {names['MSG_ROW'] + 2}, "
              f"{names['MSG_ROW'] + 4}", 11)
-    svg.text(x0, yb + 56, "The menu and its hints are on the title screen only; the skyline "
-             "is drawn when the game starts.", 11)
+    svg.text(x0, yb + 56, "The logo, the menu and its hints are on the title screen only; the "
+             "skyline is drawn when the game starts.", 11)
     svg.text(x0, yb + 20, f"Sprite Y: row 0 starts at 50, the grass at GROUND_Y = "
              f"{names['GROUND_Y']}; the bird dies at Y_DEAD = {names['Y_DEAD']}.", 11)
     svg.text(x0, yb + 38, "Screen at $0400, colour RAM at $D800, charset at $3800, "
@@ -1757,7 +1761,7 @@ def fig_skyline(names, sky, out):
 # --- memory ----------------------------------------------------------------------
 
 MEM_COL = {"header": "#888780", "game": ACCENT, "player": "#7F77DD", "music": "#BA7517",
-           "effects": "#EF9F27", "scenery": GREEN, "graphics": "#1D9E75",
+           "effects": "#EF9F27", "scenery": GREEN, "logo": "#D4537E", "graphics": "#1D9E75",
            "texts": "#5DCAA5", "tables": "#9FE1CB"}
 RAM_COL = {"system": "#888780", "file": None, "built": "#EF9F27", "rom": "#D3D1C7",
            "io": "#B4B2A9", "free": "#ffffff"}
@@ -1914,6 +1918,124 @@ def fig_phone(out):
     svg.save(os.path.join(out, "flappy-phone.svg"))
 
 
+# --- the title logo ----------------------------------------------------------------
+
+def read_logo(src_dir, names):
+    """logo.s: the picture in its comment (. G K); flappy.s: the stripes."""
+    art = []
+    for line in open(os.path.join(src_dir, "logo.s"), encoding="utf-8"):
+        m = re.match(r"^;   ([.GK]{20,})\s*$", line)
+        if m:
+            art.append(m.group(1))
+    tables = {}
+    lines = open(os.path.join(src_dir, "flappy.s"), encoding="utf-8").read().splitlines()
+    for label in ("stripe_line:", "stripe_col:"):
+        i = lines.index(label) + 1
+        vals = []
+        while lines[i].strip().startswith(".byte"):
+            vals += [ca65_value(v, names)
+                     for v in lines[i].partition(";")[0].strip()[5:].split(",")]
+            i += 1
+        tables[label[:-1]] = vals
+    return art, tables["stripe_line"][:-1], tables["stripe_col"]
+
+
+def fig_logo(names, logo, out):
+    art, lines, cols = logo
+    top = names["LOGO_TOP"]
+    first = names["C_GREEN"]                  # $D023 before the first interrupt
+    colour_at = []                            # $D023 on each line of the logo
+    c, k = first, 0
+    for y in range(len(art)):
+        while k < len(lines) and top + y >= lines[k] + 1:
+            c = cols[k]
+            k += 1
+        colour_at.append(c)
+    svg = Svg(680, 490, "The title logo: one colour register, six stripes", crisp=True)
+    svg.text(30, 30, "The title logo: one colour register, six stripes", 15, INK, weight=500)
+    svg.text(30, 48, "The letters are %10 pixels, all drawn in the colour of $D023; an interrupt "
+                     "on the line before each stripe changes it.", 12)
+    px, py = 5, 3                             # one multicolour pixel: 2 hires wide
+    x0, y0 = 30, 75
+    w = len(art[0])
+    svg.rect(x0 - 4, y0 - 6, w * px + 8, len(art) * py + 12, hexrgb(names["C_SKY"]))
+    for y, row in enumerate(art):
+        x = 0
+        while x < w:                          # runs of the same pixel, fewer rects
+            ch = row[x]
+            n = 1
+            while x + n < w and row[x + n] == ch:
+                n += 1
+            if ch != ".":
+                col = hexrgb(0) if ch == "K" else hexrgb(colour_at[y])
+                svg.rect(x0 + x * px, y0 + y * py, n * px, py, col)
+            x += n
+    # labels: raster line of each stripe
+    xl = x0 + w * px + 18
+    names_c = {names["C_GREEN"]: "green", names["C_YELLOW"]: "yellow",
+               names["C_ORANGE"]: "orange", names["C_RED"]: "red",
+               names["C_PURPLE"]: "purple", names["C_BLUE"]: "blue"}
+    starts = [(top, first, None)] + [(ln + 1, cl, ln) for ln, cl in zip(lines, cols)]
+    for i, (line, cl, irq) in enumerate(starts):
+        if line - top >= len(art):
+            continue
+        yy = y0 + (line - top) * py
+        svg.line(x0 - 4, yy, xl - 4, yy, TEXT, 0.5, dash="2 2")
+        svg.rect(xl, yy - 1, 10, 10, hexrgb(cl), INK, 0.5)
+        txt = f"line {line}: {names_c.get(cl, cl)}"
+        txt += f", irq {irq}" if irq else ""
+        svg.text(xl + 16, yy + 8, txt, 11, mono=True)
+    yy = y0 + len(art) * py
+    end = lines[-1]
+    svg.text(xl + 16, yy + 8, f"irq {end}: green again", 11, mono=True)
+    svg.text(xl + 16, yy + 22, "(the grass); then 250", 11, mono=True)
+
+    # one raster line: when the store happens
+    ty = 250
+    svg.text(30, ty, "When the colour changes: the line before a stripe, and the start of the next",
+             13, INK, weight=500)
+    cyc = 7.6                                 # pixels per cycle
+    bx, by, bh = 30, ty + 30, 26
+    def zone(c0, c1, row, fill, label=None, ink=INK):
+        svg.rect(bx + c0 * cyc, by + row * (bh + 44), (c1 - c0) * cyc, bh, fill, "#ffffff", 0.8)
+        if label:
+            svg.text(bx + (c0 + c1) / 2 * cyc, by + row * (bh + 44) + bh / 2 + 4, label, 10,
+                     ink, "middle")
+    for row, name in ((0, "line before"), (1, "stripe line")):
+        zone(0, 16, row, "#D3D1C7", "border")
+        zone(16, 26, row, hexrgb(names["C_SKY"]))
+        zone(26, 46, row, "#7F77DD", "logo, columns 10-29", "#ffffff")
+        zone(46, 56, row, hexrgb(names["C_SKY"]))
+        zone(56, 63, row, "#D3D1C7", "border")
+        svg.text(bx + 63 * cyc + 8, by + row * (bh + 44) + bh / 2 + 4, name, 11)
+    for cyc_mark in (0, 16, 56, 63):
+        svg.text(bx + cyc_mark * cyc, by - 6, str(cyc_mark), 10, TEXT, "middle", mono=True)
+    svg.text(bx - 2, by - 18, "cycle", 10, TEXT)
+    # the interrupt's way, on the line before
+    ay = by + bh + 8
+    steps = [(0, 4, "instr."), (4, 11, "IRQ"), (11, 40, "KERNAL entry"),
+             (40, 58, "logo_irq")]
+    for a, b, lab in steps:
+        svg.path(f"M{bx + a * cyc + 1} {ay}h{(b - a) * cyc - 2}", ACCENT, 2)
+        svg.text(bx + (a + b) / 2 * cyc, ay + 14, lab.split("\n")[0], 9.5, ACCENT, "middle")
+    svg.path(f"M{bx + 58 * cyc} {ay + 18}V{by + bh + 2}", INK, 1.2, arrow="a")
+    svg.text(bx + 58 * cyc + 6, ay + 28, "sta $D023", 10, INK, "start", 600, mono=True)
+    # the safe window
+    wx0 = bx + 54 * cyc
+    svg.rect(wx0, by - 4, bx + 63 * cyc - wx0, bh + 8, "none", GREEN, 2, 3)
+    svg.rect(bx, by + bh + 44 - 4, 26 * cyc, bh + 8, "none", GREEN, 2, 3)
+    svg.text(bx, by + 2 * (bh + 44) + 8,
+             "Green frames: where the store to $D023 may fall without a visible step in the "
+             "logo.", 11)
+    svg.text(bx, by + 2 * (bh + 44) + 26,
+             "It lands near cycle 60: a few cycles more or less (the instruction the interrupt "
+             "waits for, sprite", 11)
+    svg.text(bx, by + 2 * (bh + 44) + 42,
+             "DMA for the clouds) only move it within the frames. The lines before a stripe are "
+             "never bad lines.", 11)
+    svg.save(os.path.join(out, "flappy-logo.svg"))
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(here)
@@ -1963,6 +2085,7 @@ def main():
     else:
         print("no", mem_path, "(make flappy-memory): memory figure skipped")
     fig_phone(args.out)
+    fig_logo(names, read_logo(os.path.dirname(args.source), names), args.out)
     fig_flight(names, args.out)
     fig_fine_scroll(names, chars, args.out)
     fig_coarse_scroll(names, chars, args.out)

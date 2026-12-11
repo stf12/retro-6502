@@ -33,6 +33,7 @@ PARTS = [  # key, label, group
     ("music", "music: 3 songs (songs.s)", "data"),
     ("effects", "sound effects and note table (sound.s)", "data"),
     ("scenery", "skyline and clouds (scenery.s)", "data"),
+    ("logo", "title logo (logo.s)", "data"),
     ("graphics", "bird, pipes, ground, score digits", "data"),
     ("texts", "texts and their tables", "data"),
     ("tables", "other tables: stages, rows, clouds", "data"),
@@ -66,7 +67,7 @@ def analyse(path):
         if r["kind"] != "line" or "span" not in r:
             continue
         src = files[r["file"]]
-        ours = src in ("flappy.s", "sound.s", "songs.s", "scenery.s")
+        ours = src in ("flappy.s", "sound.s", "songs.s", "scenery.s", "logo.s")
         for sid in r["span"].split("+"):
             sp = spans[sid]
             seg = segs[sp["seg"]]
@@ -96,6 +97,8 @@ def analyse(path):
                 sizes["effects"] += 1
             elif src == "scenery.s":
                 sizes["scenery"] += 1
+            elif src == "logo.s":
+                sizes["logo"] += 1
             else:
                 lab = label_of(addr)
                 if lab in GRAPHICS:
@@ -114,7 +117,7 @@ def analyse(path):
 
     prog_start = seg["EXEHDR"][0]
     prog_end = seg["BSS"][0] + seg["BSS"][1]          # first free byte
-    nchars = syms["CH_SKY0"] + 40
+    nchars = syms["CH_LOGO0"] + syms["NLOGOCHARS"]
     nsprites = syms["NFRAMES"] + 1 + syms["NCLOUDS"]
     ram = [  # start, end (exclusive), name, kind
         (0x0000, 0x0400, "zero page, stack, KERNAL and BASIC work area", "system"),

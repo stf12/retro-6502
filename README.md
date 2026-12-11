@@ -224,8 +224,9 @@ Done so far: the bird (step 1: gravity, flaps, death on the ground), the
 pipes (step 2: smooth scrolling, random gaps), the game (step 3:
 collisions, score in a sprite, best score), the sound (step 4: three
 original tunes in the SID tracker's format, sound effects), the levels
-(step 5: Beginner, Normal, Champion) and the parallax (step 6: a city
-skyline at half speed and clouds passing behind the pipes).
+(step 5: Beginner, Normal, Champion), the parallax (step 6: a city
+skyline at half speed and clouds passing behind the pipes) and the title
+logo (step 7: rainbow stripes made with raster interrupts).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -247,7 +248,7 @@ to the Kung Fu Flash SD card and pick it from the menu.
 How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
 coarse scrolling racing the beam, multicolour characters and sprites,
 collisions read from screen memory, parallax with soft-scrolled
-characters and sprites behind the pipes, a BCD score drawn into a sprite,
+characters and sprites behind the pipes, raster colour stripes in the logo, a BCD score drawn into a sprite,
 a music player and sound effects on the SID, reading joystick and
 keyboard straight from the CIA, the levels, the performance measured
 cycle by cycle, and the memory byte by byte):

@@ -1,5 +1,5 @@
 {
- "file_size": 7462,
+ "file_size": 8008,
  "parts": [
   {
    "key": "header",
@@ -11,7 +11,7 @@
    "key": "game",
    "label": "game code (flappy.s)",
    "group": "code",
-   "bytes": 3167
+   "bytes": 3346
   },
   {
    "key": "player",
@@ -38,6 +38,12 @@
    "bytes": 512
   },
   {
+   "key": "logo",
+   "label": "title logo (logo.s)",
+   "group": "data",
+   "bytes": 368
+  },
+  {
    "key": "graphics",
    "label": "bird, pipes, ground, score digits",
    "group": "data",
@@ -47,16 +53,16 @@
    "key": "texts",
    "label": "texts and their tables",
    "group": "data",
-   "bytes": 244
+   "bytes": 230
   },
   {
    "key": "tables",
    "label": "other tables: stages, rows, clouds",
    "group": "data",
-   "bytes": 94
+   "bytes": 107
   }
  ],
- "variables": 101,
+ "variables": 103,
  "ram": [
   {
    "start": 0,
@@ -78,19 +84,19 @@
   },
   {
    "start": 2061,
-   "end": 5740,
+   "end": 5919,
    "name": "code",
    "kind": "file"
   },
   {
-   "start": 5740,
-   "end": 9509,
+   "start": 5919,
+   "end": 10055,
    "name": "data",
    "kind": "file"
   },
   {
-   "start": 9509,
-   "end": 9610,
+   "start": 10055,
+   "end": 10158,
    "name": "variables",
    "kind": "built"
   },
@@ -102,8 +108,8 @@
   },
   {
    "start": 14336,
-   "end": 15232,
-   "name": "charset (112 characters)",
+   "end": 15520,
+   "name": "charset (148 characters)",
    "kind": "built"
   },
   {
@@ -127,7 +133,7 @@
  ],
  "free": [
   {
-   "start": 9610,
+   "start": 10158,
    "end": 12288
   },
   {
@@ -135,7 +141,7 @@
    "end": 14336
   },
   {
-   "start": 15232,
+   "start": 15520,
    "end": 40960
   },
   {
@@ -143,8 +149,8 @@
    "end": 53248
   }
  ],
- "used": 9865,
- "free_total": 34166,
+ "used": 10701,
+ "free_total": 33330,
  "zero_page": [
   [
    34,
@@ -171,5 +177,5 @@
    254
   ]
  ],
- "blocks": 30
+ "blocks": 32
 }

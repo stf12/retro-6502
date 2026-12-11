@@ -10,7 +10,7 @@
 #
 # Commodore 64 only: sprites, raster IRQ, scrolling, joystick and keyboard matrix.
 
-FLAPPY_SRC = apps/flappy/flappy.s apps/flappy/sound.s apps/flappy/songs.s apps/flappy/scenery.s
+FLAPPY_SRC = apps/flappy/flappy.s apps/flappy/sound.s apps/flappy/songs.s apps/flappy/scenery.s apps/flappy/logo.s
 
 build/flappy.prg: $(FLAPPY_SRC)
 	@mkdir -p build

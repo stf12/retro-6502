@@ -9,31 +9,31 @@
 <rect x="200" y="80" width="440" height="30" rx="3" fill="#FAFAF7" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="200" y="80" width="1.7908" height="30" fill="#888780"/>
 <rect x="201.791" y="80" width="307.57" height="30" fill="#534AB7"/>
-<rect x="509.361" y="80" width="8.59585" height="30" fill="#7F77DD"/>
-<rect x="517.957" y="80" width="13.7668" height="30" fill="#0F6E56"/>
-<rect x="531.724" y="80" width="1.16402" height="30" fill="#BA7517"/>
-<rect x="532.888" y="80" width="1.43264" height="30" fill="#D3D1C7"/>
-<text x="501.57" y="99" font-size="11" fill="#ffffff" text-anchor="end" font-weight="600">14,935  (76 %)</text>
+<rect x="509.361" y="80" width="8.55108" height="30" fill="#7F77DD"/>
+<rect x="517.912" y="80" width="13.7668" height="30" fill="#0F6E56"/>
+<rect x="531.679" y="80" width="1.16402" height="30" fill="#BA7517"/>
+<rect x="532.843" y="80" width="1.43264" height="30" fill="#D3D1C7"/>
+<text x="501.57" y="99" font-size="11" fill="#ffffff" text-anchor="end" font-weight="600">14,933  (76 %)</text>
 <text x="30" y="142" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">skyline rotation</text>
 <text x="30" y="157" font-size="11" fill="#5F5E5A" text-anchor="start">2 frames in 4</text>
 <rect x="200" y="128" width="440" height="30" rx="3" fill="#FAFAF7" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="200" y="128" width="1.90273" height="30" fill="#888780"/>
 <rect x="201.903" y="128" width="1" height="30" fill="#534AB7"/>
-<rect x="202.597" y="128" width="118.999" height="30" fill="#7F77DD"/>
-<rect x="321.595" y="128" width="13.2295" height="30" fill="#0F6E56"/>
-<rect x="334.825" y="128" width="5.2381" height="30" fill="#BA7517"/>
-<rect x="340.063" y="128" width="1.43264" height="30" fill="#D3D1C7"/>
-<text x="347.496" y="147" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">6,321  (32 %)</text>
+<rect x="202.597" y="128" width="118.954" height="30" fill="#7F77DD"/>
+<rect x="321.551" y="128" width="13.2295" height="30" fill="#0F6E56"/>
+<rect x="334.78" y="128" width="5.19333" height="30" fill="#BA7517"/>
+<rect x="339.974" y="128" width="1.43264" height="30" fill="#D3D1C7"/>
+<text x="347.406" y="147" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">6,318  (32 %)</text>
 <text x="30" y="190" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">fine scroll only</text>
 <text x="30" y="205" font-size="11" fill="#5F5E5A" text-anchor="start">1 frame in 4</text>
 <rect x="200" y="176" width="440" height="30" rx="3" fill="#FAFAF7" stroke="#B4B2A9" stroke-width="0.6"/>
 <rect x="200" y="176" width="1.7908" height="30" fill="#888780"/>
 <rect x="201.791" y="176" width="1" height="30" fill="#534AB7"/>
-<rect x="202.485" y="176" width="5.32764" height="30" fill="#7F77DD"/>
-<rect x="207.812" y="176" width="13.2519" height="30" fill="#0F6E56"/>
-<rect x="221.064" y="176" width="1.02971" height="30" fill="#BA7517"/>
-<rect x="222.094" y="176" width="1.43264" height="30" fill="#D3D1C7"/>
-<text x="229.527" y="195" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">1,051  (5 %)</text>
+<rect x="202.485" y="176" width="5.28287" height="30" fill="#7F77DD"/>
+<rect x="207.768" y="176" width="13.2519" height="30" fill="#0F6E56"/>
+<rect x="221.02" y="176" width="1.02971" height="30" fill="#BA7517"/>
+<rect x="222.049" y="176" width="1.43264" height="30" fill="#D3D1C7"/>
+<text x="229.482" y="195" font-size="11" fill="#2C2C2A" text-anchor="start" font-weight="600">1,049  (5 %)</text>
 <line x1="200" y1="218" x2="200" y2="222" stroke="#5F5E5A" stroke-width="0.8"/>
 <text x="200" y="234" font-size="9" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">0</text>
 <line x1="311.925" y1="218" x2="311.925" y2="222" stroke="#5F5E5A" stroke-width="0.8"/>
@@ -44,8 +44,8 @@
 <text x="535.775" y="234" font-size="9" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">15,000</text>
 <line x1="640" y1="74" x2="640" y2="222" stroke="#C0392B" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="640" y="70" font-size="10" fill="#C0392B" text-anchor="end">one frame</text>
-<line x1="554.691" y1="74" x2="554.691" y2="222" stroke="#2C2C2A" stroke-width="1" stroke-dasharray="2 2"/>
-<text x="550.691" y="70" font-size="10" fill="#2C2C2A" text-anchor="end">worst 15,845 (81 %)</text>
+<line x1="555.564" y1="74" x2="555.564" y2="222" stroke="#2C2C2A" stroke-width="1" stroke-dasharray="2 2"/>
+<text x="551.564" y="70" font-size="10" fill="#2C2C2A" text-anchor="end">worst 15,884 (81 %)</text>
 <rect x="30" y="254" width="12" height="12" rx="2" fill="#888780"/>
 <text x="47" y="264" font-size="11" fill="#2C2C2A" text-anchor="start">interrupt</text>
 <rect x="115.8" y="254" width="12" height="12" rx="2" fill="#534AB7"/>
@@ -73,8 +73,8 @@
 <rect x="170" y="412" width="200.64" height="14" rx="2" fill="#534AB7"/>
 <text x="376.64" y="423" font-size="10" fill="#2C2C2A" text-anchor="start">45.6 %</text>
 <text x="30" y="444" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">rotate_skyline</text>
-<rect x="170" y="434" width="154.44" height="14" rx="2" fill="#7F77DD"/>
-<text x="330.44" y="445" font-size="10" fill="#2C2C2A" text-anchor="start">35.1 %</text>
+<rect x="170" y="434" width="154.88" height="14" rx="2" fill="#7F77DD"/>
+<text x="330.88" y="445" font-size="10" fill="#2C2C2A" text-anchor="start">35.2 %</text>
 <text x="30" y="466" font-size="11" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">move_clouds</text>
 <rect x="170" y="456" width="14.08" height="14" rx="2" fill="#7F77DD"/>
 <text x="190.08" y="467" font-size="10" fill="#2C2C2A" text-anchor="start">3.2 %</text>

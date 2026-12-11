@@ -17,6 +17,9 @@
 ; Step 6: parallax. A skyline in rows 16-20 moves at half the speed of the
 ; pipes (its characters are rotated a pixel to the right every other frame)
 ; and clouds, sprites behind the pipes, at a quarter of it.
+; Step 7: the title logo. "FLAP 64" in big multicolour characters with a
+; black outline, crossed by six rainbow stripes: raster interrupts change
+; $D023 a few lines apart while the beam draws it.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
@@ -146,6 +149,11 @@ BAND_ROW = 16                   ; screen rows 16-20
 BAND_ROWS = 5
 TILE_W   = 8                    ; the skyline repeats every 8 columns
 SKYCHARS = CHARSET + CH_SKY0*8
+CH_LOGO0 = 112                  ; the logo: NLOGOCHARS characters from here
+LOGOCHARS = CHARSET + CH_LOGO0*8
+LOGO_ROW = 1                    ; screen rows 1-4 ...
+LOGO_COL = 10                   ; ... columns 10-29
+LOGO_TOP = 51 + LOGO_ROW*8      ; raster line of its first pixel line
 
 ; Colours
 C_BLACK  = 0
@@ -155,6 +163,8 @@ C_CYAN   = 3
 C_GREEN  = 5
 C_YELLOW = 7
 C_ORANGE = 8
+C_RED    = 2
+C_PURPLE = 4
 C_LGREEN = 13
 MC       = 8                    ; colour RAM bit 3: multicolour character
 
@@ -440,6 +450,14 @@ make_charset:
         inx
         cpx #160
         bne @sky
+        ldx #0                  ; the logo
+@logo:  lda logo_chars,x
+        sta LOGOCHARS,x
+        lda a:logo_chars+NLOGOCHARS*4,x
+        sta a:LOGOCHARS+NLOGOCHARS*4,x
+        inx
+        cpx #NLOGOCHARS*4
+        bne @logo
         rts
 
 ; --- interrupt ------------------------------------------------------------------
@@ -448,7 +466,44 @@ irq:
         lda #$01
         sta VIC_IRQFLAG         ; acknowledge the raster interrupt
         jsr frame
-        jmp IRQ_EXIT            ; skips the KERNAL keyboard scan
+        lda logo_on             ; the logo on screen: its stripes this frame
+        beq @exit
+        lda #0
+        sta stripe
+        lda stripe_line
+        sta VIC_RASTER
+        lda #<logo_irq
+        sta IRQ_VECTOR
+        lda #>logo_irq
+        sta IRQ_VECTOR+1
+@exit:  jmp IRQ_EXIT            ; skips the KERNAL keyboard scan
+
+; The logo's stripes: an interrupt on the line before each stripe changes
+; $D023. Between the raster interrupt and the store go the KERNAL's entry
+; (about 29 cycles), the 7 of the interrupt and the instructions below:
+; the colour changes near cycle 60 of the line, in the right border, and
+; never later than the first columns of the next line, far from the logo
+; (columns 10-29). The lines before a stripe are never bad lines. After
+; the last stripe, $D023 is green again and the next interrupt is irq.
+logo_irq:
+        lda #$01
+        sta VIC_IRQFLAG
+        ldx stripe
+        lda stripe_col,x
+        sta VIC_BGCOL2
+        inx
+        stx stripe
+        lda stripe_line,x
+        beq @last
+        sta VIC_RASTER
+        jmp IRQ_EXIT
+@last:  lda #250                ; back to the frame interrupt
+        sta VIC_RASTER
+        lda #<irq
+        sta IRQ_VECTOR
+        lda #>irq
+        sta IRQ_VECTOR+1
+        jmp IRQ_EXIT
 
 ; One frame of work, below the visible screen.
 frame:
@@ -922,6 +977,8 @@ do_ready:
 start_play:
         lda #ST_PLAY
         sta state
+        lda #0                  ; no logo, no stripes
+        sta logo_on
         lda #M_NONE
         sta msg
         lda #C_PIPE
@@ -1398,6 +1455,7 @@ show_message:
         lda msg_shown
         cmp #M_READY
         bne @over
+        jsr draw_logo
         jmp draw_menu
 @over:  cmp #M_OVER
         bne @done
@@ -1420,6 +1478,26 @@ show_message:
         ldy #BEST_AT
         jsr put_number
 @done:  rts
+
+; The title logo (logo.s): rows LOGO_ROW..+3, columns LOGO_COL..+19, in
+; multicolour with black %11 pixels; then the stripes can start.
+draw_logo:
+        ldx #19
+@col:
+.repeat 4, r
+        lda logo_map + r*20,x
+        cmp #$FF
+        bne :+
+        lda #CH_SPACE
+:       sta SCREEN + (LOGO_ROW+r)*40 + LOGO_COL,x
+        lda #MC | C_BLACK
+        sta COLORRAM + (LOGO_ROW+r)*40 + LOGO_COL,x
+.endrepeat
+        dex
+        bpl @col
+        lda #1
+        sta logo_on
+        rts
 
 ; The level menu: an arrow before the chosen level, which is black, the
 ; others blue, and each level's best score.
@@ -1544,11 +1622,9 @@ print:
 bob:    .byte 0, 1, 2, 3, 3, 3, 2, 1, 0, <-1, <-2, <-3, <-3, <-3, <-2, <-1
 
 ; Messages: first text line and number of lines
-msg_first: .byte 0, 7
-msg_lines: .byte 7, 3
+msg_first: .byte 1, 7
+msg_lines: .byte 6, 3
 
-L0_TXT: scrcode "f l a p   6 4"
-        .byte 0
 L1_TXT: scrcode "choose your level"
         .byte 0
 L2_TXT: scrcode "  beginner     best"
@@ -1575,7 +1651,6 @@ MENU_W   = 23                   ; arrow, name, "best", the number
 MENU_NUM = 20                   ; where the best score goes in the line
 
 ; centred: column = (40 - length) / 2
-L0_SCR = SCREEN + 2*40 + (40-13)/2
 L1_SCR = SCREEN + 9*40 + (40-17)/2
 L2_SCR = SCREEN + MENU_ROW*40 + MENU_COL
 L3_SCR = SCREEN + (MENU_ROW+2)*40 + MENU_COL
@@ -1589,13 +1664,13 @@ SCORE_LINE = L8_SCR             ; put_number writes the numbers here
 SCORE_AT = 6                    ; "score " is 6 characters
 BEST_AT  = 17                   ; "score 000   best " is 17
 
-lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
+lines_scr_lo: .byte 0, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
               .byte <L5_SCR, <L6_SCR, <L7_SCR, <L8_SCR, <L9_SCR
-lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
+lines_scr_hi: .byte 0, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
               .byte >L5_SCR, >L6_SCR, >L7_SCR, >L8_SCR, >L9_SCR
-lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
+lines_txt_lo: .byte 0, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
               .byte <L5_TXT, <L6_TXT, <L7_TXT, <L8_TXT, <L9_TXT
-lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
+lines_txt_hi: .byte 0, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
               .byte >L5_TXT, >L6_TXT, >L7_TXT, >L8_TXT, >L9_TXT
 menu_lo:      .byte <L2_SCR, <L3_SCR, <L4_SCR
 menu_hi:      .byte >L2_SCR, >L3_SCR, >L4_SCR
@@ -1619,6 +1694,15 @@ cloud_x0:     .byte 40, 160, 250
 band_first:   .byte CH_SKY0, CH_SKY0+8, CH_SKY0+16, CH_SKY0+24, CH_SKY0+32
 
         .include "scenery.s"
+        .include "logo.s"
+
+; The logo's six stripes, as in the old rainbow logo. stripe_line: the
+; raster line of each interrupt, one before the stripe; 0 ends the list.
+stripe_line:
+        .byte LOGO_TOP+5, LOGO_TOP+10, LOGO_TOP+15, LOGO_TOP+21, LOGO_TOP+26
+        .byte LOGO_TOP+31, 0
+stripe_col:
+        .byte C_YELLOW, C_ORANGE, C_RED, C_PURPLE, C_BLUE, C_GREEN
 
 ; Start of each scrolling row in screen memory, for check_hit
 row_lo:
@@ -1769,6 +1853,8 @@ bg_tcol:    .res 1              ; skyline tile column of the next new column
 cloud_xl:   .res NCLOUDS        ; clouds' X, 16 bits signed
 cloud_xh:   .res NCLOUDS
 xmsb:       .res 1
+logo_on:    .res 1              ; 1: the logo is on screen, with its stripes
+stripe:     .res 1              ; logo_irq: the next stripe
 digits:     .res 3              ; render_score: glyphs to draw (10 = blank)
 hit_cl:     .res 1              ; check_hit: columns of the box's sides
 hit_cr:     .res 1
