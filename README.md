@@ -16,9 +16,10 @@ apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
-tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator,
-             flappy_figures.py, flappy_profile.py and flappy_memory.py (figures,
-             performance and memory of Flappy)
+tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
+             chip), Apple I converters and simulator, flappy_figures.py,
+             flappy_profile.py and flappy_memory.py (figures, performance and
+             memory of Flappy)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -217,6 +218,27 @@ build is assembled as 6502, so a 65C02-only instruction would be an error.
 On the Chiplab each line takes roughly 10-25 s (about 1,500-3,500 cycles
 at ~170 cycles/s): turning numbers into text and back costs more than the
 arithmetic itself. On the C64 it is instant.
+
+## SID piano (C64)
+
+A music program for the C64 (PAL) with two screens: a piano to play live
+and edit the sound of 8 instruments, and a tracker to write a tune of up
+to 64 rows on the three SID voices and play it back. `return` switches
+screen, `run/stop` goes back to BASIC.
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · sidpiano: build* | `make sidpiano` | builds `build/sidpiano.prg` |
+| Tasks → *C64 · sidpiano: run in VICE* | `make sidpiano-run` | opens it in VICE |
+
+On the real machine, copy `build/sidpiano.prg` to the Kung Fu Flash SD card
+and pick it from the menu.
+
+![The tracker screen: a pattern of 16 rows by 3 voices, the row being played in yellow, the cursor in white, the side panel and the piano keyboard](docs/images/sid-tracker.png)
+
+How to use it and how it is built (raster IRQ, keyboard matrix, SID
+envelopes, the pattern format that Flappy's music also uses):
+[docs/sid-piano.md](docs/sid-piano.md).
 
 ## Flappy (C64 game)
 
