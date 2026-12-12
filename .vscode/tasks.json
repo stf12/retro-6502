@@ -213,6 +213,25 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · turtles: build",
+      "type": "shell",
+      "command": "make turtles",
+      "problemMatcher": {
+        "owner": "ca65",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.*)\\((\\d+)\\):\\s+(Error|Warning):\\s+(.*)$",
+          "file": 1, "line": 2, "severity": 3, "message": 4
+        }
+      }
+    },
+    {
+      "label": "C64 · turtles: run in VICE",
+      "type": "shell",
+      "command": "make turtles-run",
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",

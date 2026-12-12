@@ -16,10 +16,11 @@ apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
+  turtles/   Defend the Turtles, a game for the C64: turtles.s + turtles.mk
 tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
-             memory of Flappy)
+             memory of Flappy), turtles_gfx.py (graphics of Defend the Turtles)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -312,6 +313,26 @@ keyboard straight from the CIA, the levels, the performance measured
 cycle by cycle, and the memory byte by byte):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
+
+## Defend the Turtles (C64 game)
+
+A game for the C64 (PAL), written step by step, its dynamics inspired by
+Commando turned around: Kim does not attack, she defends the sea turtles
+that lay their eggs on a black sand beach, keeping crabs, vultures and the
+jaguar away from the nests until dawn. Done so far: the beach and Kim
+(step 1: multicolour characters, Kim walking in 8 directions, the light
+going from night to dawn in four steps).
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · turtles: build* | `make turtles` | builds `build/turtles.prg` |
+| Tasks → *C64 · turtles: run in VICE* | `make turtles-run` | opens it in VICE |
+| | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
+
+Walk with a joystick in port 2 or with `W` `A` `S` `D`; `N` jumps to the
+next light step; `run/stop` goes back to BASIC.
+
+The design of the game and how it works: [docs/turtles.md](docs/turtles.md).
 
 ## Apple I version
 
