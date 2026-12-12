@@ -73,6 +73,19 @@ TRAIL = [
 CHAR_GROUPS = [("SAND", SAND), ("JUNGLE", JUNGLE), ("EDGE", EDGE),
                ("FOAM", FOAM), ("SEA", SEA), ("TRAIL", TRAIL)]
 
+# a hires character for the status line: a turtle, one per life
+#   #  the colour of the cell (colour RAM, below 8: hires)
+ICON = [
+    "...##...",
+    "#.####.#",
+    ".######.",
+    "..####..",
+    ".######.",
+    "#.####.#",
+    "...##...",
+    "........",
+]
+
 # --- nests --------------------------------------------------------------------------
 # Two characters side by side: a ring of dug sand and up to 6 eggs, 3 in each
 # half. The eggs are %10 ($D023, the foam's colour: light at night, white at
@@ -396,6 +409,8 @@ def main():
         lines.append("CH_%-8s = %d" % (name, code))
         lines.append("N_%-9s = %d" % (name, len(group)))
         code += len(group)
+    lines.append("CH_ICON     = %d          ; hires: a life" % code)
+    code += 1
     lines.append("CH_NEST_L   = %d          ; + eggs 0-3" % code)
     code += 4
     lines.append("CH_NEST_R   = %d          ; + eggs 0-3 (the 4th to 6th)" % code)
@@ -428,6 +443,8 @@ def main():
     for name, group in CHAR_GROUPS:
         for i, ch in enumerate(group):
             lines.append(hexrow(char_bytes(ch)) + "   ; %s %d" % (name.lower(), i))
+    lines.append(hexrow([int(r.replace("#", "1").replace(".", "0"), 2) for r in ICON])
+                 + "   ; icon (hires)")
     for i, ch in enumerate(NEST_L):
         lines.append(hexrow(char_bytes(ch)) + "   ; nest left %d" % i)
     for i, ch in enumerate(NEST_R):

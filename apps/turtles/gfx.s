@@ -14,10 +14,11 @@ CH_SEA      = 80
 N_SEA       = 4
 CH_TRAIL    = 84
 N_TRAIL     = 2
-CH_NEST_L   = 86          ; + eggs 0-3
-CH_NEST_R   = 90          ; + eggs 0-3 (the 4th to 6th)
-CH_TURTLE   = 94          ; 54 characters
-NOURCHARS   = 84
+CH_ICON     = 86          ; hires: a life
+CH_NEST_L   = 87          ; + eggs 0-3
+CH_NEST_R   = 91          ; + eggs 0-3 (the 4th to 6th)
+CH_TURTLE   = 95          ; 54 characters
+NOURCHARS   = 85
 
 F_DOWN      = 0
 F_UP        = 1
@@ -51,6 +52,7 @@ our_chars:
         .byte $FF,$EB,$BF,$FF,$FF,$FF,$FF,$FF   ; sea 3
         .byte $40,$00,$40,$00,$40,$00,$40,$00   ; trail 0
         .byte $00,$01,$00,$01,$00,$01,$00,$01   ; trail 1
+        .byte $18,$BD,$7E,$3C,$7E,$BD,$18,$00   ; icon (hires)
         .byte $00,$15,$40,$40,$40,$40,$15,$00   ; nest left 0
         .byte $00,$15,$60,$60,$40,$40,$15,$00   ; nest left 1
         .byte $00,$15,$62,$62,$40,$40,$15,$00   ; nest left 2
@@ -117,14 +119,14 @@ our_chars:
 ; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,
 ; 4, 6 pixels down the block, then down; 0 = an empty cell, not drawn
 turtle_cells:
-        .byte 94,95,96,97,98,99,0,0,0
-        .byte 100,101,102,103,104,105,0,0,0
-        .byte 106,107,108,109,110,111,112,113,114
-        .byte 0,115,0,116,117,118,119,120,121
-        .byte 122,123,124,125,126,127,0,0,0
-        .byte 128,129,130,131,132,133,0,0,0
-        .byte 134,135,136,137,138,139,0,140,0
-        .byte 141,142,143,144,145,146,0,147,0
+        .byte 95,96,97,98,99,100,0,0,0
+        .byte 101,102,103,104,105,106,0,0,0
+        .byte 107,108,109,110,111,112,113,114,115
+        .byte 0,116,0,117,118,119,120,121,122
+        .byte 123,124,125,126,127,128,0,0,0
+        .byte 129,130,131,132,133,134,0,0,0
+        .byte 135,136,137,138,139,140,0,141,0
+        .byte 142,143,144,145,146,147,0,148,0
 
 ; Kim: 12 body frames (multicolour), then the same 12 as hires overlays;
 ; then the crab

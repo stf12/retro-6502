@@ -17,10 +17,15 @@
 ; the sea from night to first light, run to a nest, take an egg in 1 s and
 ; carry it slowly to the sea. Kim shoos them with the button: a crab within
 ; reach runs back to the sea, and drops the egg, which goes back to its nest.
+; Step 4: the rules. Instead of lives, 3 turtles in the status line (up to
+; 5): a nest emptied by the crabs costs one, and the game is over when none
+; is left. A night ends at the end of dawn: the eggs still in the nests go to
+; the score, every 20 eggs saved give a turtle back, and the next night has
+; one nest more and quicker crabs. A crab's pinch slows Kim down for 1 s.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
-;   fire, or space                      shoo
+;   fire, or space                      shoo; start, go on
 ;   N                                   next light step (for testing)
 ;   run/stop                            back to BASIC
 ;
@@ -31,7 +36,10 @@
 ;     At line 58, the last line of the status line, the background turns
 ;     back to the colour of the sand.
 ;   - The main loop only redraws the colours when the light step changes,
-;     and the counters of the status line when they change.
+;     and the counters of the status line when they change. It also does
+;     the slow work between two phases of the game (phase): the messages,
+;     a new night, a new game. The interrupt asks for it through event
+;     (the night is over, the game is over) and advance (a message is done).
 ;
 ; The beach is also kept in a map in RAM (MAP), the same 40 x 25 characters
 ; as the screen without the turtles: a turtle is erased by copying the map
@@ -114,15 +122,18 @@ C_LTBLUE = 14
 ; Free zero page: $FB-$FE for the main loop, $22-$25 for the interrupt
 ; ($22-$29 are BASIC's temporary pointers, unused while the game runs).
 ptr     = $FB
+cptr    = $FD                   ; main loop: colour RAM
 iptr    = $22                   ; a turtle's block on the screen
 mptr    = $24                   ; ... and in the map
+src     = $26                   ; main loop: a message, a row of the map
 
 ; Memory for the VIC-II, all in bank 0 ($0000-$3FFF). The VIC sees the
 ; character ROM at $1000-$1FFF instead of RAM, so its data must be elsewhere.
 SPRDATA = $3000                 ; the sprite frames, copied here at start
 SPRBASE = SPRDATA / 64          ; pointer of the first frame
 CHARSET = $3800                 ; our charset: 64 ROM characters, then ours
-MAP     = $2000                 ; the beach without the turtles (1000 bytes)
+MAP     = $C000                 ; the beach without the turtles (1000 bytes;
+                                ; the CPU only: outside the VIC's bank)
 NROMCHARS = 64
 MEMSETUP = ((SCREEN / $400) << 4) | ((CHARSET / $800) << 1)
 
@@ -139,7 +150,8 @@ K_SEA    = 5                    ; K_FOAM and K_SEA must stay the last two
 HUD_END_LINE = 58               ; row 0 is raster lines 51-58
 NAME_COL = 28                   ; where the light step is written
 EGGS_COL = 6                    ; the eggs, 3 digits (x 10)
-NESTS_COL = 17                  ; the nests, 1 digit
+NESTS_COL = 18                  ; the nests, 1 digit
+LIVES_COL = 21                  ; the turtles left, up to LIVES_MAX
 
 ; Kim's limits, in world coordinates of her top left corner
 X_MAX   = 320 - 24
@@ -153,7 +165,7 @@ NSTEPS  = 4                     ; night, pre-dawn, first light, dawn
 
 ; turtles
 NTURTLES = 4                    ; on the beach at the same time, at most
-NESTS_NIGHT = 4                 ; turtles (and nests) in a night
+NESTS_MAX = 8                   ; turtles (and nests) in a night, at most
 NLANES  = 8                     ; columns where a turtle can come up
 EGGS_NEST = 6
 T_NONE  = 0                     ; in the sea
@@ -176,68 +188,62 @@ C_GO    = 1                     ; running to a nest
 C_GRAB  = 2                     ; taking an egg
 C_CARRY = 3                     ; carrying it to the sea
 C_FLEE  = 4                     ; shooed: running to the sea
-CRAB_FRAMES = 250               ; a new crab every 5 s, if a slot is free
+CRAB_FRAMES = 250               ; a new crab every 5 s in the first night,
+CRAB_FASTER = 25                ; 0.5 s less every night,
+CRAB_MIN = 100                  ; down to 2 s
 GRAB_FRAMES = 50                ; 1 s to take an egg
 CRAB_Y0 = 154                   ; it comes out of the foam
 CRAB_GONE_Y = 158               ; ... and goes back into it
 CRAB_LAST_STEP = 2              ; crabs come up to first light
 SHOO_FRAMES = 12                ; Kim's arms stay up
 SHOO_REACH = 24                 ; pixels between Kim and a crab, in x and y
+PINCH_X = 10                    ; a crab this close to Kim's feet pinches
+PINCH_Y = 8
+PINCH_FRAMES = 50               ; 1 s at half speed
+
+; the game
+LIVES0  = 3                     ; turtles in the status line at the start
+LIVES_MAX = 5
+BONUS_EGGS = 20                 ; eggs saved for a turtle more
+BORDER_FLASH = 25               ; frames of red border when a nest is lost
+P_PLAY  = 0                     ; phase: the game runs
+P_INTRO = 1                     ; "night 1, get ready"
+P_NIGHTEND = 2                  ; "the sun is up"
+P_OVER  = 3                     ; "game over"
+P_FROZEN = 4                    ; waiting for the main loop
+EV_NIGHT_END = 1                ; event: for the main loop
+EV_GAME_OVER = 2
+INTRO_FRAMES = 150              ; the messages: 3 s, ...
+NIGHTEND_FRAMES = 250           ; ... 5 s (fire goes on sooner)
+LOCK_FRAMES = 25                ; fire is ignored for 0.5 s at first
+MSG_ROW0 = 6                    ; messages use rows 6-10
+MSG_ROW1 = 10
+MSG_EOL = $FE                   ; in a message: end of a line,
+MSG_END = $FF                   ; end of the message,
+F_NIGHT = $F0                   ; the night,
+F_SAVED = $F1                   ; the eggs saved x 10,
+F_SCORE = $F2                   ; the score x 10
 
 ; --- program ---------------------------------------------------------------------
 
         .segment "CODE"
 
 start:
+        lda #P_FROZEN
+        sta phase
         lda #0
-        sta step
-        sta clock
-        sta clock+1
-        sta walk
         sta quit
         sta nprev
+        sta fprev
         sta cam_x
         sta cam_x+1
-        lda #$FF
-        sta step_shown          ; draw the colours at the first look
-        lda #<KIM_X0
-        sta kim_x
-        lda #>KIM_X0
-        sta kim_x+1
-        lda #KIM_Y0
-        sta kim_y
-        lda #F_DOWN
-        sta facing
-        ldx #NTURTLES-1
-@nt:    lda #T_NONE
-        sta t_state,x
-        dex
-        bpl @nt
-        ldx #NLANES-1
-@nl:    lda #0
-        sta lane_used,x
-        dex
-        bpl @nl
-        lda #0
-        sta nests
-        sta eggs
-        sta spawned
-        lda #<SPAWN_FIRST
-        sta spawn_timer
-        lda #>SPAWN_FIRST
-        sta spawn_timer+1
-        lda #1
-        sta hud_dirty
-        ldx #NCRABS-1
-@nc:    lda #C_NONE
-        sta c_state,x
+        sta event
+        sta advance
+        sta border_timer
+        ldx #NCRABS-1           ; no crab yet for update_sprites
+@nc:    sta c_state,x
         dex
         bpl @nc
-        lda #CRAB_FRAMES
-        sta crab_timer
-        lda #0
-        sta shoo_timer
-        sta fprev
 
         jsr make_charset
 
@@ -255,8 +261,6 @@ start:
         sta VIC_MEMORY
         lda #$18
         sta VIC_CTRL2
-        jsr draw_scene
-        jsr draw_hud
 
         ; the sprite frames
         lda #<sprite_frames
@@ -299,6 +303,7 @@ start:
         sta SPR1_COL
         lda #C_LTBLUE           ; the shoes
         sta SPR0_COL
+        jsr new_game            ; the beach, Kim, "night 1"
         jsr update_sprites
 
         ; take over the IRQ: raster interrupts only, no CIA timer
@@ -321,22 +326,339 @@ start:
         sta VIC_IRQMASK         ; raster interrupt on
         cli
 
-; The interrupts do the work: here we only redraw the colours when the light
-; step changes.
+; The interrupts do the work: here we redraw the colours when the light step
+; changes, the counters when they change, and go from one phase to the next.
 main:
         lda quit
-        bne leave
-        lda hud_dirty
+        beq @play
+        jmp leave
+@play:  lda hud_dirty
         beq @light
         lda #0
         sta hud_dirty
         jsr print_counts
 @light: lda step
         cmp step_shown
-        beq main
+        beq @event
         sta step_shown
         jsr set_colours
+@event: lda event
+        beq @adv
+        ldx #0
+        stx event
+        cmp #EV_NIGHT_END
+        bne @over
+        jsr end_night
         jmp main
+@over:  jsr game_over
+        jmp main
+@adv:   lda advance             ; a message is done: its phase
+        beq main
+        ldx #0
+        stx advance
+        cmp #P_INTRO
+        bne @a2
+        jsr clear_msg           ; play
+        lda #P_PLAY
+        sta phase
+        jmp main
+@a2:    cmp #P_NIGHTEND
+        bne @a3
+        jsr start_night
+        jmp main
+@a3:    jsr new_game            ; P_OVER
+        jmp main
+
+; --- the game ---------------------------------------------------------------------
+
+; A new game: 3 turtles, score 0, then the first night.
+new_game:
+        lda #LIVES0
+        sta lives
+        lda #0
+        sta score
+        sta score+1
+        sta bank
+        sta night
+        ; and on into start_night
+
+; A new night: a clean beach, Kim in the middle, no turtles, no crabs; one
+; nest more than the night before (at most NESTS_MAX) and quicker crabs.
+; Then "night n, get ready". The interrupt only moves things in P_PLAY, so
+; nothing moves until the message is gone.
+start_night:
+        lda #P_FROZEN
+        sta phase
+        inc night
+        lda #0
+        sta step
+        sta clock
+        sta clock+1
+        sta walk
+        sta nests
+        sta eggs
+        sta spawned
+        sta shoo_timer
+        sta pinch_timer
+        ldx #NTURTLES-1
+@nt:    sta t_state,x           ; (T_NONE = 0)
+        dex
+        bpl @nt
+        ldx #NLANES-1
+@nl:    sta lane_used,x
+        dex
+        bpl @nl
+        ldx #NCRABS-1
+@nc:    sta c_state,x           ; (C_NONE = 0)
+        dex
+        bpl @nc
+        ldx #NESTS_MAX-1
+@nn:    sta n_lost,x
+        dex
+        bpl @nn
+        lda #<SPAWN_FIRST
+        sta spawn_timer
+        lda #>SPAWN_FIRST
+        sta spawn_timer+1
+        lda #<KIM_X0
+        sta kim_x
+        lda #>KIM_X0
+        sta kim_x+1
+        lda #KIM_Y0
+        sta kim_y
+        lda #F_DOWN
+        sta facing
+        lda night               ; nests tonight: 3 + night, at most NESTS_MAX
+        clc
+        adc #3
+        cmp #NESTS_MAX+1
+        bcc @n
+        lda #NESTS_MAX
+@n:     sta tonight
+        lda #CRAB_FRAMES        ; crabs: CRAB_FASTER quicker every night
+        ldx night
+@p:     dex
+        beq @pd
+        sec
+        sbc #CRAB_FASTER
+        cmp #CRAB_MIN
+        bcs @p
+        lda #CRAB_MIN
+@pd:    sta crab_period
+        sta crab_timer
+
+        jsr draw_scene
+        jsr draw_hud
+        jsr print_counts
+        lda #0
+        sta step_shown
+        jsr set_colours         ; before the message: it sets the colour RAM
+        lda #<msg_intro
+        ldy #>msg_intro
+        jsr print_msg
+        lda #INTRO_FRAMES
+        sta phase_timer
+        lda #LOCK_FRAMES
+        sta lock
+        lda #P_INTRO            ; the last: now the interrupt may go on
+        sta phase
+        rts
+
+; The night is over (the interrupt has frozen the game): the eggs in the
+; nests go to the score, every BONUS_EGGS saved give a turtle back.
+end_night:
+        lda score
+        clc
+        adc eggs
+        sta score
+        lda score+1
+        adc #0
+        sta score+1
+        lda bank
+        clc
+        adc eggs
+        sta bank
+@b:     lda bank
+        cmp #BONUS_EGGS
+        bcc @nb
+        sbc #BONUS_EGGS
+        sta bank
+        lda lives
+        cmp #LIVES_MAX
+        bcs @b
+        inc lives
+        jmp @b
+@nb:    jsr print_counts
+        lda #<msg_dawn
+        ldy #>msg_dawn
+        jsr print_msg
+        lda #NIGHTEND_FRAMES
+        sta phase_timer
+        lda #LOCK_FRAMES
+        sta lock
+        lda #P_NIGHTEND
+        sta phase
+        rts
+
+; No turtles left: "game over" until fire.
+game_over:
+        jsr print_counts
+        lda #<msg_over
+        ldy #>msg_over
+        jsr print_msg
+        lda #0                  ; no automatic restart
+        sta phase_timer
+        lda #LOCK_FRAMES
+        sta lock
+        lda #P_OVER
+        sta phase
+        rts
+
+; Print the message at A (low), Y (high): lines of row, column, characters,
+; MSG_EOL; MSG_END at the end. F_ codes print numbers. White, hires (colour
+; RAM below 8), over the sand.
+print_msg:
+        sta src
+        sty src+1
+        ldy #0
+@line:  lda (src),y
+        cmp #MSG_END
+        beq @done
+        tax                     ; the row
+        iny
+        lda (src),y             ; the column
+        iny
+        sty sy
+        clc
+        adc row_lo,x
+        sta ptr
+        sta cptr
+        lda row_hi,x
+        adc #0
+        sta ptr+1
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta cptr+1
+        lda #0
+        sta pos
+@ch:    ldy sy
+        lda (src),y
+        iny
+        sty sy
+        cmp #MSG_EOL
+        beq @eol
+        cmp #F_NIGHT
+        bcs @field
+        jsr put_char
+        jmp @ch
+@field: cmp #F_NIGHT
+        bne @f1
+        lda night
+        ldx #0
+        jsr put_num
+        jmp @ch
+@f1:    cmp #F_SAVED
+        bne @f2
+        lda eggs
+        ldx #0
+        jsr put_num10
+        jmp @ch
+@f2:    lda score               ; F_SCORE
+        ldx score+1
+        jsr put_num10
+        jmp @ch
+@eol:   ldy sy
+        jmp @line
+@done:  rts
+
+; Put character A in the message line, in white (Y kept).
+put_char:
+        sty sy2
+        ldy pos
+        sta (ptr),y
+        lda #C_WHITE
+        sta (cptr),y
+        inc pos
+        ldy sy2
+        rts
+
+; The number A (low), X (high) x 10: its digits and a 0, or 0 alone.
+put_num10:
+        sta num
+        stx num+1
+        ora num+1
+        php
+        lda num
+        jsr put_num
+        plp
+        beq @z
+        lda #48
+        jsr put_char
+@z:     rts
+
+; The number A (low), X (high), without leading zeros.
+put_num:
+        sta num
+        stx num+1
+        lda #0
+        sta lead
+        ldy #0
+@d:     ldx #0                  ; how many times pow[y] fits
+@s:     lda num
+        sec
+        sbc pow_lo,y
+        sta tmp
+        lda num+1
+        sbc pow_hi,y
+        bcc @put
+        sta num+1
+        lda tmp
+        sta num
+        inx
+        jmp @s
+@put:   txa
+        ora lead
+        beq @skip
+        txa
+        ora #48
+        jsr put_char
+        lda #1
+        sta lead
+@skip:  iny
+        cpy #4
+        bne @d
+        lda num
+        ora #48
+        jmp put_char
+
+; Remove the "get ready" message: the rows from the map, the colours of the
+; sand.
+clear_msg:
+        ldx #MSG_ROW0
+@r:     lda row_lo,x
+        sta ptr
+        sta src
+        sta cptr
+        lda row_hi,x
+        sta ptr+1
+        clc
+        adc #>(MAP - SCREEN)
+        sta src+1
+        lda row_hi,x
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta cptr+1
+        ldy #39
+@c:     lda (src),y
+        sta (ptr),y
+        lda #8 | C_RED
+        sta (cptr),y
+        dey
+        bpl @c
+        inx
+        cpx #MSG_ROW1+1
+        bne @r
+        rts
 
 ; Back to BASIC: stop our IRQ, hide Kim, let the KERNAL reset the CIAs, its
 ; vectors and the screen (CINT also restores $D016 and $D018).
@@ -459,6 +781,17 @@ print_counts:
         lda nests
         ora #48
         sta SCREEN+NESTS_COL
+        ldx #0                  ; a green turtle for every life
+@life:  lda #32
+        cpx lives
+        bcs @sp
+        lda #CH_ICON
+@sp:    sta SCREEN+LIVES_COL,x
+        lda #C_GREEN
+        sta COLORRAM+LIVES_COL,x
+        inx
+        cpx #LIVES_MAX
+        bne @life
         rts
 
 ; Colours of the light step: the registers, the colour RAM of the jungle and
@@ -541,14 +874,28 @@ irq:
         sta VIC_IRQFLAG         ; acknowledge the raster interrupt
         lda #C_BLACK
         sta VIC_BACKGROUND
+        ldx #C_BLACK            ; the border: red for a while when a nest is lost
+        lda border_timer
+        beq @b
+        dec border_timer
+        ldx #C_RED
+@b:     stx VIC_BORDER
         jsr read_controls
-        jsr move_kim
-        jsr update_sprites
+        lda phase
+        bne @wait
+        lda fire_edge           ; P_PLAY: the game
+        beq @nf
+        jsr shoo
+@nf:    jsr move_kim
         jsr tick_clock
         jsr spawn_turtle
         jsr update_turtles
         jsr spawn_crab
         jsr update_crabs
+        jsr check_pinch
+        jmp @spr
+@wait:  jsr wait_phase
+@spr:   jsr update_sprites
         lda #HUD_END_LINE
         sta VIC_RASTER
         lda #<irq_hud
@@ -629,6 +976,8 @@ read_controls:
         stx nprev
         txa
         beq @nn
+        lda phase
+        bne @nn
         jsr next_step
 @nn:    ; column 7: space row 4, run/stop row 7
         lda #%01111111
@@ -645,7 +994,9 @@ read_controls:
         sta quit
 @nq:    lda #$FF
         sta CIA1_PRA            ; release the columns again
-        lda joy                 ; fire went down: shoo
+        lda #0                  ; fire_edge = 1 when fire goes down
+        sta fire_edge
+        lda joy
         and #$10
         tax
         eor fprev
@@ -653,10 +1004,31 @@ read_controls:
         stx fprev
         txa
         beq @nf
-        lda #SHOO_FRAMES
-        sta shoo_timer
-        jsr shoo_crabs
+        lda #1
+        sta fire_edge
 @nf:    rts
+
+; Between two phases: after LOCK_FRAMES, fire ends the message; so does the
+; end of phase_timer (0: never). Then the main loop does the next phase.
+wait_phase:
+        lda phase
+        cmp #P_FROZEN
+        beq @done
+        lda lock
+        beq @free
+        dec lock
+        jmp @timer
+@free:  lda fire_edge
+        bne @adv
+@timer: lda phase_timer
+        beq @done
+        dec phase_timer
+        bne @done
+@adv:   lda phase
+        sta advance
+        lda #P_FROZEN           ; until the main loop has done it
+        sta phase
+@done:  rts
 
 ; A = the column to drive low; returns the rows in A, 1 = key down
 read_column:
@@ -681,7 +1053,12 @@ move_kim:
         lda #0                  ; standing: the first frame
         sta walk
         rts
-@walk:  and #$01                ; up
+@walk:  lda pinch_timer         ; pinched: half speed
+        and #1
+        beq @move
+        rts
+@move:  lda dirs
+        and #$01                ; up
         beq @nu
         lda kim_y
         cmp #Y_MIN
@@ -750,7 +1127,15 @@ update_sprites:
         lsr
         and #1
         ora tmp
-@setf:  clc
+@setf:  pha
+        ldx #C_GREEN            ; the shirt: flashing while pinched
+        lda pinch_timer
+        and #4
+        beq @shirt
+        ldx #C_LTRED
+@shirt: stx SPR1_COL
+        pla
+        clc
         adc #SPRBASE
         sta SPRPTR+1            ; the body
         adc #NKIMFRAMES
@@ -837,11 +1222,9 @@ update_sprites:
 
 ; --- the light ----------------------------------------------------------------
 
-; The clock moves the light on every STEP_FRAMES frames, up to dawn.
+; The clock moves the light on every STEP_FRAMES frames; at the end of dawn
+; the night is over.
 tick_clock:
-        lda step
-        cmp #NSTEPS-1
-        beq @done               ; dawn stays
         inc clock
         bne @c
         inc clock+1
@@ -850,14 +1233,10 @@ tick_clock:
         bne @done
         lda clock+1
         cmp #>STEP_FRAMES
-        bne @done
-        inc step
-        lda #0
-        sta clock
-        sta clock+1
+        beq next_step
 @done:  rts
 
-; N: the next light step now (after dawn, night again)
+; N (in play): the next light step now; after dawn, the end of the night.
 next_step:
         lda #0
         sta clock
@@ -865,19 +1244,39 @@ next_step:
         ldx step
         inx
         cpx #NSTEPS
-        bne @s
-        ldx #0
-@s:     stx step
+        beq night_over
+        stx step
+@done:  rts
+
+night_over:
+        lda #EV_NIGHT_END
+        sta event
+        lda #P_FROZEN
+        sta phase
         rts
+
+; A nest is lost: one turtle less, a red border; none left: game over.
+lose_life:
+        lda #BORDER_FLASH
+        sta border_timer
+        lda #1
+        sta hud_dirty
+        dec lives
+        bne @ok
+        lda #EV_GAME_OVER
+        sta event
+        lda #P_FROZEN
+        sta phase
+@ok:    rts
 
 ; --- turtles -----------------------------------------------------------------------
 
 ; Every SPAWN_FRAMES a turtle comes out of the sea, in a free slot and a lane
-; that has no nest yet, up to NESTS_NIGHT a night. She will stop with her
+; that has no nest yet, up to tonight's number. She will stop with her
 ; block at a random row between TARGET_ROW and TARGET_ROW+7.
 spawn_turtle:
         lda spawned
-        cmp #NESTS_NIGHT
+        cmp tonight
         beq @done
         lda spawn_timer
         bne @dec
@@ -893,7 +1292,7 @@ spawn_turtle:
         bpl @slot
         inc spawn_timer         ; none: try again at the next frame
         rts
-@free:  jsr rand                ; a free lane (there is one: NESTS_NIGHT < NLANES)
+@free:  jsr rand                ; a free lane (there is one: tonight <= NLANES)
         and #NLANES-1
         tay
 @lane:  lda lane_used,y
@@ -1103,7 +1502,7 @@ make_nest:
 
 ; --- crabs ---------------------------------------------------------------------------
 
-; Every CRAB_FRAMES, from night to first light, a crab comes out of the foam
+; Every crab_period, from night to first light, a crab comes out of the foam
 ; at a random x, in a free slot, and runs to a nest that still has eggs.
 spawn_crab:
         lda step
@@ -1111,7 +1510,7 @@ spawn_crab:
         bcs @done
         dec crab_timer
         bne @done
-        lda #CRAB_FRAMES
+        lda crab_period
         sta crab_timer
         ldx #NCRABS-1           ; a free slot
 @slot:  lda c_state,x
@@ -1122,9 +1521,9 @@ spawn_crab:
 @free:  lda nests               ; a nest with eggs, from a random one on
         beq @done
         jsr rand
-        and #NESTS_NIGHT-1
+        and #NESTS_MAX-1
         tay
-        lda #NESTS_NIGHT
+        lda #NESTS_MAX
         sta tmp
 @nest:  cpy nests
         bcs @skip
@@ -1132,7 +1531,7 @@ spawn_crab:
         bne @got
 @skip:  iny
         tya
-        and #NESTS_NIGHT-1
+        and #NESTS_MAX-1
         tay
         dec tmp
         bne @nest
@@ -1178,8 +1577,9 @@ spawn_crab:
 update_crabs:
         ldx #NCRABS-1
 @c:     lda c_state,x
-        beq @next
-        inc c_anim,x
+        bne @on
+        jmp @next
+@on:    inc c_anim,x
         cmp #C_GO
         beq @go
         cmp #C_GRAB
@@ -1221,11 +1621,22 @@ update_crabs:
 @sea:   lda c_y,x
         cmp #CRAB_GONE_Y
         bcc @next
-        lda #C_NONE             ; in the sea: an egg it carries is lost
+        lda c_state,x           ; in the sea: an egg it carries is lost ...
+        cmp #C_CARRY
+        bne @gone
+        ldy c_nest,x            ; ... and if it was the last of its nest,
+        lda n_eggs,y            ; the nest is lost
+        ora n_lost,y
+        bne @gone
+        lda #1
+        sta n_lost,y
+        jsr lose_life
+@gone:  lda #C_NONE
         sta c_state,x
 @next:  dex
-        bpl @c
-        rts
+        bmi @end
+        jmp @c
+@end:   rts
 
 ; One pixel toward the nest of crab X, in x and in y. C = 1 when it is there.
 crab_step:
@@ -1268,45 +1679,24 @@ crab_step:
 @moving: clc
         rts
 
-; Fire: every crab within SHOO_REACH of Kim, in x and in y, runs to the sea.
-; If it carries an egg, the egg goes back to its nest.
-shoo_crabs:
+; Fire: Kim's arms go up, and every crab within SHOO_REACH of her, in x
+; and in y (from her middle to its middle), runs to the sea. If it carries an
+; egg, the egg goes back to its nest.
+shoo:
+        lda #SHOO_FRAMES
+        sta shoo_timer
+        lda #SHOO_REACH
+        sta reach_x
+        sta reach_y
+        lda #6
+        sta dy_off
         ldx #NCRABS-1
 @c:     lda c_state,x
         beq @next
         cmp #C_FLEE
         beq @next
-        lda kim_x               ; |kim_x - c_x|
-        sec
-        sbc c_x,x
-        sta tmp
-        lda kim_x+1
-        sbc c_xh,x
-        bpl @px
-        eor #$FF                ; negative: negate the 16 bits
-        sta tmp+1
-        lda tmp
-        eor #$FF
-        clc
-        adc #1
-        sta tmp
-        lda tmp+1
-        adc #0
-@px:    bne @next               ; 256 or more
-        lda tmp
-        cmp #SHOO_REACH
-        bcs @next
-        lda kim_y               ; |kim_y + 6 - c_y|: their middles
-        clc
-        adc #6
-        sec
-        sbc c_y,x
-        bpl @py
-        eor #$FF
-        clc
-        adc #1
-@py:    cmp #SHOO_REACH
-        bcs @next
+        jsr crab_near
+        bcc @next
         lda c_state,x
         cmp #C_CARRY
         bne @flee
@@ -1323,6 +1713,72 @@ shoo_crabs:
         sta c_state,x
 @next:  dex
         bpl @c
+        rts
+
+; A crab at Kim's feet pinches her: half speed for PINCH_FRAMES, and no
+; other pinch meanwhile.
+check_pinch:
+        lda pinch_timer
+        beq @check
+        dec pinch_timer
+        rts
+@check: lda #PINCH_X
+        sta reach_x
+        lda #PINCH_Y
+        sta reach_y
+        lda #12                 ; her feet: 12 pixels below the crab's top
+        sta dy_off
+        ldx #NCRABS-1
+@c:     lda c_state,x
+        beq @next
+        cmp #C_FLEE
+        beq @next
+        jsr crab_near
+        bcc @next
+        lda #PINCH_FRAMES
+        sta pinch_timer
+        rts
+@next:  dex
+        bpl @c
+        rts
+
+; C = 1 if crab X is within reach_x of Kim in x and within reach_y in y,
+; comparing kim_y + dy_off with the crab's y.
+crab_near:
+        lda kim_x               ; |kim_x - c_x|
+        sec
+        sbc c_x,x
+        sta tmp
+        lda kim_x+1
+        sbc c_xh,x
+        bpl @px
+        eor #$FF                ; negative: negate the 16 bits
+        sta tmp+1
+        lda tmp
+        eor #$FF
+        clc
+        adc #1
+        sta tmp
+        lda tmp+1
+        adc #0
+@px:    bne @far                ; 256 or more
+        lda tmp
+        cmp reach_x
+        bcs @far
+        lda kim_y               ; |kim_y + dy_off - c_y|
+        clc
+        adc dy_off
+        sec
+        sbc c_y,x
+        bpl @py
+        eor #$FF
+        clc
+        adc #1
+@py:    cmp reach_y
+        bcs @far
+        sec
+        rts
+@far:   clc
         rts
 
 ; Draw nest Y with its eggs, on the screen and in the map (X and Y kept).
@@ -1432,6 +1888,38 @@ hud_text:
         scrcode "eggs 000   nests 0"
 hud_text_end:
 
+; the messages: row, column, text, MSG_EOL ... MSG_END
+msg_intro:
+        .byte 7, 16
+        scrcode "night "
+        .byte F_NIGHT, MSG_EOL
+        .byte 9, 15
+        scrcode "get ready"
+        .byte MSG_EOL, MSG_END
+msg_dawn:
+        .byte 6, 13
+        scrcode "the sun is up"
+        .byte MSG_EOL
+        .byte 8, 13
+        scrcode "eggs saved "
+        .byte F_SAVED, MSG_EOL
+        .byte 10, 15
+        scrcode "score "
+        .byte F_SCORE, MSG_EOL, MSG_END
+msg_over:
+        .byte 6, 15
+        scrcode "game over"
+        .byte MSG_EOL
+        .byte 8, 15
+        scrcode "score "
+        .byte F_SCORE, MSG_EOL
+        .byte 10, 11
+        scrcode "fire to play again"
+        .byte MSG_EOL, MSG_END
+
+pow_lo: .byte <10000, <1000, <100, <10
+pow_hi: .byte >10000, >1000, >100, >10
+
         .include "gfx.s"
 
 ; --- variables ----------------------------------------------------------------
@@ -1472,9 +1960,10 @@ spawned:    .res 1              ; turtles come out tonight
 spawn_timer: .res 2
 
 ; nests
-n_col:      .res NESTS_NIGHT    ; the left of its two characters
-n_row:      .res NESTS_NIGHT
-n_eggs:     .res NESTS_NIGHT
+n_col:      .res NESTS_MAX      ; the left of its two characters
+n_row:      .res NESTS_MAX
+n_eggs:     .res NESTS_MAX
+n_lost:     .res NESTS_MAX      ; emptied: its turtle is gone
 nests:      .res 1
 eggs:       .res 1              ; in all the nests
 hud_dirty:  .res 1              ; the counters must be printed
@@ -1497,5 +1986,29 @@ shoo_timer: .res 1              ; frames of Kim's arms up
 fprev:      .res 1              ; fire was down at the last frame
 msb:        .res 1              ; update_sprites: $D010 ...
 ena:        .res 1              ; ... and $D015
+pinch_timer: .res 1             ; frames of half speed
+reach_x:    .res 1              ; crab_near
+reach_y:    .res 1
+dy_off:     .res 1
+
+; the game
+phase:      .res 1              ; P_PLAY ... P_FROZEN
+phase_timer: .res 1             ; frames to the end of a message, 0 = never
+lock:       .res 1              ; frames before fire ends a message
+advance:    .res 1              ; for the main loop: the phase that is done
+event:      .res 1              ; for the main loop: EV_NIGHT_END, EV_GAME_OVER
+fire_edge:  .res 1              ; fire went down at this frame
+border_timer: .res 1
+lives:      .res 1
+night:      .res 1              ; 1, 2, ...
+tonight:    .res 1              ; turtles (nests) this night
+crab_period: .res 1             ; frames between two crabs this night
+score:      .res 2              ; eggs saved (shown x 10)
+bank:       .res 1              ; eggs saved towards the next turtle
+num:        .res 2              ; put_num
+lead:       .res 1
+pos:        .res 1              ; print_msg: column in the line
+sy:         .res 1
+sy2:        .res 1
 bss_end:
-        .assert bss_end <= MAP, lderror, "the program runs into the map"
+        .assert bss_end <= SPRDATA, lderror, "the program runs into the sprites"

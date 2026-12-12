@@ -324,7 +324,8 @@ jaguar away from the nests until dawn. Done so far: the beach and Kim
 going from night to dawn in four steps), turtles and nests (step 2: four
 turtles a night crawl up the beach, leave their tracks, lay 6 eggs and go
 back to the sea), the small crab (step 3: crabs steal the eggs, Kim shoos
-them away and gets the eggs back).
+them away and gets the eggs back), the rules (step 4: turtles instead of
+lives, lost with a nest, nights one harder than the other, score, game over).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -333,7 +334,8 @@ them away and gets the eggs back).
 | | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
-`space`; `N` jumps to the next light step; `run/stop` goes back to BASIC.
+`space` (fire also starts a night and goes on after a message); `N` jumps to
+the next light step; `run/stop` goes back to BASIC.
 
 The design of the game and how it works: [docs/turtles.md](docs/turtles.md).
 

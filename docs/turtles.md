@@ -85,20 +85,29 @@ vultures at dawn (they fly by day).
   the beach leaving the tracks of her flippers, digs (3 s), lays 6 eggs
   (4 s), turns and goes back to the sea; the nest stays on the sand. The
   status line counts the eggs (× 10) and the nests.
-- **Step 3: the small crab (this version).** From night to first light, a
+- **Step 3: the small crab.** From night to first light, a
   crab comes out of the foam every 5 s (two at most on the beach), runs to
   a nest that still has eggs, takes one in 1 s and carries it to the sea at
   half speed: there the egg is lost. Kim shoos with the button: a crab
   within reach runs back to the sea, and if it carried an egg, the egg goes
   back to its nest.
+- **Step 4: the rules (this version).** Three turtles in the status line
+  instead of lives, up to five. A nest whose last egg a crab carries into the
+  sea is lost: one turtle less, and the border flashes red. No turtles left:
+  game over, with the score, and fire plays again. At the end of dawn the
+  night is over: the eggs still in the nests go to the score, every 20 eggs
+  saved give a turtle back, and the next night has one nest more (up to 8)
+  and a crab 0.5 s sooner (down to one every 2 s). A crab at Kim's feet
+  pinches her: half speed for 1 s, her shirt flashing. Every night starts
+  with "night n, get ready" (3 s, or fire).
 
 Controls:
 
 | Key | |
 |---|---|
 | joystick in port 2, or `W` `A` `S` `D` | walk |
-| fire, or `space` | shoo |
-| `N` | next light step (for testing) |
+| fire, or `space` | shoo; start the night, go on after a message |
+| `N` | next light step; at dawn, the end of the night (for testing) |
 | `run/stop` | back to BASIC |
 
 ---
@@ -128,8 +137,8 @@ of the drafts: light blue is colour 14.
 
 ## 3.2 The status line
 
-The status line shows the eggs (× 10: a nest of 6 shows as 60), the nests
-and the light step. It uses the ROM's letters, copied into our charset with
+The status line shows the eggs (× 10: a nest of 6 shows as 60), the nests,
+the turtles left (a hires character of ours, green) and the light step. It uses the ROM's letters, copied into our charset with
 the beach characters. The strings are written in lowercase in the source:
 with `-t c64`, ca65 turns them into PETSCII first, and `scrcode` then gives
 the screen codes of the uppercase letters. Its background must be black, but there is only one
@@ -173,7 +182,8 @@ while she walks; the arms stay up for 12 frames after the button.
 ## 3.5 The map
 
 The beach is drawn twice at the start: on the screen and in a map in RAM
-(`MAP`, 1000 bytes at `$2000`), the same 40 × 25 characters without the
+(`MAP`, 1000 bytes at `$C000`, outside the VIC-II's bank: only the CPU
+reads it), the same 40 × 25 characters without the
 turtles. Anything that moves over the characters is erased by copying the
 map back over it; what stays on the sand (tracks, nests) is written into
 the map. When the beach scrolls, the map will be the whole beach and the
@@ -237,7 +247,35 @@ Kim's shoo reaches 24 pixels in x and in y, from her middle to the crab's.
 A shooed crab that carries an egg gives it back: the nest is redrawn, on
 the screen and in the map, with one egg more.
 
-## 3.9 World coordinates
+## 3.9 The game
+
+The game is in one of five phases (`phase`):
+
+| Phase | | Then |
+|---|---|---|
+| `P_INTRO` | "night n, get ready" | after 3 s or fire: `P_PLAY` |
+| `P_PLAY` | the game runs | end of dawn: `P_NIGHTEND`; no turtles left: `P_OVER` |
+| `P_NIGHTEND` | "the sun is up", eggs saved, score | after 5 s or fire: the next night |
+| `P_OVER` | "game over", score | fire: a new game |
+| `P_FROZEN` | nothing moves | the main loop sets the next phase |
+
+The interrupt only moves turtles, crabs and Kim in `P_PLAY`. Everything that
+takes long (a new beach, a message) is done by the main loop: the interrupt
+sets `event` (the night is over, the game is over) or `advance` (a message
+is done), freezes the game, and the main loop does the work and sets the
+next phase, last, when everything is ready. Fire ends a message only after
+0.5 s, so that a shoo does not skip it by mistake.
+
+Messages are hires characters in white (colour RAM below 8) over the sand,
+on rows 6-10. The text has codes for the numbers: the night, the eggs saved
+(× 10) and the score (× 10), printed without leading zeros. At the end of
+"get ready" the rows go back from the map.
+
+The score is the eggs saved, night after night. A nest is lost when a crab
+carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
+an egg back to a lost nest, the turtle stays lost.
+
+## 3.10 World coordinates
 
 Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
 sprites are placed through a camera: screen x = world x − `cam_x` + 24. On
