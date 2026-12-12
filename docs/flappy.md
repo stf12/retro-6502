@@ -810,26 +810,17 @@ that is what makes a held button flap once.
 ## One more little thing…
 
 Who said that a bit of healthy fun needs a modern device, a few gigabytes of operating system
-and a program of a few megabytes? The original game, in 2013 and 2014, for comparison:
+and a program of a few megabytes? FLAP 64 in numbers, all measured on our own build:
 
-| | The original | FLAP 64 |
-|---|---|---|
-| Size | 2.6 MB (version 1.2, February 2014) | 8,387 bytes, about 320 times less |
-| On 1541 disks | about 16 disks | 34 blocks: 19 copies on one disk |
-| In C64 memories | about 40 whole C64s, 64 KB each | 17 % of one |
-| Written in | two or three days | six steps, and a lot of fun |
-| Downloads | about 50 million | one, from a Kung Fu Flash |
-| Advertising | about $50,000 a day | none: free admission, like the museum |
-| Withdrawn | February 2014, by its author: too addictive | never: if it gets too addictive, there is a power switch on the right side |
-| Phones with it installed | offered online for thousands of dollars after it was withdrawn | a breadbin, a joystick, and a tape of patience |
+| | FLAP 64 |
+|---|---|
+| Size | 8,387 bytes |
+| On 1541 disks | 34 blocks: 19 copies on one disk |
+| In C64 memory | 17 % of one C64: 11,222 bytes of 64 KB, with the screen, the sprites and the charset built at start |
+| Written in | several steps, and a lot of fun |
+| Disclaimer | if it gets too addictive, there is a power switch on the right side |
+| To play it | a breadbin, a joystick, and a tape of patience |
 
 Same bird, same pipes, same rage after the first pipe. The fun was never in the megabytes.
 
 ![A smartphone as a Commodore 64 would draw it: chunky multicolour pixels, a light blue border, a dark blue screen and, on the phone, the bird between two green pipes in front of a white skyline. Below, READY. and the cursor.](images/flappy-phone.svg)
-
-Sources for the original's numbers: [Wikipedia](https://en.wikipedia.org/wiki/Flappy_Bird)
-(written in two to three days, removed in February 2014),
-[NPR](https://www.npr.org/sections/alltechconsidered/2014/02/08/273662615/creator-of-runaway-mobile-hit-flappy-bird-taking-game-down)
-(50 million downloads, $50,000 a day),
-[PBS NewsHour](https://www.pbs.org/newshour/economy/creator-popular-flappy-bird-discontinues-game)
-(the phones on sale), and a copy of the store page of version 1.2 for its size.
