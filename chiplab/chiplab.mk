@@ -10,6 +10,12 @@
 #   make run PROG=gfxtest CYCLES=0 [GFX_PNG=build/screen.png]
 #                         graphics test picture (window.s: a Mac-style
 #                         window); GFX_PNG also saves the final screen
+#   make photo-data IMG=picture.png [IMG_ARGS="--scale 1 --dither none"]
+#                         turn an image into chiplab/photo.gfx (tools/img2gfx.py)
+#                         and a preview, build/photo-preview.png
+#   make run PROG=photo CYCLES=0 [GFX_PNG=build/photo.png]
+#                         draw that picture on the GFX chip (photo.s): about
+#                         17 minutes for the default 160x100 picture
 #   make ports            list the serial ports
 
 PROG    ?= hello
@@ -42,6 +48,16 @@ build/%.bin: build/%.o $(CHIPLAB_CFG) $(CHIPLAB_LIB)
 	ld65 -C $(CHIPLAB_CFG) -m build/$*.map -Ln build/$*.lbl -o $@ $< $(CHIPLAB_LIB)
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
+# The picture drawn by photo.s is data, not code: rebuild when it changes.
+build/photo.o: chiplab/photo.gfx
+
+IMG      ?=
+IMG_ARGS ?=
+photo-data: $(PY)
+	@test -n "$(IMG)" || { echo "usage: make photo-data IMG=picture.png [IMG_ARGS=...]"; exit 1; }
+	@mkdir -p build
+	$(PY) tools/img2gfx.py "$(IMG)" -o chiplab/photo.gfx --preview build/photo-preview.png $(IMG_ARGS)
+
 # Shared I/O for the programs in apps/ (keyboard, console, exit, reset)
 CHIPLAB_IO := build/chiplab/io.o
 
@@ -71,4 +87,4 @@ trace-bin: $(PY)
 ports: $(PY)
 	$(PY) -m serial.tools.list_ports -v
 
-.PHONY: run trace trace-asm trace-bin ports
+.PHONY: run trace trace-asm trace-bin ports photo-data

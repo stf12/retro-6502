@@ -52,6 +52,20 @@
       "problemMatcher": []
     },
     {
+      "label": "Chiplab · photo: run",
+      "type": "shell",
+      "command": "make run PROG=photo CYCLES=0 GFX_PNG=build/photo.png",
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Chiplab · photo: convert an image…",
+      "type": "shell",
+      "command": "make photo-data IMG=\"${input:photoImage}\"",
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
       "label": "Chiplab · any .bin: disassembled trace…",
       "type": "shell",
       "command": "make trace-bin BIN=${input:chiplabBin} CYCLES=${input:traceCycles}",
@@ -201,6 +215,12 @@
   ],
 
   "inputs": [
+    {
+      "id": "photoImage",
+      "type": "promptString",
+      "description": "Picture to draw on the GFX chip (PNG, JPEG, ...; see make photo-data for options)",
+      "default": ""
+    },
     {
       "id": "chiplabBin",
       "type": "promptString",
