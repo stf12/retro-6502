@@ -14,8 +14,13 @@ apple1/      Apple I:       hello.s, apple1.cfg, apple1.mk, programs/
 lib/         library interfaces shared by all machines: gfx.inc
 apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
-tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator
-docs/        notes, e.g. the Chiplab programming model and the GFX chip
+  sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
+  flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
+tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
+             chip), Apple I converters and simulator, flappy_figures.py,
+             flappy_profile.py and flappy_memory.py (figures, performance and
+             memory of Flappy)
+docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
 
@@ -246,6 +251,67 @@ build is assembled as 6502, so a 65C02-only instruction would be an error.
 On the Chiplab each line takes roughly 10-25 s (about 1,500-3,500 cycles
 at ~170 cycles/s): turning numbers into text and back costs more than the
 arithmetic itself. On the C64 it is instant.
+
+## SID piano (C64)
+
+A music program for the C64 (PAL) with two screens: a piano to play live
+and edit the sound of 8 instruments, and a tracker to write a tune of up
+to 64 rows on the three SID voices and play it back. `return` switches
+screen, `run/stop` goes back to BASIC.
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · sidpiano: build* | `make sidpiano` | builds `build/sidpiano.prg` |
+| Tasks → *C64 · sidpiano: run in VICE* | `make sidpiano-run` | opens it in VICE |
+
+On the real machine, copy `build/sidpiano.prg` to the Kung Fu Flash SD card
+and pick it from the menu.
+
+![The tracker screen: a pattern of 16 rows by 3 voices, the row being played in yellow, the cursor in white, the side panel and the piano keyboard](docs/images/sid-tracker.png)
+
+How to use it and how it is built (raster IRQ, keyboard matrix, SID
+envelopes, the pattern format that Flappy's music also uses):
+[docs/sid-piano.md](docs/sid-piano.md).
+
+## Flappy (C64 game)
+
+A Flappy Bird style game for the C64 (PAL), written step by step.
+Done so far: the bird (step 1: gravity, flaps, death on the ground), the
+pipes (step 2: smooth scrolling, random gaps), the game (step 3:
+collisions, score in a sprite, best score), the sound (step 4: three
+original tunes in the SID tracker's format, sound effects), the levels
+(step 5: Beginner, Normal, Champion), the parallax (step 6: a city
+skyline at half speed and clouds passing behind the pipes) and the title
+logo (step 7: rainbow stripes made with raster interrupts; step 8: the
+colours cycle and FIRE TO FLY blinks), and HARDER with a fanfare when
+Beginner gets harder (step 9).
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · flappy: build* | `make flappy` | builds `build/flappy.prg` |
+| Tasks → *C64 · flappy: run in VICE* | `make flappy-run` | opens it in VICE |
+| Tasks → *C64 · flappy: demo in VICE (plays by itself)* | `make flappy-demo-run` | builds `build/flappy-demo.prg` and opens it |
+| Tasks → *C64 · flappy: build the music as a SID file* | `make flappy-sid` | builds `build/flappy.sid`, the music for any SID player |
+| Tasks → *C64 · flappy: measure the performance* | `make flappy-profile` | runs the demo in py65 and shows where the CPU time goes |
+| Tasks → *C64 · flappy: measure the memory* | `make flappy-memory` | shows how many bytes each part takes and how much RAM is free |
+
+Choose the level on the title screen with the joystick (up / down) or
+`1` `2` `3`. Flap with fire (or up) on a joystick in port 2, or with
+`space`; `S` switches the music on and off; `run/stop` goes back to
+BASIC. On the real machine, copy `build/flappy.prg`
+to the Kung Fu Flash SD card and pick it from the menu.
+
+![Flappy: the bird flying between scrolling pipes, in front of a city skyline and under clouds, over grass and sand, the score at the top](docs/images/flappy.png)
+
+How it works, with figures (raster IRQ, 8.8 fixed-point physics, fine and
+coarse scrolling racing the beam, multicolour characters and sprites,
+collisions read from screen memory, parallax with soft-scrolled
+characters and sprites behind the pipes, raster colour stripes in the logo, a BCD score drawn into a sprite,
+a music player and sound effects on the SID, reading joystick and
+keyboard straight from the CIA, the levels, the performance measured
+cycle by cycle, and the memory byte by byte):
+[docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
+`flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 
 ## Apple I version
 
