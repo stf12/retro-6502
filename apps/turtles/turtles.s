@@ -9,6 +9,10 @@
 ; the shore and the sea at the bottom, in multicolour characters. Kim walks
 ; in 8 directions. The night turns into dawn in four steps, by changing a few
 ; colour registers and the colour RAM of the jungle and the sea.
+; Step 2: turtles and nests. Four turtles a night come out of the sea, one
+; at a time, crawl up the beach leaving their tracks, dig, lay 6 eggs and go
+; back. The turtles are characters too: a block of 3 x 3 that moves 2 pixels
+; at a time. The status line counts the eggs (x 10) and the nests.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
@@ -21,7 +25,12 @@
 ;     the top, then the controls are read, Kim moves and the clock runs.
 ;     At line 58, the last line of the status line, the background turns
 ;     back to the colour of the sand.
-;   - The main loop only redraws the colours when the light step changes.
+;   - The main loop only redraws the colours when the light step changes,
+;     and the counters of the status line when they change.
+;
+; The beach is also kept in a map in RAM (MAP), the same 40 x 25 characters
+; as the screen without the turtles: a turtle is erased by copying the map
+; back over her block. Tracks and nests are written into the map.
 ;
 ; Positions are kept in world coordinates (x 0-511, y 0-255) and turned
 ; into sprite coordinates through a camera (cam_x), which stays at 0 on
@@ -88,19 +97,24 @@ K_CINT     = $FF81
 ; colours
 C_BLACK = 0
 C_WHITE = 1
+C_RED   = 2
 C_GREEN = 5
 C_YELLOW = 7
 C_LTRED = 10
 C_LTBLUE = 14
 
-; Free zero page: $FB-$FE (BASIC does not use them).
+; Free zero page: $FB-$FE for the main loop, $22-$25 for the interrupt
+; ($22-$29 are BASIC's temporary pointers, unused while the game runs).
 ptr     = $FB
+iptr    = $22                   ; a turtle's block on the screen
+mptr    = $24                   ; ... and in the map
 
 ; Memory for the VIC-II, all in bank 0 ($0000-$3FFF). The VIC sees the
 ; character ROM at $1000-$1FFF instead of RAM, so its data must be elsewhere.
 SPRDATA = $3000                 ; Kim's frames, copied here at start
 SPRBASE = SPRDATA / 64          ; pointer of the first frame
 CHARSET = $3800                 ; our charset: 64 ROM characters, then ours
+MAP     = $2000                 ; the beach without the turtles (1000 bytes)
 NROMCHARS = 64
 MEMSETUP = ((SCREEN / $400) << 4) | ((CHARSET / $800) << 1)
 
@@ -116,6 +130,8 @@ K_SEA    = 5                    ; K_FOAM and K_SEA must stay the last two
 
 HUD_END_LINE = 58               ; row 0 is raster lines 51-58
 NAME_COL = 28                   ; where the light step is written
+EGGS_COL = 6                    ; the eggs, 3 digits (x 10)
+NESTS_COL = 17                  ; the nests, 1 digit
 
 ; Kim's limits, in world coordinates of her top left corner
 X_MAX   = 320 - 24
@@ -126,6 +142,24 @@ KIM_Y0  = 90
 
 STEP_FRAMES = 1500              ; 30 s per light step (step 1: to see them)
 NSTEPS  = 4                     ; night, pre-dawn, first light, dawn
+
+; turtles
+NTURTLES = 4                    ; on the beach at the same time, at most
+NESTS_NIGHT = 4                 ; turtles (and nests) in a night
+NLANES  = 8                     ; columns where a turtle can come up
+EGGS_NEST = 6
+T_NONE  = 0                     ; in the sea
+T_UP    = 1                     ; crawling up the beach
+T_DIG   = 2
+T_LAY   = 3
+T_DOWN  = 4                     ; back to the sea
+MOVE_FRAMES = 8                 ; 2 pixels every 8 frames: 12.5 pixels/s
+DIG_FRAMES = 150                ; 3 s
+LAY_FRAMES = 200                ; 4 s
+SPAWN_FIRST = 100               ; the first turtle after 2 s ...
+SPAWN_FRAMES = 400              ; ... then one every 8 s
+T_START_Y = 17*8                ; her block starts on rows 17-19, above the shore
+TARGET_ROW = 6                  ; she stops with her block at row 6-13
 
 ; --- program ---------------------------------------------------------------------
 
@@ -151,6 +185,26 @@ start:
         sta kim_y
         lda #F_DOWN
         sta facing
+        ldx #NTURTLES-1
+@nt:    lda #T_NONE
+        sta t_state,x
+        dex
+        bpl @nt
+        ldx #NLANES-1
+@nl:    lda #0
+        sta lane_used,x
+        dex
+        bpl @nl
+        lda #0
+        sta nests
+        sta eggs
+        sta spawned
+        lda #<SPAWN_FIRST
+        sta spawn_timer
+        lda #>SPAWN_FIRST
+        sta spawn_timer+1
+        lda #1
+        sta hud_dirty
 
         jsr make_charset
 
@@ -227,7 +281,12 @@ start:
 main:
         lda quit
         bne leave
-        lda step
+        lda hud_dirty
+        beq @light
+        lda #0
+        sta hud_dirty
+        jsr print_counts
+@light: lda step
         cmp step_shown
         beq main
         sta step_shown
@@ -267,17 +326,22 @@ make_charset:
         pla
         sta CPU_PORT
         cli
-        ldx #NOURCHARS*8-1
+        ldx #0                  ; ours: 3 pages, more than enough
 @ours:  lda our_chars,x
         sta CHARSET + NROMCHARS*8,x
-        dex
-        cpx #$FF
+        lda our_chars+$100,x
+        sta CHARSET + NROMCHARS*8 + $100,x
+        lda our_chars+$200,x
+        sta CHARSET + NROMCHARS*8 + $200,x
+        inx
         bne @ours
         rts
+        .assert NOURCHARS*8 <= $300, error, "make_charset copies 3 pages"
 
-; Fill the screen, row by row, with the characters of each kind of row: every
-; kind has 4 variants, picked at random so that the beach does not look tiled.
-; The random sequence starts from the same seed, so the beach is always the same.
+; Fill the screen and the map, row by row, with the characters of each kind
+; of row: every kind has 4 variants, picked at random so that the beach does
+; not look tiled. The random sequence starts from the same seed, so the beach
+; is always the same.
 draw_scene:
         lda #1
         sta seed
@@ -291,12 +355,18 @@ draw_scene:
         sta ptr
         lda row_hi,x
         sta ptr+1
+        clc
+        adc #>(MAP - SCREEN)
+        sta mptr+1
+        lda ptr
+        sta mptr
         ldy #39
 @col:   jsr rand
         and mask
         clc
         adc base
         sta (ptr),y
+        sta (mptr),y
         dey
         bpl @col
         inx
@@ -304,20 +374,46 @@ draw_scene:
         bne @row
         rts
 
-; The status line: the title in yellow, the light step in white.
+; The status line: the labels in yellow, the numbers and the light step in
+; white.
 draw_hud:
         ldx #39
 @clr:   lda #C_WHITE
         sta COLORRAM,x
         dex
         bpl @clr
-        ldx #title_end - title - 1
-@t:     lda title,x
+        ldx #hud_text_end - hud_text - 1
+@t:     lda hud_text,x
         sta SCREEN+1,x
+        cmp #32
+        beq @sp
+        cmp #48                 ; letters (codes 1-26) in yellow
+        bcs @sp
         lda #C_YELLOW
         sta COLORRAM+1,x
-        dex
+@sp:    dex
         bpl @t
+        rts
+
+; The eggs saved, x 10 (6 eggs show as 060), and the nests.
+print_counts:
+        lda eggs
+        ldx #0                  ; tens of eggs = hundreds on the screen
+@ten:   cmp #10
+        bcc @one
+        sbc #10
+        inx
+        bne @ten
+@one:   ora #48
+        sta SCREEN+EGGS_COL+1
+        txa
+        ora #48
+        sta SCREEN+EGGS_COL
+        lda #48
+        sta SCREEN+EGGS_COL+2
+        lda nests
+        ora #48
+        sta SCREEN+NESTS_COL
         rts
 
 ; Colours of the light step: the registers, the colour RAM of the jungle and
@@ -341,7 +437,7 @@ set_colours:
 
         ldx #1                  ; rows 1-24 (row 0 is the status line)
 @row:   ldy row_kind,x
-        lda #8                  ; the sand: no %11 pixels, any colour
+        lda #8 | C_RED          ; the sand: the turtles' shells
         cpy #K_SAND
         beq @have
         lda col_sea
@@ -404,6 +500,8 @@ irq:
         jsr move_kim
         jsr update_sprites
         jsr tick_clock
+        jsr spawn_turtle
+        jsr update_turtles
         lda #HUD_END_LINE
         sta VIC_RASTER
         lda #<irq_hud
@@ -643,6 +741,237 @@ next_step:
 @s:     stx step
         rts
 
+; --- turtles -----------------------------------------------------------------------
+
+; Every SPAWN_FRAMES a turtle comes out of the sea, in a free slot and a lane
+; that has no nest yet, up to NESTS_NIGHT a night. She will stop with her
+; block at a random row between TARGET_ROW and TARGET_ROW+7.
+spawn_turtle:
+        lda spawned
+        cmp #NESTS_NIGHT
+        beq @done
+        lda spawn_timer
+        bne @dec
+        dec spawn_timer+1
+@dec:   dec spawn_timer
+        lda spawn_timer
+        ora spawn_timer+1
+        bne @done
+        ldx #NTURTLES-1         ; a free slot
+@slot:  lda t_state,x
+        beq @free
+        dex
+        bpl @slot
+        inc spawn_timer         ; none: try again at the next frame
+        rts
+@free:  jsr rand                ; a free lane (there is one: NESTS_NIGHT < NLANES)
+        and #NLANES-1
+        tay
+@lane:  lda lane_used,y
+        beq @lfree
+        iny
+        tya
+        and #NLANES-1
+        tay
+        jmp @lane
+@lfree: lda #1
+        sta lane_used,y
+        lda lane_col,y
+        sta t_col,x
+        jsr rand
+        and #7
+        clc
+        adc #TARGET_ROW
+        asl
+        asl
+        asl
+        sta t_target,x
+        lda #T_START_Y
+        sta t_y,x
+        lda #T_UP
+        sta t_state,x
+        lda #MOVE_FRAMES
+        sta t_timer,x
+        jsr draw_turtle
+        inc spawned
+        lda #<SPAWN_FRAMES
+        sta spawn_timer
+        lda #>SPAWN_FRAMES
+        sta spawn_timer+1
+@done:  rts
+
+; Every turtle on the beach: crawl up, dig, lay, turn, crawl down.
+update_turtles:
+        ldx #NTURTLES-1
+@t:     lda t_state,x
+        beq @next
+        dec t_timer,x
+        bne @next
+        lda t_state,x
+        cmp #T_UP
+        beq @up
+        cmp #T_DIG
+        beq @dig
+        cmp #T_LAY
+        beq @lay
+        lda #MOVE_FRAMES        ; T_DOWN: 2 pixels down, into the sea
+        sta t_timer,x
+        jsr erase_turtle
+        lda t_y,x
+        clc
+        adc #2
+        sta t_y,x
+        cmp #T_START_Y+1
+        bcc @draw
+        lda #T_NONE             ; gone
+        sta t_state,x
+        jmp @next
+@draw:  jsr draw_turtle
+        jmp @next
+@up:    lda #MOVE_FRAMES        ; 2 pixels up
+        sta t_timer,x
+        jsr leave_tracks
+        jsr erase_turtle
+        dec t_y,x
+        dec t_y,x
+        jsr draw_turtle
+        lda t_y,x
+        cmp t_target,x
+        bne @next
+        lda #T_DIG              ; arrived
+        sta t_state,x
+        lda #DIG_FRAMES
+        sta t_timer,x
+        jmp @next
+@dig:   lda #T_LAY
+        sta t_state,x
+        lda #LAY_FRAMES
+        sta t_timer,x
+        jmp @next
+@lay:   jsr make_nest
+        lda #T_DOWN             ; she turns where she is
+        sta t_state,x
+        lda #MOVE_FRAMES
+        sta t_timer,x
+        jsr draw_turtle
+@next:  dex
+        bmi @end
+        jmp @t
+@end:   rts
+
+; iptr and mptr = the top left cell of turtle X's block, on the screen and in
+; the map. Her cells are then at cell_off from there.
+block_addr:
+        lda t_y,x
+        lsr
+        lsr
+        lsr
+        tay
+        lda row_lo,y
+        clc
+        adc t_col,x
+        sta iptr
+        sta mptr
+        lda row_hi,y
+        adc #0
+        sta iptr+1
+        clc
+        adc #>(MAP - SCREEN)
+        sta mptr+1
+        rts
+
+; Erase turtle X: copy the map back over her block.
+erase_turtle:
+        jsr block_addr
+        stx tx
+        ldx #8
+@e:     ldy cell_off,x
+        lda (mptr),y
+        sta (iptr),y
+        dex
+        bpl @e
+        ldx tx
+        rts
+
+; Draw turtle X: the 9 characters of her direction and of her position in
+; the character row (t_y and 7: 0, 2, 4, 6); empty cells are left alone.
+draw_turtle:
+        jsr block_addr
+        lda t_y,x
+        and #7
+        lsr                     ; 0-3
+        ldy t_state,x
+        cpy #T_DOWN
+        bne @up
+        ora #4                  ; facing the sea: the second half
+@up:    sta tmp
+        asl
+        asl
+        asl
+        adc tmp                 ; x 9 (no carry: at most 63)
+        sta tcell
+        stx tx
+        ldx #8
+@d:     txa
+        clc
+        adc tcell
+        tay
+        lda turtle_cells,y
+        beq @skip
+        ldy cell_off,x
+        sta (iptr),y
+@skip:  dex
+        bpl @d
+        ldx tx
+        rts
+
+; Going up, when turtle X is about to leave a character row (t_y at the top
+; of a row), the bottom row of her block gets the tracks of her flippers, in
+; the map: erase_turtle then shows them.
+leave_tracks:
+        lda t_y,x
+        and #7
+        bne @no
+        jsr block_addr
+        ldy #80                 ; bottom row, left cell
+        lda #CH_TRAIL
+        sta (mptr),y
+        ldy #82                 ; bottom row, right cell
+        lda #CH_TRAIL+1
+        sta (mptr),y
+@no:    rts
+
+; Turtle X has laid: a nest of 6 eggs under her, on the second row of her
+; block, in the map (it shows when she leaves).
+make_nest:
+        jsr block_addr
+        ldy #40
+        lda #CH_NEST_L + 3
+        sta (mptr),y
+        iny
+        lda #CH_NEST_R + EGGS_NEST - 3
+        sta (mptr),y
+        ldy nests
+        lda t_col,x
+        sta n_col,y
+        lda t_y,x
+        lsr
+        lsr
+        lsr
+        clc
+        adc #1
+        sta n_row,y
+        lda #EGGS_NEST
+        sta n_eggs,y
+        inc nests
+        lda eggs
+        clc
+        adc #EGGS_NEST
+        sta eggs
+        lda #1
+        sta hud_dirty
+        rts
+
 ; --- data -------------------------------------------------------------------------
 
         .segment "RODATA"
@@ -663,6 +992,14 @@ kind_char:
         .byte 32, CH_JUNGLE, CH_EDGE, CH_SAND, CH_FOAM, CH_SEA
 kind_mask:
         .byte 0, N_JUNGLE-1, N_EDGE-1, N_SAND-1, N_FOAM-1, N_SEA-1
+
+; the 9 cells of a turtle's block, from its top left cell
+cell_off:
+        .byte 0, 1, 2, 40, 41, 42, 80, 81, 82
+
+; the left column of a turtle's block in each lane
+lane_col:
+        .byte 1, 6, 11, 16, 21, 26, 31, 36
 
 row_lo:
         .repeat 25, i
@@ -694,9 +1031,9 @@ step_names:
         scrcode "first light"
         scrcode "dawn       "
 
-title:
-        scrcode "defend the turtles"
-title_end:
+hud_text:
+        scrcode "eggs 000   nests 0"
+hud_text_end:
 
         .include "gfx.s"
 
@@ -723,3 +1060,26 @@ seed:       .res 1
 base:       .res 1
 mask:       .res 1
 tmp:        .res 2
+tx:         .res 1              ; X saved by the turtle routines
+tcell:      .res 1
+
+; turtles: on the beach at the same time
+t_state:    .res NTURTLES       ; T_NONE ... T_DOWN
+t_col:      .res NTURTLES       ; the left column of her block
+t_y:        .res NTURTLES       ; the top of her block, in pixels from the
+                                ; top of the screen (row 0 = 0)
+t_target:   .res NTURTLES       ; t_y where she stops to lay
+t_timer:    .res NTURTLES       ; frames to the next move or phase
+lane_used:  .res NLANES
+spawned:    .res 1              ; turtles come out tonight
+spawn_timer: .res 2
+
+; nests
+n_col:      .res NESTS_NIGHT    ; the left of its two characters
+n_row:      .res NESTS_NIGHT
+n_eggs:     .res NESTS_NIGHT
+nests:      .res 1
+eggs:       .res 1              ; in all the nests
+hud_dirty:  .res 1              ; the counters must be printed
+bss_end:
+        .assert bss_end <= MAP, lderror, "the program runs into the map"

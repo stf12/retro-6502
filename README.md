@@ -321,7 +321,9 @@ Commando turned around: Kim does not attack, she defends the sea turtles
 that lay their eggs on a black sand beach, keeping crabs, vultures and the
 jaguar away from the nests until dawn. Done so far: the beach and Kim
 (step 1: multicolour characters, Kim walking in 8 directions, the light
-going from night to dawn in four steps).
+going from night to dawn in four steps), turtles and nests (step 2: four
+turtles a night crawl up the beach, leave their tracks, lay 6 eggs and go
+back to the sea).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

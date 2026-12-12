@@ -76,10 +76,16 @@ vultures at dawn (they fly by day).
 
 # 2. Steps
 
-- **Step 1: the beach and Kim (this version).** A fixed screen: the status
-  line, the jungle, the sand, the shore and the sea, in multicolour
-  characters. Kim walks in 8 directions. The light goes from night to dawn
-  in four steps of 30 s each; `N` jumps to the next one.
+- **Step 1: the beach and Kim.** A fixed screen: the status line, the
+  jungle, the sand, the shore and the sea, in multicolour characters. Kim
+  walks in 8 directions. The light goes from night to dawn in four steps of
+  30 s each; `N` jumps to the next one.
+- **Step 2: turtles and nests (this version).** Four turtles a night come
+  out of the sea, the first after 2 s and then one every 8 s. Each crawls up
+  the beach leaving the tracks of her flippers, digs (3 s), lays 6 eggs
+  (4 s), turns and goes back to the sea; the nest stays on the sand. The
+  status line counts the eggs (× 10) and the nests. Nothing attacks them
+  yet.
 
 Controls:
 
@@ -108,7 +114,7 @@ colours belongs to the cell:
 | `%00` | `$D021`, the background | the sand |
 | `%01` | `$D022`, shared | sand speckles, jungle texture |
 | `%10` | `$D023`, shared | the foam |
-| `%11` | colour RAM of the cell | the jungle, the sea |
+| `%11` | colour RAM of the cell | the jungle, the sea; on the sand, the turtles' shells |
 
 The colour RAM gives a multicolour cell only the colours 0-7 (bit 3 says
 "multicolour"). That is why the sea at dawn is cyan and not the light blue
@@ -116,8 +122,11 @@ of the drafts: light blue is colour 14.
 
 ## 3.2 The status line
 
-The status line uses the ROM's letters, copied into our charset with the
-beach characters. Its background must be black, but there is only one
+The status line shows the eggs (× 10: a nest of 6 shows as 60), the nests
+and the light step. It uses the ROM's letters, copied into our charset with
+the beach characters. The strings are written in lowercase in the source:
+with `-t c64`, ca65 turns them into PETSCII first, and `scrcode` then gives
+the screen codes of the uppercase letters. Its background must be black, but there is only one
 `$D021` for the whole screen, so it changes during the frame:
 
 - at raster line 250, below the screen, the interrupt sets `$D021` to black
@@ -154,7 +163,56 @@ There are 8 body frames (down, up, right, left, two each: standing and a
 step) and the same 8 for the shoes; left is right mirrored by the script.
 The legs change every 8 frames while she walks.
 
-## 3.5 World coordinates
+## 3.5 The map
+
+The beach is drawn twice at the start: on the screen and in a map in RAM
+(`MAP`, 1000 bytes at `$2000`), the same 40 × 25 characters without the
+turtles. Anything that moves over the characters is erased by copying the
+map back over it; what stays on the sand (tracks, nests) is written into
+the map. When the beach scrolls, the map will be the whole beach and the
+screen a window on it.
+
+## 3.6 Turtles
+
+A turtle is a block of 3 × 3 characters, 12 × 14 multicolour pixels of
+drawing: the head and flippers in `$D022`, a glint in `$D023`, the shell in
+the colour RAM. The colour RAM of all the sand is red (2): the only brown
+among the colours 0-7, so the shells need no colour RAM writes as the
+turtles move.
+
+Characters move by whole rows (8 pixels), too much for a turtle that crawls.
+So the drawing exists in 4 positions inside the block, 0, 2, 4 and 6 pixels
+down, each with its own characters, and a turtle moves 2 pixels every 8
+frames (12.5 pixels a second). The flippers change at every move: the
+drawing at 0 and 4 has them forward, at 2 and 6 back. Facing the sea, the
+drawing is upside down. That makes 8 blocks of 9 cells; `tools/turtles_gfx.py`
+leaves out the empty cells and draws equal cells with the same character:
+54 characters in all. `turtle_cells` gives the 9 characters of each block,
+0 for an empty cell, which is not drawn (the sand stays as it is).
+
+A move is: erase the block (from the map), change `t_y`, draw the block
+again. Going up, when the block is about to leave a character row, the
+characters of its bottom row get the tracks of the flippers in the map.
+
+| State | | Next |
+|---|---|---|
+| `T_UP` | 2 pixels every 8 frames, up to `t_target` | `T_DIG` |
+| `T_DIG` | 150 frames | `T_LAY` |
+| `T_LAY` | 200 frames, then the nest goes into the map | `T_DOWN` |
+| `T_DOWN` | 2 pixels every 8 frames, down to the shore | `T_NONE`: gone |
+
+Each turtle comes up in one of 8 lanes (columns 1, 6, 11 ... 36), one nest
+per lane, and stops with her block at a random row between 6 and 13.
+
+## 3.7 Nests
+
+A nest is two characters: a ring of dug sand (`$D022`) and up to 3 eggs
+each (`$D023`, the colour of the foam: light blue at night, white at dawn).
+`CH_NEST_L + n` is the left half with n eggs, `CH_NEST_R + n` the right
+half with n more. `n_col`, `n_row` and `n_eggs` keep each nest for the
+enemies to come.
+
+## 3.8 World coordinates
 
 Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
 sprites are placed through a camera: screen x = world x − `cam_x` + 24. On

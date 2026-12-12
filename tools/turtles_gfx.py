@@ -62,8 +62,107 @@ SEA = [
     ["3333", "3223", "2333", "3333", "3333", "3333", "3333", "3333"],
 ]
 
+# the tracks of the flippers, left behind on the sand
+TRAIL = [
+    ["1...", "....", "1...", "....", "1...", "....", "1...", "...."],   # left
+    ["....", "...1", "....", "...1", "....", "...1", "....", "...1"],   # right
+]
+
 CHAR_GROUPS = [("SAND", SAND), ("JUNGLE", JUNGLE), ("EDGE", EDGE),
-               ("FOAM", FOAM), ("SEA", SEA)]
+               ("FOAM", FOAM), ("SEA", SEA), ("TRAIL", TRAIL)]
+
+# --- nests --------------------------------------------------------------------------
+# Two characters side by side: a ring of dug sand and up to 6 eggs, 3 in each
+# half. The eggs are %10 ($D023, the foam's colour: light at night, white at
+# dawn). NEST_L + n is the left half with n eggs (0-3), NEST_R + n the right.
+
+NEST = [
+    "........",
+    ".111111.",
+    "1......1",
+    "1......1",
+    "1......1",
+    "1......1",
+    ".111111.",
+    "........",
+]
+EGGS = [(2, 1), (2, 3), (4, 2), (2, 5), (4, 4), (4, 6)]   # (row, column), 2 rows tall
+
+
+def nest_grid(n):
+    g = [list(r) for r in NEST]
+    for row, col in EGGS[:n]:
+        g[row][col] = "2"
+        g[row + 1][col] = "2"
+    return ["".join(r) for r in g]
+
+
+NEST_L = [[r[:4] for r in nest_grid(n)] for n in range(4)]
+NEST_R = [[r[4:] for r in nest_grid(3 + n)] for n in range(4)]
+
+# --- turtles ------------------------------------------------------------------------
+# A turtle is a block of 3 x 3 characters, drawn over the sand. She crawls 2
+# pixels at a time: 4 positions inside a character row (0, 2, 4, 6 pixels
+# down), each with its own 9 characters, and the flippers change at every
+# move (frame A at 0 and 4, frame B at 2 and 6).
+#   .  %00  the sand
+#   1  %01  $D022: head, flippers, rim of the shell
+#   2  %10  $D023: a glint on the shell
+#   3  %11  colour RAM: the shell. The colour RAM of all the sand is red
+#           (2), the only brown among the colours 0-7.
+
+TURTLE_A = [            # facing up: front flippers forward
+    ".....11.....",
+    "....1111....",
+    "11...11...11",
+    ".11.1331.11.",
+    "..11333311..",
+    "..13323331..",
+    "..13333331..",
+    "..13233231..",
+    "..13333331..",
+    "..13323331..",
+    "...133331...",
+    ".11.1111.11.",
+    "11...11...11",
+    "......1.....",
+]
+TURTLE_B = [            # facing up: front flippers back
+    ".....11.....",
+    "....1111....",
+    ".....11.....",
+    "....1331....",
+    "111133331111",
+    "1.13323331.1",
+    "..13333331..",
+    "..13233231..",
+    "..13333331..",
+    "..13323331..",
+    "...133331...",
+    "....1111....",
+    "...11.11.1..",
+    "..11..1...11",
+]
+
+
+def turtle_blocks():
+    """The 9 cells (rows of 4 pixels) of every direction and position:
+    up 0, 2, 4, 6, then down 0, 2, 4, 6."""
+    blocks = []
+    for down in (False, True):
+        for phase in range(4):
+            art = TURTLE_A if phase % 2 == 0 else TURTLE_B
+            if down:
+                art = art[::-1]
+            grid = ["." * 12] * 24
+            grid = grid[:2 * phase] + art + grid[2 * phase + len(art):]
+            grid = grid[:24]
+            cells = []
+            for r in range(3):
+                for c in range(3):
+                    cells.append([row[4 * c:4 * c + 4] for row in grid[8 * r:8 * r + 8]])
+            blocks.append(cells)
+    return blocks
 
 # --- Kim ------------------------------------------------------------------------
 
@@ -203,6 +302,22 @@ def main():
         lines.append("CH_%-8s = %d" % (name, code))
         lines.append("N_%-9s = %d" % (name, len(group)))
         code += len(group)
+    lines.append("CH_NEST_L   = %d          ; + eggs 0-3" % code)
+    code += 4
+    lines.append("CH_NEST_R   = %d          ; + eggs 0-3 (the 4th to 6th)" % code)
+    code += 4
+    # the turtles: the empty cells are 0 (not drawn), equal cells share a character
+    tchars, tcodes = [], []
+    for cells in turtle_blocks():
+        for cell in cells:
+            if all(r == "...." for r in cell):
+                tcodes.append(0)
+                continue
+            if cell not in tchars:
+                tchars.append(cell)
+            tcodes.append(code + tchars.index(cell))
+    lines.append("CH_TURTLE   = %d          ; %d characters" % (code, len(tchars)))
+    code += len(tchars)
     lines.append("NOURCHARS   = %d" % (code - 64))
     lines.append("")
     for i, (name, _) in enumerate(FACINGS):
@@ -215,6 +330,19 @@ def main():
     for name, group in CHAR_GROUPS:
         for i, ch in enumerate(group):
             lines.append(hexrow(char_bytes(ch)) + "   ; %s %d" % (name.lower(), i))
+    for i, ch in enumerate(NEST_L):
+        lines.append(hexrow(char_bytes(ch)) + "   ; nest left %d" % i)
+    for i, ch in enumerate(NEST_R):
+        lines.append(hexrow(char_bytes(ch)) + "   ; nest right %d" % i)
+    for i, ch in enumerate(tchars):
+        lines.append(hexrow(char_bytes(ch)) + "   ; turtle %d" % i)
+    lines.append("")
+
+    lines.append("; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,")
+    lines.append("; 4, 6 pixels down the block, then down; 0 = an empty cell, not drawn")
+    lines.append("turtle_cells:")
+    for k in range(0, len(tcodes), 9):
+        lines.append("        .byte " + ",".join("%d" % v for v in tcodes[k:k + 9]))
     lines.append("")
 
     lines.append("; Kim: %d body frames (multicolour), then the same %d as hires overlays"
@@ -233,6 +361,7 @@ def main():
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
     print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2))
+    assert code <= 256, "too many characters"
 
 
 if __name__ == "__main__":

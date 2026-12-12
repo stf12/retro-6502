@@ -12,7 +12,12 @@ CH_FOAM     = 76
 N_FOAM      = 4
 CH_SEA      = 80
 N_SEA       = 4
-NOURCHARS   = 20
+CH_TRAIL    = 84
+N_TRAIL     = 2
+CH_NEST_L   = 86          ; + eggs 0-3
+CH_NEST_R   = 90          ; + eggs 0-3 (the 4th to 6th)
+CH_TURTLE   = 94          ; 54 characters
+NOURCHARS   = 84
 
 F_DOWN      = 0
 F_UP        = 1
@@ -41,6 +46,82 @@ our_chars:
         .byte $FF,$FE,$FF,$FF,$FF,$FF,$EF,$FF   ; sea 1
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF   ; sea 2
         .byte $FF,$EB,$BF,$FF,$FF,$FF,$FF,$FF   ; sea 3
+        .byte $40,$00,$40,$00,$40,$00,$40,$00   ; trail 0
+        .byte $00,$01,$00,$01,$00,$01,$00,$01   ; trail 1
+        .byte $00,$15,$40,$40,$40,$40,$15,$00   ; nest left 0
+        .byte $00,$15,$60,$60,$40,$40,$15,$00   ; nest left 1
+        .byte $00,$15,$62,$62,$40,$40,$15,$00   ; nest left 2
+        .byte $00,$15,$62,$62,$48,$48,$15,$00   ; nest left 3
+        .byte $00,$54,$01,$01,$01,$01,$54,$00   ; nest right 0
+        .byte $00,$54,$21,$21,$01,$01,$54,$00   ; nest right 1
+        .byte $00,$54,$21,$21,$81,$81,$54,$00   ; nest right 2
+        .byte $00,$54,$21,$21,$89,$89,$54,$00   ; nest right 3
+        .byte $00,$00,$50,$14,$05,$07,$07,$07   ; turtle 0
+        .byte $14,$55,$14,$7D,$FF,$EF,$FF,$BE   ; turtle 1
+        .byte $00,$00,$05,$14,$50,$D0,$D0,$D0   ; turtle 2
+        .byte $07,$07,$01,$14,$50,$00,$00,$00   ; turtle 3
+        .byte $FF,$EF,$FF,$55,$14,$04,$00,$00   ; turtle 4
+        .byte $D0,$D0,$40,$14,$05,$00,$00,$00   ; turtle 5
+        .byte $00,$00,$00,$00,$00,$00,$55,$47   ; turtle 6
+        .byte $00,$00,$14,$55,$14,$7D,$FF,$EF   ; turtle 7
+        .byte $00,$00,$00,$00,$00,$00,$55,$D1   ; turtle 8
+        .byte $07,$07,$07,$07,$01,$00,$01,$05   ; turtle 9
+        .byte $FF,$BE,$FF,$EF,$FF,$55,$45,$04   ; turtle 10
+        .byte $D0,$D0,$D0,$D0,$40,$00,$10,$05   ; turtle 11
+        .byte $00,$00,$00,$00,$00,$00,$50,$14   ; turtle 12
+        .byte $00,$00,$00,$00,$14,$55,$14,$7D   ; turtle 13
+        .byte $00,$00,$00,$00,$00,$00,$05,$14   ; turtle 14
+        .byte $05,$07,$07,$07,$07,$07,$01,$14   ; turtle 15
+        .byte $FF,$EF,$FF,$BE,$FF,$EF,$FF,$55   ; turtle 16
+        .byte $50,$D0,$D0,$D0,$D0,$D0,$40,$14   ; turtle 17
+        .byte $50,$00,$00,$00,$00,$00,$00,$00   ; turtle 18
+        .byte $14,$04,$00,$00,$00,$00,$00,$00   ; turtle 19
+        .byte $05,$00,$00,$00,$00,$00,$00,$00   ; turtle 20
+        .byte $00,$00,$00,$00,$00,$00,$14,$55   ; turtle 21
+        .byte $00,$00,$55,$47,$07,$07,$07,$07   ; turtle 22
+        .byte $14,$7D,$FF,$EF,$FF,$BE,$FF,$EF   ; turtle 23
+        .byte $00,$00,$55,$D1,$D0,$D0,$D0,$D0   ; turtle 24
+        .byte $01,$00,$01,$05,$00,$00,$00,$00   ; turtle 25
+        .byte $FF,$55,$45,$04,$00,$00,$00,$00   ; turtle 26
+        .byte $40,$00,$10,$05,$00,$00,$00,$00   ; turtle 27
+        .byte $00,$50,$14,$01,$07,$07,$07,$07   ; turtle 28
+        .byte $04,$14,$55,$FF,$EF,$FF,$BE,$FF   ; turtle 29
+        .byte $00,$05,$14,$40,$D0,$D0,$D0,$D0   ; turtle 30
+        .byte $07,$05,$14,$50,$00,$00,$00,$00   ; turtle 31
+        .byte $EF,$FF,$7D,$14,$55,$14,$00,$00   ; turtle 32
+        .byte $D0,$50,$14,$05,$00,$00,$00,$00   ; turtle 33
+        .byte $00,$00,$05,$01,$00,$01,$07,$07   ; turtle 34
+        .byte $00,$00,$04,$45,$55,$FF,$EF,$FF   ; turtle 35
+        .byte $00,$00,$05,$10,$00,$40,$D0,$D0   ; turtle 36
+        .byte $07,$07,$47,$55,$00,$00,$00,$00   ; turtle 37
+        .byte $BE,$FF,$EF,$FF,$7D,$14,$55,$14   ; turtle 38
+        .byte $D0,$D0,$D1,$55,$00,$00,$00,$00   ; turtle 39
+        .byte $00,$00,$00,$00,$00,$50,$14,$01   ; turtle 40
+        .byte $00,$00,$00,$00,$04,$14,$55,$FF   ; turtle 41
+        .byte $00,$00,$00,$00,$00,$05,$14,$40   ; turtle 42
+        .byte $07,$07,$07,$07,$07,$05,$14,$50   ; turtle 43
+        .byte $EF,$FF,$BE,$FF,$EF,$FF,$7D,$14   ; turtle 44
+        .byte $D0,$D0,$D0,$D0,$D0,$50,$14,$05   ; turtle 45
+        .byte $55,$14,$00,$00,$00,$00,$00,$00   ; turtle 46
+        .byte $00,$00,$00,$00,$00,$00,$05,$01   ; turtle 47
+        .byte $00,$00,$00,$00,$00,$00,$04,$45   ; turtle 48
+        .byte $00,$00,$00,$00,$00,$00,$05,$10   ; turtle 49
+        .byte $00,$01,$07,$07,$07,$07,$47,$55   ; turtle 50
+        .byte $55,$FF,$EF,$FF,$BE,$FF,$EF,$FF   ; turtle 51
+        .byte $00,$40,$D0,$D0,$D0,$D0,$D1,$55   ; turtle 52
+        .byte $7D,$14,$55,$14,$00,$00,$00,$00   ; turtle 53
+
+; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,
+; 4, 6 pixels down the block, then down; 0 = an empty cell, not drawn
+turtle_cells:
+        .byte 94,95,96,97,98,99,0,0,0
+        .byte 100,101,102,103,104,105,0,0,0
+        .byte 106,107,108,109,110,111,112,113,114
+        .byte 0,115,0,116,117,118,119,120,121
+        .byte 122,123,124,125,126,127,0,0,0
+        .byte 128,129,130,131,132,133,0,0,0
+        .byte 134,135,136,137,138,139,0,140,0
+        .byte 141,142,143,144,145,146,0,147,0
 
 ; Kim: 8 body frames (multicolour), then the same 8 as hires overlays
 kim_frames:
