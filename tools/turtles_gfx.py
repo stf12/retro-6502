@@ -17,6 +17,8 @@ Kim is two sprites: a multicolour body and a hires overlay on top of it.
     h  %11  $D026, shared: hair, belt, outlines (black)
     b  the overlay sprite (hires, its own colour): the shoes
 
+The crab is one multicolour sprite (see CRAB_TOP).
+
 The art is 12 multicolour pixels wide (24 screen pixels) and up to 21 rows.
 Left is right mirrored. Only the Python standard library is needed.
 """
@@ -237,6 +239,54 @@ LEGS_SIDE = [
 ]
 
 
+# shooing: arms up, clapping (standing legs)
+TOP_DOWN_SHOO = [
+    "....hhhh....",
+    "...hhhhhh...",
+    "...hhhhhhh..",
+    "...hsssshh..",
+    "s...ssss.h.s",
+    ".s...ss...s.",
+    "..sggggggs..",
+    "..gggggggg..",
+    "...gggggg...",
+    "...gggggg...",
+    "...gggggg...",
+    "...hhhhhh...",
+    "...ssssss...",
+]
+TOP_UP_SHOO = [
+    "....hhhh....",
+    "...hhhhhh...",
+    "...hhhhhh...",
+    "...hhhhhh...",
+    "s...hhhh...s",
+    ".s...hh...s.",
+    "..sggggggs..",
+    "..gggggggg..",
+    "...gggggg...",
+    "...gggggg...",
+    "...gggggg...",
+    "...hhhhhh...",
+    "...ssssss...",
+]
+TOP_RIGHT_SHOO = [
+    "....hhhh....",
+    "...hhhhhh...",
+    "..hhhhhsss..",
+    ".hhhhhssss.s",
+    ".h..hssss.s.",
+    "......ss.s..",
+    ".....gggs...",
+    "....ggggg...",
+    "....gggggg..",
+    "....gggggg..",
+    "....ggggg...",
+    "....hhhhh...",
+    "....sssss...",
+]
+
+
 def frame(top, legs):
     rows = top + legs
     return rows + ["." * 12] * (21 - len(rows))
@@ -246,7 +296,8 @@ def mirror(rows):
     return [r[::-1] for r in rows]
 
 
-# body frames, in the order the game expects: facing * 2 + step
+# body frames, in the order the game expects: facing * 2 + step, then the
+# shooing frames (8 + facing)
 FACINGS = [
     ("DOWN", [frame(TOP_DOWN, LEGS_FRONT[0]), frame(TOP_DOWN, LEGS_FRONT[1])]),
     ("UP", [frame(TOP_UP, LEGS_FRONT[0]), frame(TOP_UP, LEGS_FRONT[1])]),
@@ -255,7 +306,50 @@ FACINGS = [
               mirror(frame(TOP_RIGHT, LEGS_SIDE[1]))]),
 ]
 
+SHOO = [
+    ("DOWN", frame(TOP_DOWN_SHOO, LEGS_FRONT[0])),
+    ("UP", frame(TOP_UP_SHOO, LEGS_FRONT[0])),
+    ("RIGHT", frame(TOP_RIGHT_SHOO, LEGS_SIDE[0])),
+    ("LEFT", mirror(frame(TOP_RIGHT_SHOO, LEGS_SIDE[0]))),
+]
+
 BODY_BITS = {".": 0, "b": 0, "s": 1, "g": 2, "h": 3}
+
+# --- the small crab -----------------------------------------------------------------
+# One multicolour sprite: the shell in its own colour (o, %10), claws and the
+# egg it steals in $D025 (s, light red, shared with Kim's skin), eyes and
+# legs in $D026 (h, black). Frames: walking 0 and 1, carrying 0 and 1.
+
+CRAB_TOP = [
+    "...h....h...",
+    "s..h....h..s",
+    "ss.oooooo.ss",
+    ".soooooooos.",
+    "..oooooooo..",
+]
+CRAB_CARRY_TOP = [
+    "....hhhh....",
+    "s..hssssh..s",
+    "ss.oossoo.ss",
+    ".soooooooos.",
+    "..oooooooo..",
+]
+CRAB_LEGS = [
+    [".h.oooooo.h.",
+     "h.h.h..h.h.h"],
+    ["h..oooooo..h",
+     ".h.h.hh.h.h."],
+]
+CRAB_BITS = {".": 0, "s": 1, "o": 2, "h": 3}
+
+
+def crab_frames():
+    out = []
+    for top in (CRAB_TOP, CRAB_CARRY_TOP):
+        for legs in CRAB_LEGS:
+            rows = top + legs
+            out.append(rows + ["." * 12] * (21 - len(rows)))
+    return out
 
 
 def char_bytes(rows):
@@ -269,7 +363,7 @@ def char_bytes(rows):
     return out
 
 
-def sprite_bytes(rows, overlay):
+def sprite_bytes(rows, overlay, bits=BODY_BITS):
     out = []
     for r in rows:
         assert len(r) == 12, r
@@ -278,7 +372,7 @@ def sprite_bytes(rows, overlay):
             if overlay:
                 v = (v << 2) | (3 if c == "b" else 0)
             else:
-                v = (v << 2) | BODY_BITS[c]
+                v = (v << 2) | bits[c]
         out += [(v >> 16) & 255, (v >> 8) & 255, v & 255]
     return out + [0]
 
@@ -322,8 +416,12 @@ def main():
     lines.append("")
     for i, (name, _) in enumerate(FACINGS):
         lines.append("F_%-9s = %d" % (name, i))
-    nframes = sum(len(f) for _, f in FACINGS)
+    lines.append("F_SHOO      = 8           ; + facing: the shooing frames")
+    nframes = sum(len(f) for _, f in FACINGS) + len(SHOO)
     lines.append("NKIMFRAMES  = %d          ; body frames; the overlays follow" % nframes)
+    lines.append("FR_CRAB     = %d          ; the crab's frames: walking 0, 1, carrying 0, 1"
+                 % (2 * nframes))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 4))
     lines.append("")
 
     lines.append("our_chars:")
@@ -345,22 +443,29 @@ def main():
         lines.append("        .byte " + ",".join("%d" % v for v in tcodes[k:k + 9]))
     lines.append("")
 
-    lines.append("; Kim: %d body frames (multicolour), then the same %d as hires overlays"
+    lines.append("; Kim: %d body frames (multicolour), then the same %d as hires overlays;"
                  % (nframes, nframes))
-    lines.append("kim_frames:")
+    lines.append("; then the crab")
+    lines.append("sprite_frames:")
     for overlay in (False, True):
-        for name, frames in FACINGS:
-            for i, rows in enumerate(frames):
-                bs = sprite_bytes(rows, overlay)
-                lines.append("        ; %s %s %d" % ("overlay" if overlay else "body",
-                                                     name.lower(), i))
-                for k in range(0, 64, 16):
-                    lines.append(hexrow(bs[k:k + 16]))
+        named = [("%s %d" % (n.lower(), i), rows) for n, fs in FACINGS
+                 for i, rows in enumerate(fs)]
+        named += [("shoo %s" % n.lower(), rows) for n, rows in SHOO]
+        for name, rows in named:
+            bs = sprite_bytes(rows, overlay)
+            lines.append("        ; %s %s" % ("overlay" if overlay else "body", name))
+            for k in range(0, 64, 16):
+                lines.append(hexrow(bs[k:k + 16]))
+    for i, rows in enumerate(crab_frames()):
+        bs = sprite_bytes(rows, False, CRAB_BITS)
+        lines.append("        ; crab %s %d" % ("carrying" if i >= 2 else "walking", i % 2))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
     lines.append("")
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 4))
     assert code <= 256, "too many characters"
 
 

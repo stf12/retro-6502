@@ -80,18 +80,24 @@ vultures at dawn (they fly by day).
   jungle, the sand, the shore and the sea, in multicolour characters. Kim
   walks in 8 directions. The light goes from night to dawn in four steps of
   30 s each; `N` jumps to the next one.
-- **Step 2: turtles and nests (this version).** Four turtles a night come
+- **Step 2: turtles and nests.** Four turtles a night come
   out of the sea, the first after 2 s and then one every 8 s. Each crawls up
   the beach leaving the tracks of her flippers, digs (3 s), lays 6 eggs
   (4 s), turns and goes back to the sea; the nest stays on the sand. The
-  status line counts the eggs (× 10) and the nests. Nothing attacks them
-  yet.
+  status line counts the eggs (× 10) and the nests.
+- **Step 3: the small crab (this version).** From night to first light, a
+  crab comes out of the foam every 5 s (two at most on the beach), runs to
+  a nest that still has eggs, takes one in 1 s and carries it to the sea at
+  half speed: there the egg is lost. Kim shoos with the button: a crab
+  within reach runs back to the sea, and if it carried an egg, the egg goes
+  back to its nest.
 
 Controls:
 
 | Key | |
 |---|---|
 | joystick in port 2, or `W` `A` `S` `D` | walk |
+| fire, or `space` | shoo |
 | `N` | next light step (for testing) |
 | `run/stop` | back to BASIC |
 
@@ -159,9 +165,10 @@ use them too (black is a good outline for everyone). Five colours do not fit
 in two sprites, so the shorts have the colour of the skin, separated by the
 black belt.
 
-There are 8 body frames (down, up, right, left, two each: standing and a
-step) and the same 8 for the shoes; left is right mirrored by the script.
-The legs change every 8 frames while she walks.
+There are 12 body frames (down, up, right, left, two each: standing and a
+step; then the four with her arms up, to shoo) and the same 12 for the
+shoes; left is right mirrored by the script. The legs change every 8 frames
+while she walks; the arms stay up for 12 frames after the button.
 
 ## 3.5 The map
 
@@ -212,7 +219,25 @@ each (`$D023`, the colour of the foam: light blue at night, white at dawn).
 half with n more. `n_col`, `n_row` and `n_eggs` keep each nest for the
 enemies to come.
 
-## 3.8 World coordinates
+## 3.8 Crabs
+
+A crab is one multicolour sprite (2 and 3, behind Kim): the shell in its
+own colour (orange), the claws and the egg it carries in `$D025` (light
+red), eyes and legs in `$D026` (black). These two are Kim's colours too:
+all multicolour sprites share them.
+
+| State | | Next |
+|---|---|---|
+| `C_GO` | 1 pixel a frame in x and in y, to its nest | `C_GRAB` |
+| `C_GRAB` | 50 frames, then one egg less in the nest | `C_CARRY` |
+| `C_CARRY` | 1 pixel every 2 frames, down to the foam: the egg is lost | `C_NONE` |
+| `C_FLEE` | shooed: 2 pixels a frame down to the foam | `C_NONE` |
+
+Kim's shoo reaches 24 pixels in x and in y, from her middle to the crab's.
+A shooed crab that carries an egg gives it back: the nest is redrawn, on
+the screen and in the map, with one egg more.
+
+## 3.9 World coordinates
 
 Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
 sprites are placed through a camera: screen x = world x − `cam_x` + 24. On

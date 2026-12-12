@@ -13,9 +13,14 @@
 ; at a time, crawl up the beach leaving their tracks, dig, lay 6 eggs and go
 ; back. The turtles are characters too: a block of 3 x 3 that moves 2 pixels
 ; at a time. The status line counts the eggs (x 10) and the nests.
+; Step 3: the small crab. Up to two at a time (sprites 2 and 3) come out of
+; the sea from night to first light, run to a nest, take an egg in 1 s and
+; carry it slowly to the sea. Kim shoos them with the button: a crab within
+; reach runs back to the sea, and drops the egg, which goes back to its nest.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
+;   fire, or space                      shoo
 ;   N                                   next light step (for testing)
 ;   run/stop                            back to BASIC
 ;
@@ -67,6 +72,8 @@ SPR_MC0 = $D025                 ; colour of the %01 pixels (all sprites)
 SPR_MC1 = $D026                 ; colour of the %11 pixels (all sprites)
 SPR0_COL = $D027
 SPR1_COL = $D028
+SPR2_COL = $D029                ; the crabs: sprites 2 and 3
+SPR3_COL = $D02A
 
 VIC_CTRL1 = $D011               ; bit 7 = raster line bit 8
 VIC_RASTER = $D012
@@ -100,6 +107,7 @@ C_WHITE = 1
 C_RED   = 2
 C_GREEN = 5
 C_YELLOW = 7
+C_ORANGE = 8
 C_LTRED = 10
 C_LTBLUE = 14
 
@@ -111,7 +119,7 @@ mptr    = $24                   ; ... and in the map
 
 ; Memory for the VIC-II, all in bank 0 ($0000-$3FFF). The VIC sees the
 ; character ROM at $1000-$1FFF instead of RAM, so its data must be elsewhere.
-SPRDATA = $3000                 ; Kim's frames, copied here at start
+SPRDATA = $3000                 ; the sprite frames, copied here at start
 SPRBASE = SPRDATA / 64          ; pointer of the first frame
 CHARSET = $3800                 ; our charset: 64 ROM characters, then ours
 MAP     = $2000                 ; the beach without the turtles (1000 bytes)
@@ -161,6 +169,21 @@ SPAWN_FRAMES = 400              ; ... then one every 8 s
 T_START_Y = 17*8                ; her block starts on rows 17-19, above the shore
 TARGET_ROW = 6                  ; she stops with her block at row 6-13
 
+; crabs
+NCRABS  = 2                     ; on the beach at the same time
+C_NONE  = 0                     ; in the sea
+C_GO    = 1                     ; running to a nest
+C_GRAB  = 2                     ; taking an egg
+C_CARRY = 3                     ; carrying it to the sea
+C_FLEE  = 4                     ; shooed: running to the sea
+CRAB_FRAMES = 250               ; a new crab every 5 s, if a slot is free
+GRAB_FRAMES = 50                ; 1 s to take an egg
+CRAB_Y0 = 154                   ; it comes out of the foam
+CRAB_GONE_Y = 158               ; ... and goes back into it
+CRAB_LAST_STEP = 2              ; crabs come up to first light
+SHOO_FRAMES = 12                ; Kim's arms stay up
+SHOO_REACH = 24                 ; pixels between Kim and a crab, in x and y
+
 ; --- program ---------------------------------------------------------------------
 
         .segment "CODE"
@@ -205,6 +228,16 @@ start:
         sta spawn_timer+1
         lda #1
         sta hud_dirty
+        ldx #NCRABS-1
+@nc:    lda #C_NONE
+        sta c_state,x
+        dex
+        bpl @nc
+        lda #CRAB_FRAMES
+        sta crab_timer
+        lda #0
+        sta shoo_timer
+        sta fprev
 
         jsr make_charset
 
@@ -225,21 +258,35 @@ start:
         jsr draw_scene
         jsr draw_hud
 
-        ; Kim: sprite 1 the body (multicolour), sprite 0 the shoes (hires, on
-        ; top: a lower sprite number wins)
-        ldx #0
-@copy:  lda kim_frames,x
-        sta SPRDATA,x
-        lda kim_frames+$100,x
-        sta SPRDATA+$100,x
-        lda kim_frames+$200,x
-        sta SPRDATA+$200,x
-        lda kim_frames+$300,x
-        sta SPRDATA+$300,x
-        inx
+        ; the sprite frames
+        lda #<sprite_frames
+        sta ptr
+        lda #>sprite_frames
+        sta ptr+1
+        lda #<SPRDATA
+        sta mptr
+        lda #>SPRDATA
+        sta mptr+1
+        ldx #(NFRAMES*64 + 255) / 256
+        ldy #0
+@copy:  lda (ptr),y
+        sta (mptr),y
+        iny
         bne @copy
-        lda #%00000010
+        inc ptr+1
+        inc mptr+1
+        dex
+        bne @copy
+        .assert SPRDATA + NFRAMES*64 <= CHARSET, error, "the sprites run into the charset"
+
+        ; Kim: sprite 1 the body (multicolour), sprite 0 the shoes (hires, on
+        ; top: a lower sprite number wins). The crabs: sprites 2 and 3,
+        ; multicolour, behind Kim.
+        lda #%00001110
         sta SPR_MC
+        lda #C_ORANGE
+        sta SPR2_COL
+        sta SPR3_COL
         lda #0
         sta SPR_PRIO
         sta SPR_XEXP
@@ -253,8 +300,6 @@ start:
         lda #C_LTBLUE           ; the shoes
         sta SPR0_COL
         jsr update_sprites
-        lda #%00000011
-        sta SPR_ENABLE
 
         ; take over the IRQ: raster interrupts only, no CIA timer
         ; (the KERNAL keyboard scan would also fight us for CIA1 port A)
@@ -502,6 +547,8 @@ irq:
         jsr tick_clock
         jsr spawn_turtle
         jsr update_turtles
+        jsr spawn_crab
+        jsr update_crabs
         lda #HUD_END_LINE
         sta VIC_RASTER
         lda #<irq_hud
@@ -583,15 +630,33 @@ read_controls:
         txa
         beq @nn
         jsr next_step
-@nn:    ; column 7: run/stop row 7
+@nn:    ; column 7: space row 4, run/stop row 7
         lda #%01111111
         jsr read_column
+        tax
+        and #%00010000
+        beq @nsp
+        lda #$10                ; space: fire
+        ora joy
+        sta joy
+@nsp:   txa
         and #%10000000
         beq @nq
         sta quit
 @nq:    lda #$FF
         sta CIA1_PRA            ; release the columns again
-        rts
+        lda joy                 ; fire went down: shoo
+        and #$10
+        tax
+        eor fprev
+        beq @nf
+        stx fprev
+        txa
+        beq @nf
+        lda #SHOO_FRAMES
+        sta shoo_timer
+        jsr shoo_crabs
+@nf:    rts
 
 ; A = the column to drive low; returns the rows in A, 1 = key down
 read_column:
@@ -606,7 +671,10 @@ read_column:
 ; One pixel per frame in each direction pressed, inside the beach. She faces
 ; left or right when walking sideways (diagonals too), else up or down.
 move_kim:
-        lda joy
+        lda shoo_timer
+        beq @ns
+        dec shoo_timer
+@ns:    lda joy
         and #$0F
         sta dirs
         bne @walk
@@ -668,7 +736,12 @@ move_kim:
 ; Frame and position of Kim's two sprites. Screen x = world x - cam_x + 24
 ; (the left border), screen y = world y + 50 (the top border).
 update_sprites:
-        lda facing
+        lda shoo_timer
+        beq @walkf
+        lda facing              ; shooing: arms up
+        ora #F_SHOO
+        bne @setf
+@walkf: lda facing
         asl
         sta tmp
         lda walk
@@ -677,7 +750,7 @@ update_sprites:
         lsr
         and #1
         ora tmp
-        clc
+@setf:  clc
         adc #SPRBASE
         sta SPRPTR+1            ; the body
         adc #NKIMFRAMES
@@ -698,12 +771,68 @@ update_sprites:
         adc #0
         beq @lo
         lda #%00000011          ; bit 8 of both sprites
-@lo:    sta SPR_XMSB
+@lo:    sta msb
         lda kim_y
         clc
         adc #50
         sta SPR0_Y
         sta SPR1_Y
+        lda #%00000011
+        sta ena
+
+        ; the crabs: sprite 2 + X, frame: walking or carrying, legs every
+        ; 4 frames
+        ldx #NCRABS-1
+@crab:  lda c_state,x
+        beq @off
+        txa
+        asl
+        tay                     ; Y = 2 X: its registers from SPR0_X + 4
+        lda c_anim,x
+        lsr
+        lsr
+        and #1
+        sta tmp
+        lda c_state,x
+        cmp #C_CARRY
+        bne @nc
+        lda tmp
+        ora #2
+        sta tmp
+@nc:    lda tmp
+        clc
+        adc #SPRBASE + FR_CRAB
+        sta SPRPTR+2,x
+        lda c_x,x
+        sec
+        sbc cam_x
+        sta tmp
+        lda c_xh,x
+        sbc cam_x+1
+        sta tmp+1
+        lda tmp
+        clc
+        adc #24
+        sta SPR0_X+4,y
+        lda tmp+1
+        adc #0
+        beq @cy
+        lda msb
+        ora crab_bit,x
+        sta msb
+@cy:    lda c_y,x
+        clc
+        adc #50
+        sta SPR0_Y+4,y
+        lda ena
+        ora crab_bit,x
+        sta ena
+@off:   dex
+        bpl @crab
+        lda msb
+        sta SPR_XMSB
+        lda ena
+        sta SPR_ENABLE
         rts
 
 ; --- the light ----------------------------------------------------------------
@@ -972,6 +1101,270 @@ make_nest:
         sta hud_dirty
         rts
 
+; --- crabs ---------------------------------------------------------------------------
+
+; Every CRAB_FRAMES, from night to first light, a crab comes out of the foam
+; at a random x, in a free slot, and runs to a nest that still has eggs.
+spawn_crab:
+        lda step
+        cmp #CRAB_LAST_STEP+1
+        bcs @done
+        dec crab_timer
+        bne @done
+        lda #CRAB_FRAMES
+        sta crab_timer
+        ldx #NCRABS-1           ; a free slot
+@slot:  lda c_state,x
+        beq @free
+        dex
+        bpl @slot
+        rts
+@free:  lda nests               ; a nest with eggs, from a random one on
+        beq @done
+        jsr rand
+        and #NESTS_NIGHT-1
+        tay
+        lda #NESTS_NIGHT
+        sta tmp
+@nest:  cpy nests
+        bcs @skip
+        lda n_eggs,y
+        bne @got
+@skip:  iny
+        tya
+        and #NESTS_NIGHT-1
+        tay
+        dec tmp
+        bne @nest
+@done:  rts                     ; no eggs anywhere
+@got:   tya
+        sta c_nest,x
+        lda #0                  ; where it stops: its sprite over the nest,
+        sta c_txh,x             ; x = column * 8 - 4, y = row * 8 - 2
+        lda n_col,y
+        asl
+        asl
+        asl                     ; column < 64: only the last shift carries
+        rol c_txh,x
+        sec
+        sbc #4
+        sta c_tx,x
+        bcs @nb
+        dec c_txh,x
+@nb:    lda n_row,y
+        asl
+        asl
+        asl
+        sec
+        sbc #2
+        sta c_ty,x
+        jsr rand                ; where it comes out: x = 20-275
+        clc
+        adc #20
+        sta c_x,x
+        lda #0
+        adc #0
+        sta c_xh,x
+        lda #CRAB_Y0
+        sta c_y,x
+        lda #0
+        sta c_anim,x
+        lda #C_GO
+        sta c_state,x
+        rts
+
+; Every crab on the beach: run to the nest, take an egg, carry it away;
+; shooed, run back to the sea.
+update_crabs:
+        ldx #NCRABS-1
+@c:     lda c_state,x
+        beq @next
+        inc c_anim,x
+        cmp #C_GO
+        beq @go
+        cmp #C_GRAB
+        beq @grab
+        cmp #C_CARRY
+        beq @carry
+        inc c_y,x               ; C_FLEE: 2 pixels a frame, to the sea
+        inc c_y,x
+        jmp @sea
+@go:    jsr crab_step
+        bcc @next
+        lda #C_GRAB             ; arrived
+        sta c_state,x
+        lda #GRAB_FRAMES
+        sta c_timer,x
+        jmp @next
+@grab:  dec c_timer,x
+        bne @next
+        ldy c_nest,x
+        lda n_eggs,y
+        beq @empty              ; another crab took the last one
+        sec
+        sbc #1
+        sta n_eggs,y
+        jsr draw_nest
+        dec eggs
+        lda #1
+        sta hud_dirty
+        lda #C_CARRY
+        sta c_state,x
+        jmp @next
+@empty: lda #C_FLEE
+        sta c_state,x
+        jmp @next
+@carry: lda c_anim,x            ; 1 pixel every 2 frames: it can be caught
+        and #1
+        bne @next
+        inc c_y,x
+@sea:   lda c_y,x
+        cmp #CRAB_GONE_Y
+        bcc @next
+        lda #C_NONE             ; in the sea: an egg it carries is lost
+        sta c_state,x
+@next:  dex
+        bpl @c
+        rts
+
+; One pixel toward the nest of crab X, in x and in y. C = 1 when it is there.
+crab_step:
+        lda #0
+        sta moved
+        lda c_x,x               ; x: 16 bits
+        cmp c_tx,x
+        lda c_xh,x
+        sbc c_txh,x
+        bcc @right              ; c_x < c_tx
+        lda c_x,x
+        cmp c_tx,x
+        bne @left
+        lda c_xh,x
+        cmp c_txh,x
+        beq @y
+@left:  lda c_x,x
+        bne @l
+        dec c_xh,x
+@l:     dec c_x,x
+        inc moved
+        jmp @y
+@right: inc c_x,x
+        bne @r
+        inc c_xh,x
+@r:     inc moved
+@y:     lda c_y,x
+        cmp c_ty,x
+        beq @done
+        bcc @down
+        dec c_y,x
+        inc moved
+        jmp @done
+@down:  inc c_y,x
+        inc moved
+@done:  lda moved
+        bne @moving
+        sec                     ; there
+        rts
+@moving: clc
+        rts
+
+; Fire: every crab within SHOO_REACH of Kim, in x and in y, runs to the sea.
+; If it carries an egg, the egg goes back to its nest.
+shoo_crabs:
+        ldx #NCRABS-1
+@c:     lda c_state,x
+        beq @next
+        cmp #C_FLEE
+        beq @next
+        lda kim_x               ; |kim_x - c_x|
+        sec
+        sbc c_x,x
+        sta tmp
+        lda kim_x+1
+        sbc c_xh,x
+        bpl @px
+        eor #$FF                ; negative: negate the 16 bits
+        sta tmp+1
+        lda tmp
+        eor #$FF
+        clc
+        adc #1
+        sta tmp
+        lda tmp+1
+        adc #0
+@px:    bne @next               ; 256 or more
+        lda tmp
+        cmp #SHOO_REACH
+        bcs @next
+        lda kim_y               ; |kim_y + 6 - c_y|: their middles
+        clc
+        adc #6
+        sec
+        sbc c_y,x
+        bpl @py
+        eor #$FF
+        clc
+        adc #1
+@py:    cmp #SHOO_REACH
+        bcs @next
+        lda c_state,x
+        cmp #C_CARRY
+        bne @flee
+        ldy c_nest,x            ; the egg goes back
+        lda n_eggs,y
+        clc
+        adc #1
+        sta n_eggs,y
+        jsr draw_nest
+        inc eggs
+        lda #1
+        sta hud_dirty
+@flee:  lda #C_FLEE
+        sta c_state,x
+@next:  dex
+        bpl @c
+        rts
+
+; Draw nest Y with its eggs, on the screen and in the map (X and Y kept).
+draw_nest:
+        stx tx
+        sty ni
+        ldx n_row,y
+        lda row_lo,x
+        clc
+        adc n_col,y
+        sta iptr
+        sta mptr
+        lda row_hi,x
+        adc #0
+        sta iptr+1
+        clc
+        adc #>(MAP - SCREEN)
+        sta mptr+1
+        lda n_eggs,y            ; left: 0-3 eggs
+        cmp #4
+        bcc @l
+        lda #3
+@l:     clc
+        adc #CH_NEST_L
+        ldy #0
+        sta (iptr),y
+        sta (mptr),y
+        ldy ni                  ; right: the 4th to 6th
+        lda n_eggs,y
+        sec
+        sbc #3
+        bcs @r
+        lda #0
+@r:     clc
+        adc #CH_NEST_R
+        ldy #1
+        sta (iptr),y
+        sta (mptr),y
+        ldy ni
+        ldx tx
+        rts
+
 ; --- data -------------------------------------------------------------------------
 
         .segment "RODATA"
@@ -996,6 +1389,10 @@ kind_mask:
 ; the 9 cells of a turtle's block, from its top left cell
 cell_off:
         .byte 0, 1, 2, 40, 41, 42, 80, 81, 82
+
+; the bit of each crab's sprite (2 and 3)
+crab_bit:
+        .byte %00000100, %00001000
 
 ; the left column of a turtle's block in each lane
 lane_col:
@@ -1081,5 +1478,24 @@ n_eggs:     .res NESTS_NIGHT
 nests:      .res 1
 eggs:       .res 1              ; in all the nests
 hud_dirty:  .res 1              ; the counters must be printed
+ni:         .res 1              ; draw_nest: the nest
+
+; crabs
+c_state:    .res NCRABS         ; C_NONE ... C_FLEE
+c_x:        .res NCRABS         ; world coordinates of its sprite's corner
+c_xh:       .res NCRABS
+c_y:        .res NCRABS
+c_tx:       .res NCRABS         ; where it stops over its nest
+c_txh:      .res NCRABS
+c_ty:       .res NCRABS
+c_nest:     .res NCRABS
+c_timer:    .res NCRABS
+c_anim:     .res NCRABS         ; frames: bit 2 = the legs
+crab_timer: .res 1
+moved:      .res 1
+shoo_timer: .res 1              ; frames of Kim's arms up
+fprev:      .res 1              ; fire was down at the last frame
+msb:        .res 1              ; update_sprites: $D010 ...
+ena:        .res 1              ; ... and $D015
 bss_end:
         .assert bss_end <= MAP, lderror, "the program runs into the map"
