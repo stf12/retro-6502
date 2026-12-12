@@ -17,7 +17,8 @@ apps/        programs for more than one machine
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
 tools/       host tools: chiplab_run.py, gfx_chip.py, Apple I converters and simulator,
-             flappy_figures.py and flappy_profile.py (figures and performance of Flappy)
+             flappy_figures.py, flappy_profile.py and flappy_memory.py (figures,
+             performance and memory of Flappy)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```

@@ -1,7 +1,7 @@
 ; songs.s - Flappy's music and sound effects, included by flappy.s
 ;
 ; Written for Flappy; all original. The patterns use the format of the
-; SID piano's tracker (apps/sidpiano, branch feat_sidpiano-tracker):
+; SID piano's tracker (apps/sidpiano, docs/sid-piano.md):
 ;   a row = 3 cells, one per voice; a cell = 2 bytes:
 ;     note:       0 empty (the voice goes on), $FF note off,
 ;                 else octave * 12 + semitone + 1 (C0 = 1, top C7 = 85)

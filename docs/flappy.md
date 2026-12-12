@@ -536,7 +536,7 @@ attack; clearing it starts the release. Everything the game plays comes down to 
 registers at the right moment, once per frame, from the raster interrupt.
 
 **The format.** The music is written in the format of the SID piano's tracker
-(`apps/sidpiano`, branch `feat_sidpiano-tracker`), so that tunes can one day be composed there:
+(`apps/sidpiano`, see [sid-piano.md](sid-piano.md)), so that tunes can one day be composed there:
 
 ![From a song down to a byte: the game song as a strip of 18 patterns with a loop back to the third; pattern a1 as 16 rows by 3 cells with their notes; one cell of 2 bytes, note and instrument; one instrument of 6 bytes, waveform, A, D, S, R and pulse width.](images/flappy-song.svg)
 
