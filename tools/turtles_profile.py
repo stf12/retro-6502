@@ -67,11 +67,14 @@ CATEGORY = {
     "load_voice": "sound", "play_note": "sound", "play_sfx": "sound",
     "sfx_tick": "sound", "sound_init": "sound", "sound_fx": "sound",
     "toggle_music": "sound",
+    "spawn_jaguar": "jaguar", "update_jaguar": "jaguar", "jag_step": "jaguar",
+    "jag_active": "jaguar", "jag_obj": "jaguar", "jag_xmax": "jaguar",
+    "shoo_jaguar": "jaguar", "check_knock": "jaguar", "jaguar_sprites": "jaguar",
     "draw_radar": "radar", "show_radar": "radar", "rrow_of": "radar",
     "rplot_x": "radar", "rplot_col": "radar", "rplot_px": "radar",
 }
 CATEGORIES = ["game", "colours", "controls", "kim", "sprites", "turtles", "crabs",
-              "vulture", "sea", "sound", "scroll", "radar"]
+              "vulture", "sea", "sound", "scroll", "radar", "jaguar"]
 
 
 class Machine:
@@ -254,7 +257,7 @@ def svg(s):
     colours = {"game": "#888780", "colours": "#B4B2A9", "controls": "#5F5E5A",
                "kim": "#1D9E75", "sprites": "#5DCAA5", "turtles": "#D85A30",
                "crabs": "#EF9F27", "vulture": "#7F77DD", "sea": "#378ADD", "sound": "#D4537E", "scroll": "#639922",
-               "radar": "#E24B4A"}
+               "radar": "#E24B4A", "jaguar": "#BA7517"}
     free = s["frame_cycles"] - s["bad_lines"]
     w, x0, scale = 680, 150, 480 / free
     rows = [("mean frame", s["mean_by_category"]), ("worst frame", s["worst_by_category"])]

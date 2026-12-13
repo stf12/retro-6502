@@ -50,9 +50,9 @@ At 50 frames per second (PAL):
 | Enemy | At a nest | Time | How to stop it |
 |---|---|---|---|
 | Small crab | steals an egg and runs to the sea | 1 s to grab it | catch it before the water: the egg goes back |
-| Medium crab | eats on the spot | 2 s per egg | two shoos, or chase it |
+| Medium crab | eats on the spot | 2 s per egg | four shoos: it is big and hard |
 | Vulture | its shadow first, then it dives; eats until shooed | 1.5 s per egg | one shoo; it comes back later |
-| Jaguar | digs out the whole nest | 4 s for the nest | it cannot be beaten, only kept away |
+| Jaguar | digs out the whole nest | 4 s for the nest | two shoos, from a little way off: too close, it knocks Kim down |
 
 A nest under attack blinks; each lost egg disappears.
 
@@ -71,7 +71,7 @@ vultures at dawn (they fly by day).
 
 ## 1.5 Later
 
-- The jaguar, out of the jungle at the end of the night.
+- The pebble, Kim's second action.
 - A bonus at the end of the night: the hatchlings run to the sea.
 
 ---
@@ -133,12 +133,19 @@ vultures at dawn (they fly by day).
   one screen on the first (40 columns), two on the second (80), three from
   the third (120). The screen follows Kim, pixel by pixel; turtles, crabs
   and the vulture go on living out of sight.
-- **Step 10: the radar (this version).** The whole beach in the status
+- **Step 10: the radar.** The whole beach in the status
   line: the nests with eggs, the crabs and the vulture, Kim, and the part
   the screen shows. The name of the light step gives way to a small
   picture: the moon, the moon setting, the sun rising, the sun. A fix: on
   the wide beaches Kim could walk over the turtles past column 32, and
   crabs and the vulture aimed at the wrong place for the nests there.
+- **Step 11: the enemies that were missing (this version).** The medium
+  crab (from night 2, every other crab): red and bigger, slower, it eats
+  the eggs on the spot, and only the 4th shoo sends it away. The jaguar
+  (once a night from night 3, at night or pre-dawn): out of the jungle to a
+  nest, it digs it out in 4 s; two shoos send it back, but too close it
+  knocks Kim down for 3 s. Also: the vulture pecks Kim from in front, and
+  pushes her away when it lands next to her; a crab's pinch lasts 2 s.
 
 Controls:
 
@@ -278,12 +285,12 @@ the arms are up (12 frames after the button) they wave every 4 frames.
 
 | Address | | |
 |---|---|---|
-| `$0801`-`$3FFF` | the program: code and small tables | 5.6 KB now |
+| `$0801`-`$3FFF` | the program: code and small tables | 8.6 KB now: up to `$2A5F` |
 | `$4000`-`$43E7` | the first screen, its sprite pointers at `$43F8` | VIC-II bank 1 |
 | `$4400`-`$47E7` | the second screen, its sprite pointers at `$47F8` | |
 | `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours, then the radar's 2 × 12 | |
-| `$5000`- | the sprite frames (59 now), copied at start | up to `$7FFF`: 192 frames |
-| `$8000`- | HIDATA: graphics and music (7.3 KB), then the variables | copied here at start |
+| `$5000`- | the sprite frames (81 now), copied at start | up to `$7FFF`: 192 frames |
+| `$8000`- | HIDATA: graphics and music (8.5 KB), then the variables | copied here at start |
 | `$C000`-`$CC7F` | the map of the beach: 25 rows of 128 columns | the CPU only |
 
 The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
@@ -369,6 +376,15 @@ Kim's shoo reaches 20 pixels in x and in y, from her middle to the crab's.
 A shooed crab that carries an egg gives it back: the nest is redrawn, on
 the screen and in the map, with one egg more.
 
+**The medium crab.** From night 2 every other crab is a medium one
+(`c_big`, `crab_kind`): its own frames, bigger (walking, and eating with
+the claws at its mouth), its shell red. It walks at half speed, and at its
+nest it does not grab and run: it stays in `C_GRAB` and eats an egg every
+100 frames (`MEAT_FRAMES`); the last one loses the nest. It takes 4 shoos
+(`c_hits`): at each of the first three it backs off 12 pixels towards the
+sea and walks back to its nest; at the 4th it flees, 1 pixel a frame. It
+pinches like the small one.
+
 ## 3.10 The vulture
 
 Two sprites: the vulture (4, multicolour: brown feathers in its own colour,
@@ -410,7 +426,29 @@ whether she missed it in its dive or did not try, it pushes her 16 pixels
 away from it, 2 pixels a frame (`push_kim`), and she walks at half speed
 for 1.5 s.
 
-## 3.11 The game
+## 3.11 The jaguar
+
+Two multicolour sprites side by side (6 and 7), expanded in height: 48 ×
+20 pixels. Its coat in their own colour (yellow), spots and outlines black,
+the nose light red. Frames: walking and digging (the head down, the front
+paws scraping), 2 each, facing right and, mirrored, left. It is behind the
+characters (`$D01B`): it comes out from among the jungle's leaves.
+
+| State | | Next |
+|---|---|---|
+| `J_NONE` | in the jungle: from night 3, at night or pre-dawn, `j_timer` frames (8-28 s) into the night | `J_COME` |
+| `J_COME` | from the jungle, 48 pixels to one side, 1 pixel a frame in x and in y, to its nest: its head over it | `J_DIG` |
+| `J_DIG` | an egg every 33 frames: the nest in 4 s, then it is lost | `J_FLEE` |
+| `J_BACK` | shooed once: 40 frames up towards the jungle | `J_COME` |
+| `J_FLEE` | shooed twice, or the nest is empty: 2 pixels a frame up | `J_DONE`: no more tonight |
+
+Kim's shoo reaches it at 32 pixels in x and 20 in y, from her middle to
+its middle (`shoo_jaguar`). But if her middle comes within 18 pixels of
+its middle (`check_knock`), it knocks her down: for 150 frames she lies
+on the sand (her own frame, `FR_KIMDOWN`), without walking or shooing,
+and then has 1 s (`down_guard`) before it can do it again.
+
+## 3.12 The game
 
 The game is in one of five phases (`phase`):
 
@@ -438,7 +476,7 @@ The score is the eggs saved, night after night. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 
-## 3.12 Music and sound
+## 3.13 Music and sound
 
 The player is Flappy's (`apps/flappy/sound.s`, see docs/flappy.md): it reads
 the patterns of the SID piano's tracker (3 voices, 16 rows, a note and an
@@ -471,9 +509,9 @@ vulture's shadow appears: run!), `SFX_PINCH`, `SFX_LOST` (a nest lost).
 `sound_fx` keeps X and Y, so that the crabs' and the turtles' loops can
 call it.
 
-## 3.13 Performance
+## 3.14 Performance
 
-![Where the 6502's time goes: the mean frame takes 3,090 cycles, the worst 7,705, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the music starting a song and to the sprites.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 3,362 cycles, the worst 8,445, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -496,13 +534,13 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,243 | 5,009 |
-| main interrupt, all of it | 2,925 | 7,540 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 3,306 (18 %) | 7,921 (42 %) |
-| main loop (copying a window, colours, counters) | 1,422 | 28,725 |
+| main interrupt, first part (to `cli`) | 1,248 | 4,966 |
+| main interrupt, all of it | 3,198 | 8,280 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 3,579 (19 %) | 8,661 (46 %) |
+| main loop (copying a window, colours, counters) | 1,282 | 28,725 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 2,457 cycles before line 58; the worst frame, 10,735 of
+first part leaves 2,500 cycles before line 58; the worst frame, 9,995 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.
@@ -511,7 +549,7 @@ The turtles crawl each on a frame of its own (`slot_frame`: frames 0, 2, 4
 and 6 of 8), so that no two of them erase and draw in the same frame; the
 radar is drawn on frames 1 and 5, the sea and the shore turn on others.
 
-## 3.14 Scrolling
+## 3.15 Scrolling
 
 Everything has world coordinates: x from 0 to the beach's width in pixels
 (up to 960), y from 0 to 199. The screen is a window on the map, whose left

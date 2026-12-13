@@ -20,8 +20,9 @@ Kim is two sprites: a multicolour body and a hires overlay on top of it.
     h  %11  $D026, shared: hair, belt, outlines (black)
     b  the overlay sprite (hires, its own colour): the shoes
 
-The crab is one multicolour sprite (see CRAB_TOP), the vulture one
-multicolour sprite and a hires one for its shadow (see VULT_FLY).
+The crabs are one multicolour sprite (see CRAB_TOP, MCRAB_TOP), the vulture
+one multicolour sprite and a hires one for its shadow (see VULT_FLY), the
+jaguar two multicolour sprites side by side (see JAG_BODY).
 
 The art is 12 multicolour pixels wide (24 screen pixels) and 21 rows.
 Left is right mirrored. Only the Python standard library is needed.
@@ -448,6 +449,90 @@ CRAB_LEGS = [
 ]
 CRAB_BITS = {".": 0, "s": 1, "o": 2, "h": 3}
 
+# --- the medium crab ----------------------------------------------------------------
+# Bigger and harder: the same colours (its shell red, set by the game).
+# Frames: walking 0 and 1, eating 0 and 1 (the claws to its mouth).
+MCRAB_TOP = [
+    "...h....h...",
+    "s..h....h..s",
+    "ss.hoooooh.s",
+    "sssoooooooss",
+    ".soooooooos.",
+    "..oooooooo..",
+    "..oohoohoo..",
+]
+MCRAB_EAT_TOP = [
+    "...h....h...",
+    "...hssssh...",
+    "..shoossosh.",
+    ".ssoooooos..",
+    "..oooooooo..",
+    "..oooooooo..",
+    "..oohoohoo..",
+]
+MCRAB_LEGS = [
+    [".h.oooooo.h.",
+     "h.h.h..h.h.h",
+     "h..........h"],
+    ["h..oooooo..h",
+     ".h.h.hh.h.h.",
+     "..h......h.."],
+]
+
+# --- the jaguar ---------------------------------------------------------------------
+# Two multicolour sprites side by side, expanded in height (the game sets
+# $D017): 48 x 20 on the screen. Seen from the side, facing right (left is
+# the mirror): its golden coat in its own colour (o), spots and outlines
+# black (h, $D026), the nose in $D025 (s). Frames: walking 0 and 1, digging
+# 0 and 1 (the head down, the front paws scraping).
+JAG_BODY = [
+    "....................h.h.",
+    "...................hoooh",
+    "hh.....oooooooooo.oohoos",
+    ".h...ooohooohoooooooooo.",
+    "..hoooooooohoooohooooo..",
+    "...oohooooooohooooooo...",
+    "...ooooohoooooooohooo...",
+]
+JAG_DIG_BODY = [
+    "........................",
+    "........................",
+    "hh.....oooooooooo.......",
+    ".h...ooohooohoooooo.h.h.",
+    "..hoooooooohoooohoohoooh",
+    "...oohooooooohoooooohooo",
+    "...ooooohoooooooohooooos",
+]
+JAG_LEGS = [
+    ["....oo.oo.....oo.oo.....",
+     "...oo...oo...oo...oo....",
+     "...hh....hh..hh....hh..."],
+    ["....oo.oo......oooo.....",
+     "....oo.oo......oooo.....",
+     "....hh.hh......hhhh....."],
+]
+JAG_DIG_LEGS = [
+    ["....oo.oo.....oo..oo....",
+     "....oo.oo.....oo...oo...",
+     "....hh.hh.....hh....hh.."],
+    ["....oo.oo.....oo.oo.....",
+     "....oo.oo.....oo..ooh...",
+     "....hh.hh.....hh........"],
+]
+
+# --- Kim knocked down by the jaguar --------------------------------------------
+# Lying on her back on the sand, head on the left (body and overlay, as for
+# her other frames).
+KIM_DOWN = ["." * 12] * 14 + [
+    "............",
+    ".hhh........",
+    "hhhh.gggg...",
+    "hsssgggghhss",
+    "hsssgggghhsb",
+    ".hs..ss....b",
+    "............",
+]
+
 
 # --- the vulture -------------------------------------------------------------------
 # One multicolour sprite: brown feathers in its own colour (k), black
@@ -555,6 +640,28 @@ def crab_frames():
     return out
 
 
+def mcrab_frames():
+    out = []
+    for top in (MCRAB_TOP, MCRAB_EAT_TOP):
+        for legs in MCRAB_LEGS:
+            rows = top + legs
+            out.append(rows + ["." * 12] * (21 - len(rows)))
+    return out
+
+
+def jaguar_frames():
+    """Walking 0, 1, digging 0, 1, facing right, then the same facing left;
+    each as (left half, right half)."""
+    whole = []
+    for body, legs in ((JAG_BODY, JAG_LEGS), (JAG_DIG_BODY, JAG_DIG_LEGS)):
+        for l in legs:
+            rows = body + l
+            assert all(len(r) == 24 for r in rows), rows
+            whole.append(rows + ["." * 24] * (21 - len(rows)))
+    whole += [[r[::-1] for r in f] for f in whole]
+    return [([r[:12] for r in f], [r[12:] for r in f]) for f in whole]
+
+
 def char_bytes(rows):
     out = []
     for r in rows:
@@ -632,7 +739,14 @@ def main():
     lines.append("FR_VULT     = %d          ; the vulture: flying 0, 1, eating 0, 1, far 0, 1"
                  % (2 * nframes + 4))
     lines.append("FR_SHADOW   = %d          ; its shadow (hires)" % (2 * nframes + 10))
-    lines.append("NFRAMES     = %d" % (2 * nframes + 11))
+    lines.append("FR_MCRAB    = %d          ; the medium crab: walking 0, 1, eating 0, 1"
+                 % (2 * nframes + 11))
+    lines.append("FR_JAG      = %d          ; the jaguar: (left, right) x walking 0, 1,"
+                 % (2 * nframes + 15))
+    lines.append("                                ; digging 0, 1; +8 facing left")
+    lines.append("FR_KIMDOWN  = %d          ; Kim knocked down: body, overlay"
+                 % (2 * nframes + 31))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 33))
     lines.append("")
 
     lines.append("our_chars:")
@@ -689,11 +803,29 @@ def main():
     lines.append("        ; the vulture's shadow (hires)")
     for k in range(0, 64, 16):
         lines.append(hexrow(bs[k:k + 16]))
+    for i, rows in enumerate(mcrab_frames()):
+        bs = sprite_bytes(rows, False, CRAB_BITS)
+        lines.append("        ; medium crab %s %d" % ("eating" if i >= 2 else "walking", i % 2))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
+    for i, halves in enumerate(jaguar_frames()):
+        for h, rows in enumerate(halves):
+            bs = sprite_bytes(rows, False, CRAB_BITS)
+            lines.append("        ; jaguar %s %s %d, %s half" % (
+                "left" if i >= 4 else "right", "digging" if i % 4 >= 2 else "walking",
+                i % 2, "left" if h == 0 else "right"))
+            for k in range(0, 64, 16):
+                lines.append(hexrow(bs[k:k + 16]))
+    for overlay in (False, True):
+        bs = sprite_bytes(KIM_DOWN, overlay)
+        lines.append("        ; Kim knocked down, %s" % ("overlay" if overlay else "body"))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
     lines.append("")
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 11))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 33))
     assert code <= 256, "too many characters"
 
 

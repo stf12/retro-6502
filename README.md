@@ -338,7 +338,9 @@ theme, a calypso by day, effects for every event), scrolling (step 9: the
 beach grows with the nights, from one screen to three, and the screen
 follows Kim pixel by pixel), the radar (step 10: the whole beach in the
 status line, with the nests, the enemies and Kim; the light step as a small
-picture of the moon or the sun).
+picture of the moon or the sun), the missing enemies (step 11: the medium
+crab, which eats on the spot and takes 4 shoos, and the jaguar, which digs
+a nest out and knocks Kim down if she gets too close).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

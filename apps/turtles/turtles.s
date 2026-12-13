@@ -54,6 +54,12 @@
 ; nests in yellow, crabs and the vulture in red, Kim and the window in
 ; white. The light step is a small picture instead of its name.
 ;
+; Step 11: the enemies that were missing. The medium crab (from night 2):
+; red and slower, it eats on the spot and takes 4 shoos. The jaguar (once
+; a night from night 3): out of the jungle, it digs a nest out in 4 s; two
+; shoos send it back, but too close it knocks Kim down for 3 s. The vulture
+; pecks Kim from in front and pushes her when it lands next to her.
+;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
 ;   fire, or space                      shoo; start, go on
@@ -123,6 +129,8 @@ SPR2_COL = $D029                ; the crabs: sprites 2 and 3
 SPR3_COL = $D02A
 SPR4_COL = $D02B                ; the vulture
 SPR5_COL = $D02C                ; its shadow
+SPR6_COL = $D02D                ; the jaguar: sprites 6 and 7
+SPR7_COL = $D02E
 
 VIC_CTRL1 = $D011               ; bit 7 = raster line bit 8
 VIC_RASTER = $D012
@@ -296,6 +304,32 @@ VULT_HIGH = 32                  ; higher than this above its nest: far (small,
                                 ; with a big shadow)
 VULT_BIT = %00010000            ; sprite 4
 SHADOW_BIT = %00100000          ; sprite 5
+JAG_BITS = %11000000            ; sprites 6 and 7
+
+MCRAB_FIRST_NIGHT = 2           ; from night 2, every other crab is a medium one:
+MCRAB_HITS = 4                  ; big and hard, it takes 4 shoos
+MCRAB_BACK = 12                 ; at each of the first 3 it backs off this far
+MEAT_FRAMES = 100               ; and it eats on the spot: an egg every 2 s
+
+J_NONE  = 0                     ; in the jungle
+J_COME  = 1                     ; walking to a nest
+J_DIG   = 2                     ; digging it out
+J_BACK  = 3                     ; shooed once: backs off, then comes again
+J_FLEE  = 4                     ; shooed twice, or the nest is empty: back
+J_DONE  = 5                     ; into the jungle, for the rest of the night
+JAG_FIRST_NIGHT = 3             ; a jaguar a night from night 3,
+JAG_LAST_STEP = 1               ; at night or pre-dawn
+JAG_WAIT = 400                  ; 8-28 s into the night
+JAG_Y0 = 12                     ; it comes out of the jungle
+JAG_DIG_FRAMES = 33             ; an egg every 0.66 s: a nest in 4 s
+JAG_BACK_FRAMES = 40
+JAG_HITS = 2                    ; shoos to send it away
+JAG_SHOO_X = 32                 ; Kim's shoo reaches it this far (middles) ...
+JAG_SHOO_Y = 20
+JAG_HIT_X = 18                  ; ... but closer than this it knocks her down
+JAG_HIT_Y = 12
+KNOCK_FRAMES = 150              ; 3 s on the sand
+KNOCK_GUARD = 50                ; then 1 s before it can again
 
 ; the game
 LIVES0  = 3                     ; turtles in the status line at the start
@@ -399,8 +433,11 @@ start:
         ; Kim: sprite 1 the body (multicolour), sprite 0 the shoes (hires, on
         ; top: a lower sprite number wins). The crabs: sprites 2 and 3,
         ; multicolour, behind Kim.
-        lda #%00011110          ; the vulture too; its shadow is hires
-        sta SPR_MC
+        lda #%11011110          ; the vulture and the jaguar too; the
+        sta SPR_MC              ; vulture's shadow is hires
+        lda #C_YELLOW           ; the jaguar's coat
+        sta SPR6_COL
+        sta SPR7_COL
         lda #C_ORANGE
         sta SPR2_COL
         sta SPR3_COL
@@ -408,10 +445,11 @@ start:
         sta SPR4_COL
         lda #C_DKGREY           ; its shadow
         sta SPR5_COL
-        lda #0
-        sta SPR_PRIO
-        sta SPR_XEXP
+        lda #JAG_BITS           ; the jaguar: behind the jungle's leaves (it
+        sta SPR_PRIO            ; comes out of them), twice as high
         sta SPR_YEXP
+        lda #0
+        sta SPR_XEXP
         lda #C_LTRED            ; skin and shorts
         sta SPR_MC0
         lda #C_BLACK            ; hair, belt
@@ -530,6 +568,26 @@ start_night:
         sta pinch_timer
         sta arm_timer
         sta push_timer
+        sta down_timer
+        sta down_guard
+        sta crab_kind
+        sta j_state             ; (J_NONE = 0)
+        jsr rand                ; the jaguar: JAG_WAIT + 0-1020 frames
+        sta j_timer
+        lda #0
+        sta j_timer+1
+        asl j_timer
+        rol j_timer+1
+        asl j_timer
+        rol j_timer+1
+        lda j_timer
+        clc
+        adc #<JAG_WAIT
+        sta j_timer
+        lda j_timer+1
+        adc #>JAG_WAIT
+        sta j_timer+1
+        lda #0
         ldx #NTURTLES-1
 @nt:    sta t_state,x           ; (T_NONE = 0)
         dex
@@ -1272,7 +1330,8 @@ irq:
         bne @next               ; be shown before line 58 (irq_hud's fine
         lda fire_edge           ; scroll belongs to it)
         beq @nf
-        lda arm_timer           ; pecked: her arm hurts, no shooing
+        lda arm_timer           ; pecked: her arm hurts, no shooing; knocked
+        ora down_timer          ; down: neither
         bne @nf
         jsr shoo
 @nf:    jsr move_kim
@@ -1297,6 +1356,8 @@ irq:
         jsr update_crabs
         jsr spawn_vulture
         jsr update_vulture
+        jsr spawn_jaguar
+        jsr update_jaguar
         jsr check_pinch
         jmp @spr
 @wait:  jsr wait_phase
@@ -1732,7 +1793,24 @@ draw_radar:
         ldy v_x+1
         jsr rplot_wide
 
-@kim:   lda #3                  ; Kim, in white, last
+@kim:   lda j_state             ; the jaguar, in red, 2 pixels wide
+        beq @kim0
+        cmp #J_DONE
+        beq @kim0
+        lda j_y
+        clc
+        adc #10
+        jsr rrow_of
+        lda j_x
+        clc
+        adc #12
+        pha
+        lda j_x+1
+        adc #0
+        tay
+        pla
+        jsr rplot_wide
+@kim0:  lda #3                  ; Kim, in white, last
         sta rc
         lda kim_y
         clc
@@ -1835,7 +1913,13 @@ rplot_wide:
 ; One pixel per frame in each direction pressed, inside the beach. She faces
 ; left or right when walking sideways (diagonals too), else up or down.
 move_kim:
-        lda shoo_timer
+        lda down_timer          ; knocked down: she lies there
+        beq @nd0
+        lda #0
+        sta dirs
+        sta walk
+        rts
+@nd0:   lda shoo_timer
         beq @ns
         dec shoo_timer
 @ns:    lda push_timer          ; pushed by the vulture: 2 pixels a frame
@@ -2061,6 +2145,15 @@ update_sprites:
         adc #NKIMFRAMES
         sta SPRPTR+0            ; the shoes
         sta SPRPTR2+0
+        lda down_timer          ; knocked down: lying on the sand
+        beq @up
+        lda #SPRBASE + FR_KIMDOWN
+        sta SPRPTR+1
+        sta SPRPTR2+1
+        lda #SPRBASE + FR_KIMDOWN + 1
+        sta SPRPTR+0
+        sta SPRPTR2+0
+@up:
         lda kim_x
         ldx kim_x+1
         jsr sprite_x            ; (Kim is always in the window)
@@ -2082,11 +2175,18 @@ update_sprites:
         ; 4 frames
         ldx #NCRABS-1
 @crab:  lda c_state,x
-        beq @off
-        txa
+        bne @con
+        jmp @off
+@con:   txa
         asl
         sta tx2                 ; 2 X: its registers from SPR0_X + 4
         tay
+        lda #C_ORANGE           ; small: orange, medium: red
+        ldy c_big,x
+        beq @col
+        lda #C_RED
+@col:   sta SPR2_COL,x
+        ldy tx2
         lda c_anim,x
         lsr
         lsr
@@ -2094,11 +2194,21 @@ update_sprites:
         sta tmp
         lda c_state,x
         cmp #C_CARRY
+        beq @c2
+        cmp #C_GRAB             ; (eating: the medium crab's frames 2, 3)
         bne @nc
-        lda tmp
+        lda c_big,x
+        beq @nc
+@c2:    lda tmp
         ora #2
         sta tmp
-@nc:    lda tmp
+@nc:    lda c_big,x
+        beq @small
+        lda tmp
+        clc
+        adc #FR_MCRAB - FR_CRAB
+        sta tmp
+@small: lda tmp
         clc
         adc #SPRBASE + FR_CRAB
         sta SPRPTR+2,x
@@ -2129,7 +2239,9 @@ update_sprites:
         ora crab_bit,x
         sta ena
 @off:   dex
-        bpl @crab
+        bmi @cdone
+        jmp @crab
+@cdone:
 
         ; the vulture (sprite 4) and its shadow (sprite 5). High in the sky
         ; (gliding in, or more than VULT_HIGH above its nest) the bird is far:
@@ -2157,6 +2269,7 @@ update_sprites:
         beq @exp
         lda #SHADOW_BIT
 @exp:   sta SPR_XEXP
+        ora #JAG_BITS
         sta SPR_YEXP
         lda v_state
         cmp #V_EAT
@@ -2236,7 +2349,8 @@ update_sprites:
         lda ena
         ora #SHADOW_BIT
         sta ena
-@vdone: lda msb
+@vdone: jsr jaguar_sprites
+        lda msb
         sta SPR_XMSB
         lda ena
         sta SPR_ENABLE
@@ -2940,6 +3054,15 @@ spawn_crab:
         sta c_y,x
         lda #0
         sta c_anim,x
+        sta c_hits,x
+        lda night               ; from MCRAB_FIRST_NIGHT every other one is
+        cmp #MCRAB_FIRST_NIGHT  ; medium
+        lda #0
+        bcc @kind
+        lda crab_kind
+        eor #1
+        sta crab_kind
+@kind:  sta c_big,x
         lda #C_GO
         sta c_state,x
         rts
@@ -2955,18 +3078,32 @@ update_crabs:
         cmp #C_GO
         beq @go
         cmp #C_GRAB
-        beq @grab
-        cmp #C_CARRY
-        beq @carry
-        inc c_y,x               ; C_FLEE: 2 pixels a frame, to the sea
+        bne @ng
+        jmp @grab
+@ng:    cmp #C_CARRY
+        bne @fl
+        jmp @carry
+@fl:    inc c_y,x               ; C_FLEE: 2 pixels a frame (medium: 1), to
+        lda c_big,x             ; the sea
+        bne @fs
         inc c_y,x
-        jmp @sea
-@go:    jsr crab_step
-        bcc @next
+@fs:    jmp @sea
+@go:    lda c_big,x             ; medium: half speed
+        beq @gs
+        lda c_anim,x
+        and #1
+        bne @gn
+@gs:    jsr crab_step
+        bcs @at
+@gn:    jmp @next
+@at:
         lda #C_GRAB             ; arrived
         sta c_state,x
         lda #GRAB_FRAMES
-        sta c_timer,x
+        ldy c_big,x
+        beq @gt
+        lda #MEAT_FRAMES
+@gt:    sta c_timer,x
         jmp @next
 @grab:  dec c_timer,x
         bne @next
@@ -2982,9 +3119,19 @@ update_crabs:
         sta hud_dirty
         lda #SFX_STEAL
         jsr sound_fx
+        lda c_big,x
+        bne @ate
         lda #C_CARRY
         sta c_state,x
         jmp @next
+@ate:   lda #MEAT_FRAMES        ; medium: eaten on the spot, the next one
+        sta c_timer,x
+        lda n_eggs,y            ; the last: the nest is lost
+        ora n_lost,y
+        bne @next
+        lda #1
+        sta n_lost,y
+        jsr lose_life
 @empty: lda #C_FLEE
         sta c_state,x
         jmp @next
@@ -3073,7 +3220,23 @@ shoo:
         beq @next
         jsr crab_near
         bcc @next
-        lda c_state,x
+        lda c_big,x             ; medium: backs off, the 4th time it flees
+        beq @sm
+        inc c_hits,x
+        lda c_hits,x
+        cmp #MCRAB_HITS
+        bcs @flee
+        lda c_y,x
+        clc
+        adc #MCRAB_BACK
+        cmp #CRAB_GONE_Y
+        bcc @by
+        lda #CRAB_GONE_Y-1
+@by:    sta c_y,x
+        lda #C_GO
+        sta c_state,x
+        bne @next
+@sm:    lda c_state,x
         cmp #C_CARRY
         bne @flee
         ldy c_nest,x            ; the egg goes back
@@ -3118,15 +3281,28 @@ shoo:
         sta v_state
         lda #HOP_FRAMES
         sta v_timer
-        rts
+        jmp shoo_jaguar
 @away:  lda #V_FLEE
         sta v_state
-@done:  rts
+@done:  jmp shoo_jaguar
 
 ; A crab at Kim's feet pinches her: half speed for PINCH_FRAMES, and no
 ; other pinch meanwhile.
 check_pinch:
-        lda arm_timer
+        lda down_guard
+        beq @g
+        dec down_guard
+@g:     lda down_timer          ; knocked down: nothing else meanwhile
+        beq @up
+        dec down_timer
+        bne @rts
+        lda #KNOCK_GUARD
+        sta down_guard
+@rts:   rts
+@up:    jsr check_knock
+        bcc @nk
+        rts
+@nk:    lda arm_timer
         beq @arm
         dec arm_timer
 @arm:   lda pinch_timer
@@ -3232,6 +3408,382 @@ land_push:
         lda #SFX_PINCH
         jsr sound_fx
 @no:    rts
+
+; --- the jaguar ----------------------------------------------------------------
+
+; ox, oy: the jaguar for obj_near: its middle against Kim's (24 of its 48
+; pixels, 12 of hers), its body's top half against hers
+jag_obj:
+        lda j_x
+        clc
+        adc #12
+        sta ox
+        lda j_x+1
+        adc #0
+        sta ox+1
+        lda j_y
+        sta oy
+        lda #0
+        sta dy_off
+        rts
+
+; C = 1 if the jaguar is on the beach, near enough to matter: walking to a
+; nest, digging or backing off
+jag_active:
+        lda j_state
+        cmp #J_COME
+        bcc @no
+        cmp #J_BACK+1
+        rts                     ; C = 0: J_COME to J_BACK
+@no:    sec
+        rts
+
+; Once a night from JAG_FIRST_NIGHT, at night or pre-dawn, j_timer frames
+; into it: out of the jungle, towards a nest with eggs. It comes from the
+; side it faces, so that its head ends over the nest.
+spawn_jaguar:
+        lda j_state
+        bne @r
+        lda night
+        cmp #JAG_FIRST_NIGHT
+        bcc @r
+        lda step
+        cmp #JAG_LAST_STEP+1
+        bcs @r
+        lda j_timer
+        bne @d
+        lda j_timer+1
+        beq @go
+        dec j_timer+1
+@d:     dec j_timer
+@r:     rts
+@go:    jsr pick_nest
+        bcs @got
+        lda #50                 ; no eggs: again in 1 s
+        sta j_timer
+        rts
+@got:   sty j_nest
+        jsr rand
+        and #1
+        sta j_face              ; 0 right, 1 left
+        lda #0                  ; the nest's x, + 2 (left) or - 34 (right):
+        sta j_tx+1              ; the head over it
+        lda n_col,y
+        asl
+        rol j_tx+1
+        asl
+        rol j_tx+1
+        asl
+        rol j_tx+1
+        ldx j_face
+        clc
+        adc jag_head,x
+        sta j_tx
+        lda j_tx+1
+        adc jag_head_h,x
+        sta j_tx+1
+        bpl @x0                 ; not left of 0, ...
+        lda #0
+        sta j_tx
+        sta j_tx+1
+@x0:    jsr jag_xmax            ; ... nor right of the beach
+        lda tmp
+        cmp j_tx
+        lda tmp+1
+        sbc j_tx+1
+        bcs @x1
+        lda tmp
+        sta j_tx
+        lda tmp+1
+        sta j_tx+1
+@x1:    lda n_row,y             ; its feet by the nest's bottom
+        asl
+        asl
+        asl
+        sec
+        sbc #10
+        sta j_ty
+        lda j_tx                ; it starts 48 pixels behind, up in the
+        sec                     ; jungle (within the beach)
+        sbc jag_from,x
+        sta j_x
+        lda j_tx+1
+        sbc jag_from_h,x
+        sta j_x+1
+        bpl @s0
+        lda #0
+        sta j_x
+        sta j_x+1
+@s0:    lda tmp
+        cmp j_x
+        lda tmp+1
+        sbc j_x+1
+        bcs @s1
+        lda tmp
+        sta j_x
+        lda tmp+1
+        sta j_x+1
+@s1:    lda #JAG_Y0
+        sta j_y
+        lda #0
+        sta j_hits
+        sta j_anim
+        lda #J_COME
+        sta j_state
+        lda #SFX_CAW            ; (a growl: the vulture's cry, for now)
+        jmp sound_fx
+
+; tmp = the jaguar's largest x: the beach's width - 48 = x_max - 24
+jag_xmax:
+        lda x_max
+        sec
+        sbc #24
+        sta tmp
+        lda x_max+1
+        sbc #0
+        sta tmp+1
+        rts
+
+; The jaguar on the beach: to its nest, dig, back off, flee.
+update_jaguar:
+        jsr jag_active
+        bcc @on
+        lda j_state
+        cmp #J_FLEE
+        beq @flee
+        rts
+@on:    inc j_anim
+        cmp #J_COME
+        bne @nc
+        jsr jag_step            ; a pixel towards the nest, in x and in y
+        bcc @r
+        lda #J_DIG
+        sta j_state
+        lda #JAG_DIG_FRAMES
+        sta j_timer
+@r:     rts
+@nc:    cmp #J_DIG
+        bne @back
+        ldy j_nest
+        lda n_eggs,y
+        beq @go                 ; nothing left there
+        dec j_timer
+        bne @r
+        lda #JAG_DIG_FRAMES
+        sta j_timer
+        lda n_eggs,y            ; an egg less
+        sec
+        sbc #1
+        sta n_eggs,y
+        jsr draw_nest
+        dec eggs
+        lda #1
+        sta hud_dirty
+        lda #SFX_STEAL
+        jsr sound_fx
+        lda n_eggs,y
+        bne @r
+        lda n_lost,y            ; dug out: the nest is lost
+        bne @go
+        lda #1
+        sta n_lost,y
+        jsr lose_life
+@go:    lda #J_FLEE
+        sta j_state
+        rts
+@back:  lda j_y                 ; J_BACK: up, for JAG_BACK_FRAMES
+        cmp #JAG_Y0+1
+        bcc @bt
+        dec j_y
+@bt:    dec j_timer
+        bne @r
+        lda #J_COME
+        sta j_state
+        rts
+@flee:  inc j_anim              ; 2 pixels a frame, into the jungle
+        lda j_y
+        sec
+        sbc #2
+        sta j_y
+        bcc @gone
+        cmp #JAG_Y0
+        bcs @r2
+@gone:  lda #J_DONE
+        sta j_state
+@r2:    rts
+
+; One pixel towards the jaguar's target, in x and in y; it faces the way it
+; walks. C = 1 when it is there.
+jag_step:
+        lda #0
+        sta moved
+        lda j_x
+        cmp j_tx
+        lda j_x+1
+        sbc j_tx+1
+        bcc @right
+        lda j_x
+        cmp j_tx
+        bne @left
+        lda j_x+1
+        cmp j_tx+1
+        beq @y
+@left:  lda j_x
+        bne @l
+        dec j_x+1
+@l:     dec j_x
+        lda #1
+        sta j_face
+        inc moved
+        bne @y
+@right: inc j_x
+        bne @r
+        inc j_x+1
+@r:     lda #0
+        sta j_face
+        inc moved
+@y:     lda j_y
+        cmp j_ty
+        beq @done
+        bcc @down
+        dec j_y
+        inc moved
+        bne @done
+@down:  inc j_y
+        inc moved
+@done:  lda moved
+        bne @moving
+        sec
+        rts
+@moving: clc
+        rts
+
+; Fire, at the end of shoo: the jaguar within JAG_SHOO_X backs off; the
+; second time it goes back into the jungle.
+shoo_jaguar:
+        jsr jag_active
+        bcs @r
+        jsr jag_obj
+        lda #JAG_SHOO_X
+        sta reach_x
+        lda #JAG_SHOO_Y
+        sta reach_y
+        jsr obj_near
+        bcc @r
+        inc j_hits
+        lda j_hits
+        cmp #JAG_HITS
+        bcs @flee
+        lda #J_BACK
+        sta j_state
+        lda #JAG_BACK_FRAMES
+        sta j_timer
+        rts
+@flee:  lda #J_FLEE
+        sta j_state
+@r:     rts
+
+; Kim too close to the jaguar: knocked down for KNOCK_FRAMES (no walking,
+; no shooing). C = 1 if so.
+check_knock:
+        lda down_guard
+        bne @no
+        jsr jag_active
+        bcs @no
+        jsr jag_obj
+        lda #JAG_HIT_X
+        sta reach_x
+        lda #JAG_HIT_Y
+        sta reach_y
+        jsr obj_near
+        bcc @no
+        lda #KNOCK_FRAMES
+        sta down_timer
+        lda #0
+        sta shoo_timer
+        sta push_timer
+        lda #SFX_PINCH
+        jsr sound_fx
+        sec
+        rts
+@no:    clc
+        rts
+
+; The jaguar's two sprites (6, the left half, and 7), in update_sprites:
+; walking or digging, legs every 8 frames, facing right or left.
+jaguar_sprites:
+        lda j_state
+        beq @out
+        cmp #J_DONE
+        bne @in
+@out:   rts
+@in:
+        lda j_anim
+        lsr
+        lsr
+        lsr
+        and #1
+        sta tmp
+        lda j_state
+        cmp #J_DIG
+        bne @w
+        lda tmp
+        ora #2
+        sta tmp
+@w:     lda j_face
+        beq @f
+        lda tmp
+        ora #4
+        sta tmp
+@f:     lda tmp                 ; 2 frames each: left half, right half
+        asl
+        clc
+        adc #SPRBASE + FR_JAG
+        sta SPRPTR+6
+        sta SPRPTR2+6
+        adc #1
+        sta SPRPTR+7
+        sta SPRPTR2+7
+        lda j_y
+        clc
+        adc #50
+        sta SPR0_Y+12
+        sta SPR0_Y+14
+        lda j_x
+        ldx j_x+1
+        jsr sprite_x
+        cpy #0
+        bne @h2
+        sta SPR0_X+12
+        lda sxh
+        beq @e1
+        lda msb
+        ora #%01000000
+        sta msb
+@e1:    lda ena
+        ora #%01000000
+        sta ena
+@h2:    lda j_x
+        clc
+        adc #24
+        pha
+        lda j_x+1
+        adc #0
+        tax
+        pla
+        jsr sprite_x
+        cpy #0
+        bne @r
+        sta SPR0_X+14
+        lda sxh
+        beq @e2
+        lda msb
+        ora #%10000000
+        sta msb
+@e2:    lda ena
+        ora #%10000000
+        sta ena
+@r:     rts
 
 ; C = 1 if crab X is within reach_x of Kim in x and within reach_y in y,
 ; comparing kim_y + dy_off with the crab's y.
@@ -3596,6 +4148,13 @@ colbit:
         .byte 1, 2, 4
 
 ; the bit of each crab's sprite (2 and 3)
+; the jaguar facing right (0) or left (1): its x from the nest's, so that
+; its head is over it, and where it starts from
+jag_head:   .byte <-34, <2
+jag_head_h: .byte >-34, >2
+jag_from:   .byte <48, <-48
+jag_from_h: .byte >48, >-48
+
 crab_bit:
         .byte %00000100, %00001000
 
@@ -3823,7 +4382,22 @@ s_y:        .res 1
 v_nest:     .res 1
 v_timer:    .res 1              ; frames to the next egg
 v_anim:     .res 1
-v_hits:     .res 1              ; shoos on the nest: 1 = it has hopped
+v_hits:     .res 1
+c_big:      .res NCRABS         ; 1: a medium crab
+c_hits:     .res NCRABS         ; shoos it has taken
+crab_kind:  .res 1              ; the last crab: 0 small, 1 medium
+j_state:    .res 1              ; J_NONE ... J_DONE
+j_x:        .res 2              ; world coordinates of its left sprite
+j_y:        .res 1
+j_tx:       .res 2              ; where it digs
+j_ty:       .res 1
+j_nest:     .res 1
+j_timer:    .res 2              ; frames to its coming; then to the next egg
+j_hits:     .res 1
+j_face:     .res 1              ; 0 right, 1 left
+j_anim:     .res 1
+down_timer: .res 1              ; frames on the sand: knocked down
+down_guard: .res 1              ; frames before she can be again              ; shoos on the nest: 1 = it has hopped
 vult_timer: .res 2              ; frames to the next vulture
 reach_x:    .res 1              ; crab_near
 reach_y:    .res 1

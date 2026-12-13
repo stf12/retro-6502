@@ -7,111 +7,113 @@
  "deadline": 7520,
  "deadline_all": 18656,
  "first": {
-  "mean": 1229,
-  "max": 4995
+  "mean": 1248,
+  "max": 4966
  },
  "main": {
-  "mean": 3010,
-  "p99": 6495,
-  "max": 8230
+  "mean": 3198,
+  "p99": 6535,
+  "max": 8280
  },
  "total": {
-  "mean": 3391,
-  "max": 8611
+  "mean": 3579,
+  "max": 8661
  },
  "mean_by_category": {
-  "game": 281,
+  "game": 291,
   "colours": 165,
-  "controls": 237,
-  "kim": 410,
-  "sprites": 403,
-  "turtles": 206,
-  "crabs": 229,
-  "vulture": 46,
-  "sea": 168,
+  "controls": 236,
+  "kim": 430,
+  "sprites": 445,
+  "turtles": 204,
+  "crabs": 251,
+  "vulture": 45,
+  "sea": 172,
   "sound": 153,
-  "scroll": 185,
-  "radar": 693
+  "scroll": 183,
+  "radar": 663,
+  "jaguar": 124
  },
  "worst_by_category": {
-  "game": 335,
+  "game": 322,
   "colours": 165,
-  "controls": 234,
-  "kim": 363,
-  "sprites": 875,
-  "turtles": 637,
-  "crabs": 505,
-  "vulture": 69,
+  "controls": 233,
+  "kim": 799,
+  "sprites": 708,
+  "turtles": 1128,
+  "crabs": 482,
+  "vulture": 52,
   "sea": 28,
-  "sound": 1010,
-  "scroll": 238,
-  "radar": 3936
+  "sound": 902,
+  "scroll": 383,
+  "radar": 3136,
+  "jaguar": 107
  },
- "worst_night": 4,
+ "worst_night": 5,
  "main_loop": {
-  "mean": 1371,
-  "max": 28814
+  "mean": 1282,
+  "max": 28725
  },
  "routines": [
   [
    "draw_radar",
-   10262339,
-   10.7
+   10232032,
+   10.1
   ],
   [
    "update_sprites",
-   8623727,
-   9.0
+   9833185,
+   9.7
   ],
   [
    "kim_on_turtle",
-   7658561,
-   8.0
+   8042356,
+   7.9
   ],
   [
    "irq",
-   6990074,
-   7.3
-  ],
-  [
-   "rplot_px",
-   5743316,
-   6.0
+   7370980,
+   7.2
   ],
   [
    "animate_sea",
-   5128911,
-   5.3
+   5248990,
+   5.2
+  ],
+  [
+   "rplot_px",
+   5210592,
+   5.1
   ],
   [
    "read_controls",
-   4796406,
-   5.0
+   4767103,
+   4.7
   ],
   [
    "move_kim",
-   4250626,
+   4485783,
    4.4
   ],
   [
    "sprite_x",
-   3609548,
-   3.8
+   3668450,
+   3.6
   ],
   [
    "camera",
-   3296120,
-   3.4
+   3265319,
+   3.2
+  ],
+  [
+   "check_pinch",
+   3016457,
+   3.0
   ],
   [
    "update_turtles",
-   2702726,
-   2.8
-  ],
-  [
-   "read_column",
-   2440000,
-   2.5
+   2707116,
+   2.7
   ]
  ]
 }
