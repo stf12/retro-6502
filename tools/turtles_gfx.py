@@ -19,7 +19,7 @@ Kim is two sprites: a multicolour body and a hires overlay on top of it.
 
 The crab is one multicolour sprite (see CRAB_TOP).
 
-The art is 12 multicolour pixels wide (24 screen pixels) and up to 21 rows.
+The art is 12 multicolour pixels wide (24 screen pixels) and 21 rows.
 Left is right mirrored. Only the Python standard library is needed.
 """
 
@@ -180,151 +180,189 @@ def turtle_blocks():
     return blocks
 
 # --- Kim ------------------------------------------------------------------------
+# 21 rows: head and body (rows 0-14, with the belt), then the legs (15-20).
+# Walking: 4 frames for every facing, the legs going stand, step, stand,
+# other step; seen from the back and the side, the ponytail swings with them.
+# Shooing: 2 frames, the arms low and high, waving.
 
-TOP_DOWN = [            # head and body, seen from the front
+FRONT = [               # seen from the front
     "....hhhh....",
     "...hhhhhh...",
-    "...hhhhhhh..",
-    "...hsssshh..",
-    "....ssss.h..",
+    "..hhhhhhhh..",
+    "..hhssssshh.",
+    "..hshsshsh..",
+    "..hssssssh..",
+    "....ssss....",
     ".....ss.....",
     "...gggggg...",
     "..gggggggg..",
     ".sggggggggs.",
     ".sggggggggs.",
-    ".s.gggggg.s.",
+    ".sggggggggs.",
+    "..sggggggs..",
     "...hhhhhh...",
-    "...ssssss...",
 ]
-TOP_UP = [              # from the back: hair and ponytail
+BACK_HEAD = [           # from the back: hair, then the ponytail, 3 ways
     "....hhhh....",
     "...hhhhhh...",
-    "...hhhhhh...",
+    "..hhhhhhhh..",
+    "..hhhhhhhh..",
+    "..hhhhhhhh..",
     "...hhhhhh...",
     "....hhhh....",
-    ".....hh.....",
-    "...gggggg...",
-    "..gggggggg..",
+]
+PONY_BACK = {           # rows 7-9 of the back: in the middle, left, right
+    "mid":   [".....hh.....", "...gghhgg...", "..ggghgggg.."],
+    "left":  ["....hh......", "...hhgggg...", "..ghgggggg.."],
+    "right": ["......hh....", "...gggghh...", "..gggggghg.."],
+}
+BACK_BODY = [           # rows 10-14 of the back
     ".sggggggggs.",
     ".sggggggggs.",
-    ".s.gggggg.s.",
+    ".sggggggggs.",
+    "..sggggggs..",
     "...hhhhhh...",
-    "...ssssss...",
 ]
-LEGS_FRONT = [
-    ["...ss..ss...",      # standing
-     "...ss..ss...",
-     "...ss..ss...",
-     "...ss..ss...",
-     "..bbb..bbb.."],
-    ["...ss..ss...",      # a step
-     "...ss..ss...",
-     "..bbb..ss...",
-     ".......ss...",
-     "......bbb..."],
-]
-TOP_RIGHT = [           # seen from the side, walking right
-    "....hhhh....",
-    "...hhhhhh...",
-    "..hhhhhsss..",
-    ".hhhhhssss..",
-    ".h..hssss...",
-    "......ss....",
+SIDE_HEAD = {           # rows 0-7 seen from the side, ponytail up or down
+    "up": [
+        "....hhhh....",
+        "...hhhhhh...",
+        "..hhhhhhhh..",
+        ".hhhhhhsss..",
+        "hh.hhhsshs..",
+        "h..hhhssss..",
+        "....hssss...",
+        "......ss....",
+    ],
+    "down": [
+        "....hhhh....",
+        "...hhhhhh...",
+        "..hhhhhhhh..",
+        "..hhhhhsss..",
+        ".hhhhhsshs..",
+        ".h.hhhssss..",
+        ".h..hssss...",
+        "..h...ss....",
+    ],
+}
+SIDE_BODY = [           # rows 8-14 seen from the side
     ".....ggg....",
     "....ggggg...",
     "....gggggg..",
-    "....ggggsss.",
-    "....ggggg...",
-    "....hhhhh...",
-    "....sssss...",
-]
-LEGS_SIDE = [
-    ["....ss.ss...",
-     "....ss.ss...",
-     "....ss.ss...",
-     "....ss.ss...",
-     "...bbbbbbb.."],
-    ["...ss...ss..",
-     "..ss.....ss.",
-     "..ss.....ss.",
-     ".ss......ss.",
-     "bbb......bbb"],
-]
-
-
-# shooing: arms up, clapping (standing legs)
-TOP_DOWN_SHOO = [
-    "....hhhh....",
-    "...hhhhhh...",
-    "...hhhhhhh..",
-    "...hsssshh..",
-    "s...ssss.h.s",
-    ".s...ss...s.",
-    "..sggggggs..",
-    "..gggggggg..",
-    "...gggggg...",
-    "...gggggg...",
-    "...gggggg...",
-    "...hhhhhh...",
-    "...ssssss...",
-]
-TOP_UP_SHOO = [
-    "....hhhh....",
-    "...hhhhhh...",
-    "...hhhhhh...",
-    "...hhhhhh...",
-    "s...hhhh...s",
-    ".s...hh...s.",
-    "..sggggggs..",
-    "..gggggggg..",
-    "...gggggg...",
-    "...gggggg...",
-    "...gggggg...",
-    "...hhhhhh...",
-    "...ssssss...",
-]
-TOP_RIGHT_SHOO = [
-    "....hhhh....",
-    "...hhhhhh...",
-    "..hhhhhsss..",
-    ".hhhhhssss.s",
-    ".h..hssss.s.",
-    "......ss.s..",
-    ".....gggs...",
-    "....ggggg...",
-    "....gggggg..",
     "....gggggg..",
     "....ggggg...",
+    "....ggggs...",
     "....hhhhh...",
-    "....sssss...",
 ]
+LEGS = {                # rows 15-20; h = the shorts (black), b = the shoes
+    "stand": ["...hhhhhh...",
+              "...hh..hh...",
+              "...ss..ss...",
+              "...ss..ss...",
+              "...ss..ss...",
+              "..bbb..bbb.."],
+    "left":  ["...hhhhhh...",
+              "...hh..hh...",
+              "...ss..ss...",
+              "..bbb..ss...",
+              ".......ss...",
+              "......bbb..."],
+    "right": ["...hhhhhh...",
+              "...hh..hh...",
+              "...ss..ss...",
+              "...ss..bbb..",
+              "...ss.......",
+              "..bbb......."],
+    "pass":  ["....hhhhh...",       # from the side: legs together
+              "....hhhh....",
+              ".....ss.....",
+              ".....sss....",
+              ".....ss.....",
+              "....bbbb...."],
+    "stride": ["....hhhhh...",      # from the side: legs apart
+               "...hh..hh...",
+               "...ss...ss..",
+               "..ss.....ss.",
+               "..ss.....ss.",
+               ".bbb.....bbb"],
+}
 
-
-def frame(top, legs):
-    rows = top + legs
-    return rows + ["." * 12] * (21 - len(rows))
+# Shooing: the arms by the body go, raised ones come. (row, column) of the
+# raised arm on the left of the picture; the right one is its mirror.
+ARMS_LOW = [(8, 2), (7, 1), (6, 1), (5, 0)]
+ARMS_HIGH = [(8, 2), (7, 2), (6, 1), (5, 1), (4, 1), (3, 1), (2, 1), (1, 2)]
+ARM_SIDE_LOW = [(11, 9), (10, 10), (9, 10), (8, 11)]
+ARM_SIDE_HIGH = [(9, 9), (8, 10), (7, 10), (6, 11), (5, 11)]
 
 
 def mirror(rows):
     return [r[::-1] for r in rows]
 
 
-# body frames, in the order the game expects: facing * 2 + step, then the
-# shooing frames (8 + facing)
-FACINGS = [
-    ("DOWN", [frame(TOP_DOWN, LEGS_FRONT[0]), frame(TOP_DOWN, LEGS_FRONT[1])]),
-    ("UP", [frame(TOP_UP, LEGS_FRONT[0]), frame(TOP_UP, LEGS_FRONT[1])]),
-    ("RIGHT", [frame(TOP_RIGHT, LEGS_SIDE[0]), frame(TOP_RIGHT, LEGS_SIDE[1])]),
-    ("LEFT", [mirror(frame(TOP_RIGHT, LEGS_SIDE[0])),
-              mirror(frame(TOP_RIGHT, LEGS_SIDE[1]))]),
+def put(rows, pixels, c="s"):
+    g = [list(r) for r in rows]
+    for y, x in pixels:
+        g[y][x] = c
+    return ["".join(r) for r in g]
+
+
+def arms_down_off(rows):
+    """The arms by the body removed: skin on rows 10-13 outside the shirt."""
+    out = list(rows)
+    for y in range(10, 14):
+        out[y] = out[y][:3].replace("s", ".") + out[y][3:9] + out[y][9:].replace("s", ".")
+    return out
+
+
+def both_arms(pixels):
+    return pixels + [(y, 11 - x) for y, x in pixels]
+
+
+def back(pony):
+    return BACK_HEAD + PONY_BACK[pony] + BACK_BODY
+
+
+def side(pony):
+    return SIDE_HEAD[pony] + SIDE_BODY
+
+
+WALK = [                # facing: 4 frames of (top, legs)
+    ("DOWN", [(FRONT, "stand"), (FRONT, "left"), (FRONT, "stand"), (FRONT, "right")]),
+    ("UP", [(back("mid"), "stand"), (back("left"), "left"),
+            (back("mid"), "stand"), (back("right"), "right")]),
+    ("RIGHT", [(side("up"), "pass"), (side("down"), "stride"),
+               (side("up"), "pass"), (side("down"), "stride")]),
 ]
 
-SHOO = [
-    ("DOWN", frame(TOP_DOWN_SHOO, LEGS_FRONT[0])),
-    ("UP", frame(TOP_UP_SHOO, LEGS_FRONT[0])),
-    ("RIGHT", frame(TOP_RIGHT_SHOO, LEGS_SIDE[0])),
-    ("LEFT", mirror(frame(TOP_RIGHT_SHOO, LEGS_SIDE[0]))),
+
+def kim_frame(top, legs):
+    return top + LEGS[legs]
+
+
+FACINGS = []            # walking frames: facing * 4 + step
+for name, steps in WALK:
+    FACINGS.append((name, [kim_frame(t, l) for t, l in steps]))
+FACINGS.append(("LEFT", [mirror(f) for f in FACINGS[2][1]]))
+
+
+def shoo_frames(top, legs, low, high):
+    """Front and back: the arms by the body go up."""
+    base = arms_down_off(top)
+    return [kim_frame(put(base, low), legs), kim_frame(put(base, high), legs)]
+
+
+side_top = put(side("up"), [(13, 8)], "g")      # the hand goes up
+SHOO = [                # shooing frames: 16 + facing * 2 + 0 (low) / 1 (high)
+    ("DOWN", shoo_frames(FRONT, "stand", both_arms(ARMS_LOW), both_arms(ARMS_HIGH))),
+    ("UP", shoo_frames(back("mid"), "stand", both_arms(ARMS_LOW), both_arms(ARMS_HIGH))),
+    ("RIGHT", [kim_frame(put(side_top, ARM_SIDE_LOW), "pass"),
+               kim_frame(put(side_top, ARM_SIDE_HIGH), "pass")]),
 ]
+SHOO.append(("LEFT", [mirror(f) for f in SHOO[2][1]]))
+
+for _, fs in FACINGS + SHOO:
+    for f in fs:
+        assert len(f) == 21 and all(len(r) == 12 for r in f), f
 
 BODY_BITS = {".": 0, "b": 0, "s": 1, "g": 2, "h": 3}
 
@@ -431,8 +469,8 @@ def main():
     lines.append("")
     for i, (name, _) in enumerate(FACINGS):
         lines.append("F_%-9s = %d" % (name, i))
-    lines.append("F_SHOO      = 8           ; + facing: the shooing frames")
-    nframes = sum(len(f) for _, f in FACINGS) + len(SHOO)
+    lines.append("F_SHOO      = 16          ; + facing * 2 + 0/1: the shooing frames")
+    nframes = sum(len(f) for _, f in FACINGS) + sum(len(f) for _, f in SHOO)
     lines.append("NKIMFRAMES  = %d          ; body frames; the overlays follow" % nframes)
     lines.append("FR_CRAB     = %d          ; the crab's frames: walking 0, 1, carrying 0, 1"
                  % (2 * nframes))
@@ -467,7 +505,8 @@ def main():
     for overlay in (False, True):
         named = [("%s %d" % (n.lower(), i), rows) for n, fs in FACINGS
                  for i, rows in enumerate(fs)]
-        named += [("shoo %s" % n.lower(), rows) for n, rows in SHOO]
+        named += [("shoo %s %d" % (n.lower(), i), rows) for n, fs in SHOO
+                  for i, rows in enumerate(fs)]
         for name, rows in named:
             bs = sprite_bytes(rows, overlay)
             lines.append("        ; %s %s" % ("overlay" if overlay else "body", name))

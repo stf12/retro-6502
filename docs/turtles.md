@@ -91,7 +91,7 @@ vultures at dawn (they fly by day).
   half speed: there the egg is lost. Kim shoos with the button: a crab
   within reach runs back to the sea, and if it carried an egg, the egg goes
   back to its nest.
-- **Step 4: the rules (this version).** Three turtles in the status line
+- **Step 4: the rules.** Three turtles in the status line
   instead of lives, up to five. A nest whose last egg a crab carries into the
   sea is lost: one turtle less, and the border flashes red. No turtles left:
   game over, with the score, and fire plays again. At the end of dawn the
@@ -100,6 +100,11 @@ vultures at dawn (they fly by day).
   and a crab 0.5 s sooner (down to one every 2 s). A crab at Kim's feet
   pinches her: half speed for 1 s, her shirt flashing. Every night starts
   with "night n, get ready" (3 s, or fire).
+- **Step 5: Kim redrawn (this version).** All 21 rows of the sprite, a face
+  with eyes, black shorts. Walking has 4 frames in every direction, and her
+  ponytail swings with them (from the back and the side); shooing has 2,
+  the arms waving low and high. To make room for the frames, the screen,
+  the charset and the sprites move to the VIC-II's bank 1.
 
 Controls:
 
@@ -166,20 +171,42 @@ Kim is two sprites at the same position:
 
 | Sprite | Mode | Colours |
 |---|---|---|
-| 1, the body | multicolour, 12 × 21 double-width pixels | shirt (its own colour, green), skin and shorts (`$D025`, light red), hair and belt (`$D026`, black) |
+| 1, the body | multicolour, 12 × 21 double-width pixels | shirt (its own colour, green), skin (`$D025`, light red), hair, eyes and shorts (`$D026`, black) |
 | 0, the shoes | hires, on top (a lower number wins) | light blue |
 
-`$D025` and `$D026` are shared by all multicolour sprites: the enemies will
-use them too (black is a good outline for everyone). Five colours do not fit
-in two sprites, so the shorts have the colour of the skin, separated by the
-black belt.
+`$D025` and `$D026` are shared by all multicolour sprites: the enemies use
+them too (black is a good outline for everyone). Five colours do not fit in
+two sprites, so the shorts are black: sand-coloured shorts would need a
+third sprite, to be decided when we know how many the enemies need.
 
-There are 12 body frames (down, up, right, left, two each: standing and a
-step; then the four with her arms up, to shoo) and the same 12 for the
-shoes; left is right mirrored by the script. The legs change every 8 frames
-while she walks; the arms stay up for 12 frames after the button.
+There are 24 body frames and the same 24 for the shoes (left is right
+mirrored by the script):
 
-## 3.5 The map
+| Frames | |
+|---|---|
+| 0-15 | walking: facing × 4 + step (stand, one leg, stand, the other leg); from the back the ponytail goes middle, left, middle, right, from the side up and down |
+| 16-23 | shooing: 16 + facing × 2 + 0 (arms low) or 1 (arms high) |
+
+The step changes every 4 frames while she walks (bits 2-3 of `walk`); while
+the arms are up (12 frames after the button) they wave every 4 frames.
+
+## 3.5 Memory
+
+| Address | | |
+|---|---|---|
+| `$0801`-`$3FFF` | the program | |
+| `$4000`-`$43E7` | the screen | VIC-II bank 1 |
+| `$43F8`-`$43FF` | the sprite pointers | |
+| `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours | |
+| `$5000`- | the sprite frames (52 now), copied at start | up to `$7FFF`: 192 frames |
+| `$C000`-`$C3E7` | the map of the beach | the CPU only |
+
+The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
+where the program is, it sees the character ROM at `$1000`-`$1FFF`, so its
+data must avoid that and the program; bank 1 is free. Leaving the game sets
+bank 0 again before handing back to BASIC.
+
+## 3.6 The map
 
 The beach is drawn twice at the start: on the screen and in a map in RAM
 (`MAP`, 1000 bytes at `$C000`, outside the VIC-II's bank: only the CPU
@@ -189,7 +216,7 @@ map back over it; what stays on the sand (tracks, nests) is written into
 the map. When the beach scrolls, the map will be the whole beach and the
 screen a window on it.
 
-## 3.6 Turtles
+## 3.7 Turtles
 
 A turtle is a block of 3 × 3 characters, 12 × 14 multicolour pixels of
 drawing: the head and flippers in `$D022`, a glint in `$D023`, the shell in
@@ -221,7 +248,7 @@ characters of its bottom row get the tracks of the flippers in the map.
 Each turtle comes up in one of 8 lanes (columns 1, 6, 11 ... 36), one nest
 per lane, and stops with her block at a random row between 6 and 13.
 
-## 3.7 Nests
+## 3.8 Nests
 
 A nest is two characters: a ring of dug sand (`$D022`) and up to 3 eggs
 each (`$D023`, the colour of the foam: light blue at night, white at dawn).
@@ -229,7 +256,7 @@ each (`$D023`, the colour of the foam: light blue at night, white at dawn).
 half with n more. `n_col`, `n_row` and `n_eggs` keep each nest for the
 enemies to come.
 
-## 3.8 Crabs
+## 3.9 Crabs
 
 A crab is one multicolour sprite (2 and 3, behind Kim): the shell in its
 own colour (orange), the claws and the egg it carries in `$D025` (light
@@ -247,7 +274,7 @@ Kim's shoo reaches 24 pixels in x and in y, from her middle to the crab's.
 A shooed crab that carries an egg gives it back: the nest is redrawn, on
 the screen and in the map, with one egg more.
 
-## 3.9 The game
+## 3.10 The game
 
 The game is in one of five phases (`phase`):
 
@@ -275,7 +302,7 @@ The score is the eggs saved, night after night. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 
-## 3.10 World coordinates
+## 3.11 World coordinates
 
 Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
 sprites are placed through a camera: screen x = world x − `cam_x` + 24. On

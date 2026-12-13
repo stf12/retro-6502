@@ -22,6 +22,11 @@
 ; is left. A night ends at the end of dawn: the eggs still in the nests go to
 ; the score, every 20 eggs saved give a turtle back, and the next night has
 ; one nest more and quicker crabs. A crab's pinch slows Kim down for 1 s.
+; Step 5: Kim redrawn. 21 rows, a face, black shorts; 4 walking frames in
+; every direction (her ponytail swings with them, seen from the back and the
+; side) and 2 for shooing, the arms waving low and high. The screen, the
+; charset and the sprites move to the VIC-II's bank 1 ($4000-$7FFF), where
+; there is room for all the frames.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
@@ -62,7 +67,7 @@
 
 ; --- hardware ---------------------------------------------------------------
 
-SCREEN  = $0400
+SCREEN  = $4000                 ; in the VIC-II's bank 1, see below
 COLORRAM = $D800
 SPRPTR  = SCREEN + $3F8         ; sprite pointers: data address / 64
 
@@ -127,15 +132,18 @@ iptr    = $22                   ; a turtle's block on the screen
 mptr    = $24                   ; ... and in the map
 src     = $26                   ; main loop: a message, a row of the map
 
-; Memory for the VIC-II, all in bank 0 ($0000-$3FFF). The VIC sees the
-; character ROM at $1000-$1FFF instead of RAM, so its data must be elsewhere.
-SPRDATA = $3000                 ; the sprite frames, copied here at start
-SPRBASE = SPRDATA / 64          ; pointer of the first frame
-CHARSET = $3800                 ; our charset: 64 ROM characters, then ours
+; Memory for the VIC-II: bank 1, $4000-$7FFF (CIA2 port A, bits 0-1 = %10).
+; Bank 0 has the character ROM where the VIC would look at $1000-$1FFF and
+; the program in the rest; bank 1 is all ours: room for the sprite frames.
+VIC_BANK = $4000
+CIA2_PRA = $DD00                ; bits 0-1: the VIC bank, inverted
+SPRDATA = $5000                 ; the sprite frames, copied here at start
+SPRBASE = (SPRDATA - VIC_BANK) / 64 ; pointer of the first frame
+CHARSET = $4800                 ; our charset: 64 ROM characters, then ours
 MAP     = $C000                 ; the beach without the turtles (1000 bytes;
                                 ; the CPU only: outside the VIC's bank)
 NROMCHARS = 64
-MEMSETUP = ((SCREEN / $400) << 4) | ((CHARSET / $800) << 1)
+MEMSETUP = (((SCREEN - VIC_BANK) / $400) << 4) | (((CHARSET - VIC_BANK) / $800) << 1)
 
 ; --- the screen ---------------------------------------------------------------
 
@@ -257,6 +265,10 @@ start:
         lda #C_BLACK
         sta VIC_BORDER
         sta VIC_BACKGROUND
+        lda CIA2_PRA            ; the VIC to bank 1 (DDR bits 0-1 are outputs
+        and #%11111100          ; from the KERNAL already)
+        ora #%00000010
+        sta CIA2_PRA
         lda #MEMSETUP
         sta VIC_MEMORY
         lda #$18
@@ -281,7 +293,7 @@ start:
         inc mptr+1
         dex
         bne @copy
-        .assert SPRDATA + NFRAMES*64 <= CHARSET, error, "the sprites run into the charset"
+        .assert SPRDATA + NFRAMES*64 <= VIC_BANK + $4000, error, "the sprites leave the VIC's bank"
 
         ; Kim: sprite 1 the body (multicolour), sprite 0 the shoes (hires, on
         ; top: a lower sprite number wins). The crabs: sprites 2 and 3,
@@ -669,6 +681,9 @@ leave:
         sta SPR_ENABLE
         lda #$FF
         sta VIC_IRQFLAG
+        lda CIA2_PRA            ; the VIC back to bank 0
+        ora #%00000011
+        sta CIA2_PRA
         jsr K_IOINIT
         jsr K_RESTOR
         jsr K_CINT
@@ -1113,19 +1128,25 @@ move_kim:
 ; Frame and position of Kim's two sprites. Screen x = world x - cam_x + 24
 ; (the left border), screen y = world y + 50 (the top border).
 update_sprites:
-        lda shoo_timer
+        lda shoo_timer          ; shooing: arms low and high, 4 frames each
         beq @walkf
-        lda facing              ; shooing: arms up
-        ora #F_SHOO
+        lsr
+        lsr
+        and #1
+        sta tmp
+        lda facing
+        asl
+        ora tmp
+        ora #F_SHOO             ; F_SHOO + facing * 2 + 0/1
         bne @setf
-@walkf: lda facing
+@walkf: lda facing              ; walking: facing * 4 + step, a step every
+        asl                     ; 4 frames
         asl
         sta tmp
         lda walk
         lsr
         lsr
-        lsr
-        and #1
+        and #3
         ora tmp
 @setf:  pha
         ldx #C_GREEN            ; the shirt: flashing while pinched
@@ -1930,7 +1951,7 @@ kim_x:      .res 2              ; world coordinates of Kim's top left corner
 kim_y:      .res 1
 cam_x:      .res 2              ; the camera: world x of the screen's left edge
 facing:     .res 1              ; F_DOWN, F_UP, F_RIGHT, F_LEFT
-walk:       .res 1              ; frames walked: bit 3 = the step of the legs
+walk:       .res 1              ; frames walked: bits 2-3 = the step of the legs
 dirs:       .res 1
 joy:        .res 1              ; see read_controls
 nprev:      .res 1              ; N was down at the last frame
@@ -2011,4 +2032,4 @@ pos:        .res 1              ; print_msg: column in the line
 sy:         .res 1
 sy2:        .res 1
 bss_end:
-        .assert bss_end <= SPRDATA, lderror, "the program runs into the sprites"
+        .assert bss_end <= VIC_BANK, lderror, "the program runs into the VIC's bank"

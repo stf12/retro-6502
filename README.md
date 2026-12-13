@@ -325,7 +325,9 @@ going from night to dawn in four steps), turtles and nests (step 2: four
 turtles a night crawl up the beach, leave their tracks, lay 6 eggs and go
 back to the sea), the small crab (step 3: crabs steal the eggs, Kim shoos
 them away and gets the eggs back), the rules (step 4: turtles instead of
-lives, lost with a nest, nights one harder than the other, score, game over).
+lives, lost with a nest, nights one harder than the other, score, game over),
+Kim redrawn (step 5: a face, 4 walking frames, a swinging ponytail, waving
+arms; the VIC-II moves to bank 1 to make room for the frames).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
