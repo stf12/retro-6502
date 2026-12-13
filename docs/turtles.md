@@ -62,10 +62,10 @@ vultures at dawn (they fly by day).
 
 | Step | Sand | Sea | Jungle | |
 |---|---|---|---|---|
-| Night | dark grey | blue | black | a torch around Kim (later) |
-| Pre-dawn | dark grey, grey speckles | blue | black, grey texture | |
-| First light | grey | blue, light grey foam | green | the first vultures |
-| Dawn | grey | cyan, white foam | green | vultures are the main threat |
+| Night | grey | blue, light blue waves | green, brown leaves, pink flowers | |
+| Pre-dawn | grey | blue, light blue waves | green, brown leaves, pink flowers | |
+| First light | light grey | cyan, white foam | green, light green leaves, yellow flowers | the first vultures |
+| Dawn | light grey | cyan, white foam | green, light green leaves, yellow flowers | vultures are the main threat |
 
 ## 1.5 Later
 
@@ -105,11 +105,17 @@ vultures at dawn (they fly by day).
   ponytail swings with them (from the back and the side); shooing has 2,
   the arms waving low and high. To make room for the frames, the screen,
   the charset and the sprites move to the VIC-II's bank 1.
-- **Step 6: the vulture (this version).** From first light to the end of
+- **Step 6: the vulture.** From first light to the end of
   dawn, one at a time, every 6 s. First only its shadow glides over the sand
   to a nest (about 2 s); then the vulture dives on it, lands and eats an egg
   every 1.5 s. Shooed while diving or eating, it flies away. The eggs it eats
   are gone for good, and a nest it empties costs a turtle.
+- **Step 7: brighter (this version).** Three bands of colours: the jungle
+  with light leaves and flowers, the beach, and the sea with real water and
+  waves. A lighter palette: the night is grey, not dark grey, and dawn is
+  light grey. The vulture is brown, with a see-through shadow: high in the
+  sky the bird is small and far, its shadow big; as it comes down the bird
+  grows and the shadow shrinks.
 
 Controls:
 
@@ -132,18 +138,29 @@ edge, sand, shore, sea) has 4 characters drawn in `tools/turtles_gfx.py`;
 time, so the beach does not look tiled and is always the same.
 
 In multicolour mode a character pixel has 4 values, and only one of the 4
-colours belongs to the cell:
+colours belongs to the cell; the other three are shared. To have more than
+three shared colours, the screen is cut into three bands, and raster
+interrupts change the shared colours between them:
 
-| Pixels | Colour | Used for |
-|---|---|---|
-| `%00` | `$D021`, the background | the sand |
-| `%01` | `$D022`, shared | sand speckles, jungle texture |
-| `%10` | `$D023`, shared | the foam |
-| `%11` | colour RAM of the cell | the jungle, the sea; on the sand, the turtles' shells |
+| Pixels | Jungle (rows 1-4) | Beach (rows 5-20) | Sea (rows 21-24) |
+|---|---|---|---|
+| `%00`: `$D021` | the sand | the sand | the water |
+| `%01`: `$D022` | leaves | speckles, tracks, flippers, nests | waves |
+| `%10`: `$D023` | flowers | foam, eggs, glints on the shells | glints |
+| `%11`: colour RAM | the jungle (green) | the turtles' shells (red); the shallow water of the shore | darker patches |
 
 The colour RAM gives a multicolour cell only the colours 0-7 (bit 3 says
-"multicolour"). That is why the sea at dawn is cyan and not the light blue
-of the drafts: light blue is colour 14.
+"multicolour"), so the water itself is `$D021` of the sea band.
+
+A colour can only change where no pixel uses it, or the line would show
+the change halfway. So the cuts are on lines that are "empty" for the
+colours they change: line 90, the last line of the jungle's edge, whose
+characters are all sand there (only `$D022` and `$D023` change); line 218,
+the last line of the shore, whose characters there have only foam and
+shallow water (`$D021` and `$D022` change, `$D023` stays). The characters'
+art in `tools/turtles_gfx.py` keeps those rows that way. The interrupts
+write the colours first and acknowledge after: the KERNAL's IRQ entry
+already takes about 40 of the line's 63 cycles.
 
 ## 3.2 The status line
 
@@ -165,10 +182,10 @@ first cycles of the line, before the CPU is stopped.
 
 ## 3.3 The light
 
-A light step is a row of `pal_*` tables: `$D021` (through `sand_col`),
-`$D022`, `$D023`, and the colour RAM of the jungle and the sea (360 cells).
-When the step changes, the main loop rewrites them: the interrupts only move
-the clock.
+A light step is a column of the `pal_*` tables: the colours of the three
+bands (copied to variables that the interrupts write at every frame) and
+the colour RAM of the jungle, the shore and the sea. When the step changes,
+the main loop rewrites them: the interrupts only move the clock.
 
 ## 3.4 Kim
 
@@ -203,7 +220,7 @@ the arms are up (12 frames after the button) they wave every 4 frames.
 | `$4000`-`$43E7` | the screen | VIC-II bank 1 |
 | `$43F8`-`$43FF` | the sprite pointers | |
 | `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours | |
-| `$5000`- | the sprite frames (57 now), copied at start | up to `$7FFF`: 192 frames |
+| `$5000`- | the sprite frames (59 now), copied at start | up to `$7FFF`: 192 frames |
 | `$C000`-`$C3E7` | the map of the beach | the CPU only |
 
 The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
@@ -281,11 +298,17 @@ the screen and in the map, with one egg more.
 
 ## 3.10 The vulture
 
-Two sprites: the vulture (4, multicolour: black in `$D026`, the bare head in
-`$D025`, the tips of the feathers in its own colour, dark grey) and its
-shadow (5, hires, black). Frames: flying with the wings up and down, seen
-from above (they flap every 8 frames), and eating on the ground, head up
-and down (every 16 frames).
+Two sprites: the vulture (4, multicolour: brown feathers in its own colour,
+black outlines in `$D026`, the bare head in `$D025`) and its shadow (5,
+hires, dark grey, every other pixel: it looks see-through). Frames: flying
+with the wings up and down, seen from above (they flap every 8 frames), and
+eating on the ground, head up and down (every 16 frames), and far: small,
+wings up and down. While its shadow glides in, and more than 32 pixels above
+its nest (diving, or flying away), the bird is far away: its small frames,
+and its shadow expanded to twice its size (`$D017`, `$D01D`, 12 pixels to
+the left and 3 up so that it stays centred), big and blurred. Lower down the
+bird is near: its big frames and a normal shadow. On the nest the shadow is
+gone.
 
 | State | | Next |
 |---|---|---|

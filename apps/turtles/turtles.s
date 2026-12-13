@@ -31,6 +31,10 @@
 ; 5) glides over the sand to a nest, then the vulture (sprite 4) dives on it,
 ; lands and eats an egg every 1.5 s. Shooed while diving or eating, it flies
 ; away. The eggs it eats are gone; a nest it empties costs a turtle.
+; Step 7: brighter. The screen has three bands of colours: raster interrupts
+; change $D021-$D023 between the jungle (leaves and flowers), the beach and
+; the sea (water with waves). The palette is lighter. The vulture is brown,
+; with a see-through shadow; high in the sky it is small and its shadow big.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
@@ -39,11 +43,11 @@
 ;   run/stop                            back to BASIC
 ;
 ; Structure
-;   - Two raster interrupts per frame replace the KERNAL IRQ. At line 250,
+;   - Four raster interrupts per frame replace the KERNAL IRQ. At line 250,
 ;     below the screen, the background turns black for the status line at
 ;     the top, then the controls are read, Kim moves and the clock runs.
-;     At line 58, the last line of the status line, the background turns
-;     back to the colour of the sand.
+;     At line 58, the last line of the status line, the colours of the
+;     jungle; at line 90 those of the beach; at line 218 those of the sea.
 ;   - The main loop only redraws the colours when the light step changes,
 ;     and the counters of the status line when they change. It also does
 ;     the slow work between two phases of the game (phase): the messages,
@@ -127,6 +131,7 @@ C_RED   = 2
 C_GREEN = 5
 C_YELLOW = 7
 C_ORANGE = 8
+C_BROWN = 9
 C_DKGREY = 11
 C_LTRED = 10
 C_LTBLUE = 14
@@ -163,6 +168,10 @@ K_FOAM   = 4                    ; the shore
 K_SEA    = 5                    ; K_FOAM and K_SEA must stay the last two
 
 HUD_END_LINE = 58               ; row 0 is raster lines 51-58
+BEACH_LINE = 90                 ; the last line of row 4 (83-90): the edge of
+                                ; the jungle, empty there
+SEA_LINE = 218                  ; the last line of row 20 (211-218): the
+                                ; shore, without %00 and %01 pixels there
 NAME_COL = 28                   ; where the light step is written
 EGGS_COL = 6                    ; the eggs, 3 digits (x 10)
 NESTS_COL = 18                  ; the nests, 1 digit
@@ -227,6 +236,8 @@ VULT_FRAMES = 300               ; 6 s between two vultures
 VULT_SHADOW_FROM = 96           ; the shadow starts this far from the nest
 VULT_DIVE = 64                  ; it dives from this high
 EAT_FRAMES = 75                 ; 1.5 s an egg
+VULT_HIGH = 32                  ; higher than this above its nest: far (small,
+                                ; with a big shadow)
 VULT_BIT = %00010000            ; sprite 4
 SHADOW_BIT = %00100000          ; sprite 5
 
@@ -325,9 +336,9 @@ start:
         lda #C_ORANGE
         sta SPR2_COL
         sta SPR3_COL
-        lda #C_DKGREY           ; the tips of its feathers
+        lda #C_BROWN            ; the vulture's feathers
         sta SPR4_COL
-        lda #C_BLACK
+        lda #C_DKGREY           ; its shadow
         sta SPR5_COL
         lda #0
         sta SPR_PRIO
@@ -852,12 +863,23 @@ set_colours:
         lda pal_sea,x
         ora #8
         sta col_sea
-        lda pal_sand,x
+        lda pal_shallow,x
+        ora #8
+        sta col_shallow
+        lda pal_sand,x          ; the bands' colours, for the interrupts
         sta sand_col
         lda pal_mc1,x
-        sta VIC_BGCOL1
+        sta beach_mc1
         lda pal_mc2,x
-        sta VIC_BGCOL2
+        sta beach_mc2
+        lda pal_leaves,x
+        sta jungle_mc1
+        lda pal_flowers,x
+        sta jungle_mc2
+        lda pal_water,x
+        sta water_col
+        lda pal_waves,x
+        sta water_mc1
 
         ldx #1                  ; rows 1-24 (row 0 is the status line)
 @row:   ldy row_kind,x
@@ -865,8 +887,11 @@ set_colours:
         cpy #K_SAND
         beq @have
         lda col_sea
+        cpy #K_SEA
+        beq @have
+        lda col_shallow
         cpy #K_FOAM
-        bcs @have               ; the foam and the sea
+        beq @have
         lda col_jungle          ; the jungle and its edge
 @have:  sta tmp
         lda row_lo,x
@@ -959,11 +984,52 @@ irq:
 irq_hud:
         lda #$01
         sta VIC_IRQFLAG
+        lda jungle_mc1          ; the jungle's leaves and flowers: the status
+        sta VIC_BGCOL1          ; line's hires letters do not use them
+        lda jungle_mc2
+        sta VIC_BGCOL2
         ldx #HUD_END_LINE
         lda sand_col
 @wait:  cpx VIC_RASTER
         beq @wait
         sta VIC_BACKGROUND
+        lda #BEACH_LINE
+        sta VIC_RASTER
+        lda #<irq_beach
+        sta IRQ_VECTOR
+        lda #>irq_beach
+        sta IRQ_VECTOR+1
+        jmp IRQ_EXIT
+
+; Line 90, the last line of the jungle's edge, where its characters are
+; empty (sand only): the beach's speckles and eggs.
+; The colours first, the acknowledge after: the KERNAL's entry has already
+; taken some 40 cycles of the line's 63.
+irq_beach:
+        lda beach_mc1
+        sta VIC_BGCOL1
+        lda beach_mc2
+        sta VIC_BGCOL2
+        lda #$01
+        sta VIC_IRQFLAG
+        lda #SEA_LINE
+        sta VIC_RASTER
+        lda #<irq_sea
+        sta IRQ_VECTOR
+        lda #>irq_sea
+        sta IRQ_VECTOR+1
+        jmp IRQ_EXIT
+
+; Line 218, the last line of the shore, whose characters there use only
+; the foam (%10) and the shallow water (%11): the sea's water and waves.
+; The glints are %10, the foam's colour, which stays.
+irq_sea:
+        lda water_col
+        sta VIC_BACKGROUND
+        lda water_mc1
+        sta VIC_BGCOL1
+        lda #$01
+        sta VIC_IRQFLAG
         lda #250
         sta VIC_RASTER
         lda #<irq
@@ -1269,19 +1335,45 @@ update_sprites:
 @off:   dex
         bpl @crab
 
-        ; the vulture (sprite 4): flying, or eating on the ground; its
-        ; shadow (sprite 5) while it glides and dives
+        ; the vulture (sprite 4) and its shadow (sprite 5). High in the sky
+        ; (gliding in, or more than VULT_HIGH above its nest) the bird is far:
+        ; small, and its shadow big (expanded, 12 pixels to the left and 3 up
+        ; so that it stays centred). Lower down, the bird is near: its flying
+        ; frames, a normal shadow. On the nest: eating, no shadow.
         lda v_state
         bne @von
         jmp @vdone
-@von:   cmp #V_EAT
+@von:   ldx #0                  ; vhigh: 1 if far
+        cmp #V_SHADOW
+        beq @hi
+        cmp #V_EAT
+        beq @near
+        lda v_y
+        clc
+        adc #VULT_HIGH
+        bcs @near
+        cmp v_ty
+        bcs @near
+@hi:    inx
+@near:  stx vhigh
+        lda #0                  ; only the shadow is ever expanded
+        cpx #0
+        beq @exp
+        lda #SHADOW_BIT
+@exp:   sta SPR_XEXP
+        sta SPR_YEXP
+        lda v_state
+        cmp #V_EAT
         beq @eat
         lda v_anim              ; flying: wings every 8 frames
         lsr
         lsr
         lsr
         and #1
-        jmp @vf
+        ldx vhigh
+        beq @vf
+        ora #4                  ; far: frames 4 and 5
+        bne @vf
 @eat:   lda v_anim              ; eating: head every 16 frames
         lsr
         lsr
@@ -1294,7 +1386,7 @@ update_sprites:
         sta SPRPTR+4
         lda v_state
         cmp #V_SHADOW
-        beq @shadow             ; up in the sky: only the shadow shows
+        beq @shadow             ; gliding in: only the shadow shows
         lda v_x
         ldx v_x+1
         jsr sprite_x
@@ -1317,7 +1409,13 @@ update_sprites:
         sta SPRPTR+5
         lda s_x
         ldx s_x+1
-        jsr sprite_x
+        ldy vhigh
+        beq @sx
+        sec
+        sbc #12
+        bcs @sx
+        dex
+@sx:    jsr sprite_x
         sta SPR0_X+10
         bcc @sy
         lda msb
@@ -1326,7 +1424,11 @@ update_sprites:
 @sy:    lda s_y
         clc
         adc #50
-        sta SPR0_Y+10
+        ldy vhigh
+        beq @sy2
+        sec
+        sbc #3
+@sy2:   sta SPR0_Y+10
         lda ena
         ora #SHADOW_BIT
         sta ena
@@ -2214,17 +2316,26 @@ row_hi:
         .endrepeat
 
 ; The light, by step: night, pre-dawn, first light, dawn.
-;   sand    $D021: the sand (%00)
-;   mc1     $D022: speckles on the sand, texture of the jungle (%01)
-;   mc2     $D023: the foam (%10)
+;   sand    $D021 of the jungle and the beach: the sand (%00)
+;   mc1     $D022 of the beach: speckles, tracks, flippers (%01)
+;   mc2     $D023 of the beach and the sea: foam, eggs, glints (%10)
+;   leaves  $D022 of the jungle (%01)
+;   flowers $D023 of the jungle (%10)
+;   water   $D021 of the sea (%00)
+;   waves   $D022 of the sea (%01)
 ;   jungle  colour RAM of the jungle (%11), colours 0-7 only
-;   sea     colour RAM of the sea (%11), colours 0-7 only: the light blue of
-;           the drafts (14) does not fit there, so dawn has a cyan sea
-pal_sand:   .byte 11, 11, 12, 12    ; dark grey, dark grey, grey, grey
-pal_mc1:    .byte  0, 12, 11, 11    ; black, grey, dark grey, dark grey
-pal_mc2:    .byte 14, 14, 15,  1    ; light blue, light blue, light grey, white
-pal_jungle: .byte  0,  0,  5,  5    ; black, black, green, green
-pal_sea:    .byte  6,  6,  6,  3    ; blue, blue, blue, cyan
+;   shallow colour RAM of the shore (%11), colours 0-7 only: the water
+;   sea     colour RAM of the sea (%11), colours 0-7 only: darker patches
+pal_sand:   .byte 12, 12, 15, 15    ; grey, grey, light grey, light grey
+pal_mc1:    .byte 11, 11, 12, 12    ; dark grey, dark grey, grey, grey
+pal_mc2:    .byte 15, 15,  1,  1    ; light grey, light grey, white, white
+pal_leaves: .byte  9,  9, 13, 13    ; brown, brown, light green, light green
+pal_flowers: .byte 10, 10, 7,  7    ; pink, pink, yellow, yellow
+pal_water:  .byte  6,  6,  3,  3    ; blue, blue, cyan, cyan
+pal_waves:  .byte 14, 14, 14, 14    ; light blue
+pal_jungle: .byte  5,  5,  5,  5    ; green
+pal_shallow: .byte 6,  6,  3,  3    ; colour RAM of the shore: like the water
+pal_sea:    .byte  6,  6,  6,  6    ; colour RAM of the sea: deeper patches
 
 ; lowercase here: with -t c64 the strings go through PETSCII first, and
 ; scrcode then turns lowercase into the uppercase letters of the screen
@@ -2289,8 +2400,15 @@ step:       .res 1              ; the light: 0 night ... 3 dawn
 step_shown: .res 1              ; the step whose colours are on the screen
 clock:      .res 2              ; frames into the light step
 sand_col:   .res 1              ; $D021 below the status line
+jungle_mc1: .res 1              ; the colours of the bands, for the interrupts
+jungle_mc2: .res 1
+beach_mc1:  .res 1
+beach_mc2:  .res 1
+water_col:  .res 1
+water_mc1:  .res 1
 col_jungle: .res 1
 col_sea:    .res 1
+col_shallow: .res 1
 seed:       .res 1
 base:       .res 1
 mask:       .res 1
@@ -2337,6 +2455,7 @@ fprev:      .res 1              ; fire was down at the last frame
 msb:        .res 1              ; update_sprites: $D010 ...
 ena:        .res 1              ; ... and $D015
 pinch_timer: .res 1             ; frames of half speed
+vhigh:      .res 1              ; 1: the vulture is far up, its shadow big
 ox:         .res 2              ; obj_near: the other sprite's world x ...
 oy:         .res 1              ; ... and y
 

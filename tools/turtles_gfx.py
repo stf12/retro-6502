@@ -4,11 +4,14 @@
     make turtles-gfx
     python3 tools/turtles_gfx.py [-o apps/turtles/gfx.s]
 
-Characters are multicolour: 4 pixels per row, 2 bits each.
-    .  %00  background ($D021): the sand
-    1  %01  $D022: sand speckles, jungle texture
-    2  %10  $D023: foam
-    3  %11  colour RAM of the cell (colours 0-7 only): jungle, sea
+Characters are multicolour: 4 pixels per row, 2 bits each. The screen has
+three bands, each with its own $D021-$D023 (raster interrupts change them):
+              jungle            beach                   sea
+    .  %00    the sand          the sand                the water
+    1  %01    leaves            speckles, tracks        waves
+    2  %10    flowers           foam, eggs              glints
+    3  %11    colour RAM of the cell (colours 0-7): the jungle, the shells,
+              the shallow water
 
 Kim is two sprites: a multicolour body and a hires overlay on top of it.
     .  transparent
@@ -36,21 +39,23 @@ SAND = [
 ]
 
 JUNGLE = [
-    ["3313", "3333", "1333", "3331", "3133", "3333", "3313", "1333"],
-    ["3333", "3133", "3331", "1333", "3333", "3313", "1333", "3331"],
-    ["3133", "3333", "3313", "3333", "1331", "3333", "3133", "3333"],
-    ["3333", "1333", "3333", "3313", "3333", "3133", "3331", "1333"],
+    ["3313", "3323", "1333", "3331", "3133", "3333", "3313", "1333"],
+    ["3333", "3133", "3331", "1333", "3332", "3313", "1333", "3331"],
+    ["3133", "3333", "2313", "3333", "1331", "3333", "3133", "3233"],
+    ["3333", "1333", "3333", "3313", "3333", "3123", "3331", "1333"],
 ]
 
 # the bottom of the jungle, ragged over the sand
+# (their last row must stay empty: the beach's colours start there)
 EDGE = [
-    ["3333", "3133", "3333", "1331", ".33.", "..3.", "....", "...."],
+    ["3333", "3123", "3333", "1331", ".33.", "..3.", "....", "...."],
     ["3313", "3333", "3331", "33..", "3...", "1...", "....", "...."],
-    ["3333", "1333", ".333", "..31", "...3", "....", "....", "...."],
-    ["3333", "3331", "3333", "3333", "1333", ".33.", "..1.", "...."],
+    ["3333", "1333", ".323", "..31", "...3", "....", "....", "...."],
+    ["3233", "3331", "3333", "3333", "1333", ".33.", "..1.", "...."],
 ]
 
-# the shore: sand, a line of foam, the sea
+# the shore: sand, a line of foam, the shallow water (beach band; their
+# last row must have no . or 1: the sea's colours start there)
 FOAM = [
     ["....", "...1", "....", "2..2", "2222", "3223", "3333", "3323"],
     ["....", "....", "1...", "..22", "2222", "2233", "3333", "3333"],
@@ -58,11 +63,12 @@ FOAM = [
     ["....", "....", "...2", "2222", "2223", "3333", "3233", "3333"],
 ]
 
+# the sea band: water, waves, glints, darker patches
 SEA = [
-    ["3333", "3333", "3323", "3333", "3333", "2333", "3333", "3333"],
-    ["3333", "3332", "3333", "3333", "3333", "3333", "3233", "3333"],
-    ["3333", "3333", "3333", "3333", "3333", "3333", "3333", "3333"],
-    ["3333", "3223", "2333", "3333", "3333", "3333", "3333", "3333"],
+    ["....", "..11", "....", "....", "11..", "....", "..2.", "...."],
+    ["....", "....", "11..", "....", "...1", "....", "....", "2..."],
+    ["....", ".33.", "3333", ".33.", "....", "..11", "....", "...."],
+    ["..11", "....", "....", "1...", "....", "..2.", "....", "...."],
 ]
 
 # the tracks of the flippers, left behind on the sand
@@ -396,41 +402,43 @@ CRAB_BITS = {".": 0, "s": 1, "o": 2, "h": 3}
 
 
 # --- the vulture -------------------------------------------------------------------
-# One multicolour sprite: black (h, $D026), the tips of the feathers in its
-# own colour (k, dark grey), the bare head in $D025 (s, light red). Frames:
-# flying 0 and 1 (wings up and down, seen from above), eating 0 and 1 (on the
-# ground, head up and down). Its shadow is a hires sprite of its own (#).
+# One multicolour sprite: brown feathers in its own colour (k), black
+# outlines (h, $D026), the bare head in $D025 (s, light red). Frames: flying
+# 0 and 1 (wings up and down, seen from above), eating 0 and 1 (on the ground,
+# head up and down), far 0 and 1 (small, high in the sky). Its shadow is a
+# hires sprite of its own (#), every other pixel: it looks see-through; high
+# in the sky the game shows it twice as big.
 
 VULT_FLY = [
     [".....ss.....",
-     ".....hh.....",
+     ".....sh.....",
      "hh...hh...hh",
-     "hhh.hhhh.hhh",
-     ".hhhhhhhhhh.",
-     "..kkhhhhkk..",
-     "...k.hh.k...",
-     ".....hh.....",
+     "hkh.hkkh.hkh",
+     ".hkkkkkkkkh.",
+     "..hkkkkkkh..",
+     "...h.kk.h...",
+     ".....kk.....",
      "....h..h...."],
     [".....ss.....",
+     ".....sh.....",
      ".....hh.....",
-     ".....hh.....",
-     "...hhhhhh...",
-     "hhhhhhhhhhhh",
-     "kk.hhhhhh.kk",
-     "....khhk....",
-     ".....hh.....",
+     "...hkkkkh...",
+     "hhhkkkkkkhhh",
+     "hkkkkkkkkkkh",
+     ".hh.hkkh.hh.",
+     ".....kk.....",
      "....h..h...."],
 ]
 VULT_EAT = [
     ["...ss.......",
      "..sss.......",
      "..s.hh......",
-     "....hhhh....",
-     "...hhhhhh...",
-     "..hhhhhhhh..",
-     "..hhkhhkhhh.",
-     "..hhhkkhhhh.",
-     "...hhhhhhh..",
+     "....hkkh....",
+     "...hkkkkh...",
+     "..hkkkkkkh..",
+     "..hkkhkkhkh.",
+     "..hkkkhhkkh.",
+     "...hkkkkkh..",
      "....hhhhh...",
      "....s..s....",
      "...ss..ss..."],
@@ -438,14 +446,31 @@ VULT_EAT = [
      "............",
      "............",
      "....hhhh....",
-     "...hhhhhh...",
-     "..hhhhhhhh..",
-     ".hhhkhhkhhh.",
-     "shhhhkkhhhh.",
-     "ss.hhhhhhh..",
+     "...hkkkkh...",
+     "..hkkkkkkh..",
+     ".hkkkhkkhkh.",
+     "shkkkkhhkkh.",
+     "ss.hkkkkkh..",
      "s...hhhhh...",
      "....s..s....",
      "...ss..ss..."],
+]
+# far away, high in the sky: small, wings up and down
+VULT_FAR = [
+    ["............",
+     "............",
+     "............",
+     "...h....h...",
+     "....hkkh....",
+     ".....hh.....",
+     "............"],
+    ["............",
+     "............",
+     "............",
+     "............",
+     "...hhkkhh...",
+     ".....hh.....",
+     "............"],
 ]
 VULT_BITS = {".": 0, "s": 1, "k": 2, "h": 3}
 SHADOW = [
@@ -460,13 +485,14 @@ SHADOW = [
 
 
 def vulture_frames():
-    return [f + ["." * 12] * (21 - len(f)) for f in VULT_FLY + VULT_EAT]
+    return [f + ["." * 12] * (21 - len(f)) for f in VULT_FLY + VULT_EAT + VULT_FAR]
 
 
 def shadow_bytes():
     rows = SHADOW + ["." * 24] * (21 - len(SHADOW))
     out = []
-    for r in rows:
+    for y, r in enumerate(rows):
+        r = "".join(c if (x + y) % 2 == 0 else "." for x, c in enumerate(r))
         v = int(r.replace("#", "1").replace(".", "0"), 2)
         out += [(v >> 16) & 255, (v >> 8) & 255, v & 255]
     return out + [0]
@@ -552,10 +578,10 @@ def main():
     lines.append("NKIMFRAMES  = %d          ; body frames; the overlays follow" % nframes)
     lines.append("FR_CRAB     = %d          ; the crab's frames: walking 0, 1, carrying 0, 1"
                  % (2 * nframes))
-    lines.append("FR_VULT     = %d          ; the vulture: flying 0, 1, eating 0, 1"
+    lines.append("FR_VULT     = %d          ; the vulture: flying 0, 1, eating 0, 1, far 0, 1"
                  % (2 * nframes + 4))
-    lines.append("FR_SHADOW   = %d          ; its shadow (hires)" % (2 * nframes + 8))
-    lines.append("NFRAMES     = %d" % (2 * nframes + 9))
+    lines.append("FR_SHADOW   = %d          ; its shadow (hires)" % (2 * nframes + 10))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 11))
     lines.append("")
 
     lines.append("our_chars:")
@@ -600,7 +626,7 @@ def main():
             lines.append(hexrow(bs[k:k + 16]))
     for i, rows in enumerate(vulture_frames()):
         bs = sprite_bytes(rows, False, VULT_BITS)
-        lines.append("        ; vulture %s %d" % ("eating" if i >= 2 else "flying", i % 2))
+        lines.append("        ; vulture %s %d" % (["flying", "eating", "far"][i // 2], i % 2))
         for k in range(0, 64, 16):
             lines.append(hexrow(bs[k:k + 16]))
     bs = shadow_bytes()
@@ -611,7 +637,7 @@ def main():
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 9))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 11))
     assert code <= 256, "too many characters"
 
 

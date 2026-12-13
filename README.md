@@ -329,7 +329,9 @@ lives, lost with a nest, nights one harder than the other, score, game over),
 Kim redrawn (step 5: a face, 4 walking frames, a swinging ponytail, waving
 arms; the VIC-II moves to bank 1 to make room for the frames), the vulture
 (step 6: from first light its shadow glides to a nest, then it dives and
-eats the eggs until Kim shoos it away).
+eats the eggs until Kim shoos it away), brighter (step 7: three bands of
+colours for the jungle, the beach and the sea, a lighter palette, a brown
+vulture with a see-through shadow).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
