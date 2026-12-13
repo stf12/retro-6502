@@ -81,17 +81,18 @@ TRAIL = [
 CHAR_GROUPS = [("SAND", SAND), ("JUNGLE", JUNGLE), ("EDGE", EDGE),
                ("FOAM", FOAM), ("SEA", SEA), ("TRAIL", TRAIL)]
 
-# a hires character for the status line: a turtle, one per life
+# a hires character for the status line: a smiling turtle's face, one per
+# life
 #   #  the colour of the cell (colour RAM, below 8: hires)
 ICON = [
-    "...##...",
-    "#.####.#",
-    ".######.",
     "..####..",
     ".######.",
+    "##.##.##",
+    "########",
     "#.####.#",
-    "...##...",
-    "........",
+    "##....##",
+    ".######.",
+    "..####..",
 ]
 
 # the light step in the status line: two hires characters side by side

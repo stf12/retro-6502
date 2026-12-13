@@ -27,7 +27,8 @@ tuned by playing.
 
 ## 1.1 Kim
 
-- Kim cannot die. A crab's pinch slows her down for about 1 s; the jaguar
+- Kim cannot die. A crab's pinch slows her down for about 2 s; a vulture's
+  peck for 3 s, with a sore arm that cannot shoo; the jaguar
   knocks her down for about 3 s, and the nests are left alone meanwhile.
 - She does not hurt the animals, she shoos them away: fire is a short-range
   shoo (a stick, clapping hands), a second action throws a pebble.
@@ -195,7 +196,7 @@ right cut at any column: no shapes wider than a pixel or two.
 ## 3.2 The status line
 
 The status line shows the eggs (× 10: a nest of 6 shows as 60), the nests,
-the turtles left (a hires character of ours, green), the radar and the
+the turtles left (a smiling turtle face, a hires character of ours, green), the radar and the
 light step (two hires characters: the moon in white, the setting moon in
 cyan, the rising sun and the sun in yellow). It uses the ROM's letters, copied into our charset with
 the beach characters. The strings are written in lowercase in the source:
@@ -397,6 +398,17 @@ position). Diving, one shoo sends it away. On the nest it takes two
 watch the shadow and be at the nest before the bird lands. The
 shadow is only a warning: shooing it does nothing, but Kim can run to the
 nest and be there when the bird lands.
+
+But not in front of it. Eating, the vulture faces left: if Kim comes
+within 26 pixels on that side (`check_peck`: her x + 8 below its x, and 14
+pixels up or down), it pecks her. For 3 s (`PECK_FRAMES`) she walks at half
+speed and her arm hurts: no shooing (`arm_timer`). From behind, from above
+or from below she shoos it as before.
+
+Nor right under it: if it lands within 24 pixels of her (`land_push`),
+whether she missed it in its dive or did not try, it pushes her 16 pixels
+away from it, 2 pixels a frame (`push_kim`), and she walks at half speed
+for 1.5 s.
 
 ## 3.11 The game
 

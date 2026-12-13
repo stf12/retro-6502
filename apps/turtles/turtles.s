@@ -269,7 +269,14 @@ SHOO_REACH = 20                 ; pixels between Kim and a crab or the vulture,
                                 ; in x and in y
 PINCH_X = 10                    ; a crab this close to Kim's feet pinches
 PINCH_Y = 8
-PINCH_FRAMES = 50               ; 1 s at half speed
+PINCH_FRAMES = 100              ; 2 s at half speed
+PECK_X = 26                     ; Kim this close in front of an eating
+PECK_Y = 14                     ; vulture (on its left): it pecks her
+PECK_FRAMES = 150               ; 3 s at half speed, and no shooing
+LAND_X = 24                     ; the vulture lands this close to Kim: it
+LAND_Y = 20                     ; pushes her away
+LAND_FRAMES = 75                ; 1.5 s at half speed
+PUSH_FRAMES = 8                 ; 2 pixels a frame: 16 pixels
 
 ; the vulture (one at a time)
 V_NONE  = 0                     ; up in the sky
@@ -521,6 +528,8 @@ start_night:
         sta spawned
         sta shoo_timer
         sta pinch_timer
+        sta arm_timer
+        sta push_timer
         ldx #NTURTLES-1
 @nt:    sta t_state,x           ; (T_NONE = 0)
         dex
@@ -1263,6 +1272,8 @@ irq:
         bne @next               ; be shown before line 58 (irq_hud's fine
         lda fire_edge           ; scroll belongs to it)
         beq @nf
+        lda arm_timer           ; pecked: her arm hurts, no shooing
+        bne @nf
         jsr shoo
 @nf:    jsr move_kim
         jsr camera
@@ -1827,7 +1838,11 @@ move_kim:
         lda shoo_timer
         beq @ns
         dec shoo_timer
-@ns:    lda joy
+@ns:    lda push_timer          ; pushed by the vulture: 2 pixels a frame
+        beq @np
+        dec push_timer
+        jsr push_kim
+@np:    lda joy
         and #$0F
         sta dirs
         bne @walk
@@ -1909,6 +1924,44 @@ move_kim:
         ldx #F_DOWN
 @face:  stx facing
         inc walk                ; a step every 8 frames
+        rts
+
+; Kim pushed 2 pixels left (push_dir 0) or right, inside the beach.
+push_kim:
+        lda push_dir
+        bne @right
+        lda kim_x
+        sec
+        sbc #2
+        tax
+        lda kim_x+1
+        sbc #0
+        bcs @setl
+        lda #0                  ; the left edge
+        tax
+@setl:  stx kim_x
+        sta kim_x+1
+        rts
+@right: lda kim_x
+        clc
+        adc #2
+        sta tmp
+        lda kim_x+1
+        adc #0
+        sta tmp+1
+        lda x_max               ; no further than x_max
+        cmp tmp
+        lda x_max+1
+        sbc tmp+1
+        bcs @setr
+        lda x_max
+        sta tmp
+        lda x_max+1
+        sta tmp+1
+@setr:  lda tmp
+        sta kim_x
+        lda tmp+1
+        sta kim_x+1
         rts
 
 ; C = 1 if Kim's move must be taken back: her feet are now on a shell, and
@@ -3073,11 +3126,17 @@ shoo:
 ; A crab at Kim's feet pinches her: half speed for PINCH_FRAMES, and no
 ; other pinch meanwhile.
 check_pinch:
-        lda pinch_timer
+        lda arm_timer
+        beq @arm
+        dec arm_timer
+@arm:   lda pinch_timer
         beq @check
         dec pinch_timer
         rts
-@check: lda #PINCH_X
+@check: jsr check_peck
+        bcc @crabs
+        rts
+@crabs: lda #PINCH_X
         sta reach_x
         lda #PINCH_Y
         sta reach_y
@@ -3098,6 +3157,81 @@ check_pinch:
 @next:  dex
         bpl @c
         rts
+
+; An eating vulture pecks Kim if she comes in front of it, from its left
+; (it faces left): half speed and no shooing for PECK_FRAMES. C = 1 if so.
+check_peck:
+        lda v_state
+        cmp #V_EAT
+        bne @no
+        lda v_x
+        sta ox
+        lda v_x+1
+        sta ox+1
+        lda v_y
+        sta oy
+        lda #PECK_X
+        sta reach_x
+        lda #PECK_Y
+        sta reach_y
+        lda #3
+        sta dy_off
+        jsr obj_near
+        bcc @no
+        lda kim_x               ; in front: kim_x + 8 < v_x (from above or
+        clc                     ; below, she may still shoo it)
+        adc #8
+        sta tmp
+        lda kim_x+1
+        adc #0
+        sta tmp+1
+        lda tmp
+        cmp v_x
+        lda tmp+1
+        sbc v_x+1
+        bcs @no
+        lda #SFX_CAW
+        jsr sound_fx
+        lda #PECK_FRAMES
+        sta pinch_timer
+        sta arm_timer
+        sec
+        rts
+@no:    clc
+        rts
+
+; The vulture has landed: if Kim is close (she did not shoo it in its dive,
+; or missed it), it pushes her away (PUSH_FRAMES in move_kim) and slows her
+; down.
+land_push:
+        lda v_x
+        sta ox
+        lda v_x+1
+        sta ox+1
+        lda v_y
+        sta oy
+        lda #LAND_X
+        sta reach_x
+        lda #LAND_Y
+        sta reach_y
+        lda #3
+        sta dy_off
+        jsr obj_near
+        bcc @no
+        lda kim_x               ; away from it: left if she is on its left
+        cmp v_x
+        lda kim_x+1
+        sbc v_x+1
+        lda #0
+        rol
+        sta push_dir            ; 0 left, 1 right
+        lda #PUSH_FRAMES
+        sta push_timer
+        lda #LAND_FRAMES
+        sta pinch_timer
+        lda #SFX_PINCH
+        jsr sound_fx
+@no:    rts
 
 ; C = 1 if crab X is within reach_x of Kim in x and within reach_y in y,
 ; comparing kim_y + dy_off with the crab's y.
@@ -3353,6 +3487,7 @@ update_vulture:
         sta v_state
         lda #EAT_FRAMES
         sta v_timer
+        jmp land_push
 @r3:    rts
 @eat:   ldy v_nest
         lda n_eggs,y
@@ -3665,6 +3800,9 @@ fprev:      .res 1              ; fire was down at the last frame
 msb:        .res 1              ; update_sprites: $D010 ...
 ena:        .res 1              ; ... and $D015
 pinch_timer: .res 1             ; frames of half speed
+arm_timer:  .res 1              ; frames without shooing: pecked
+push_timer: .res 1              ; frames of being pushed by the vulture
+push_dir:   .res 1              ; 0 left, 1 right
 song_req:   .res 1              ; a song for the interrupt to start, $FF none
 cur_song:   .res 1              ; the song playing (or to play again after M)
 mprev:      .res 1              ; M was down at the last frame
