@@ -48,6 +48,6 @@ turtles-music:
 turtles-voice: $(PY)
 	@mkdir -p build
 	$(PY) tools/turtles_voice.py apps/turtles/kim_voice.m4a -o apps/turtles/voice.s \
-		--wav build/voice.wav
+		--wav build/voice.wav --svg docs/images/turtles-voice.svg
 
 .PHONY: turtles turtles-run turtles-gfx turtles-profile turtles-music turtles-voice

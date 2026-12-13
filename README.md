@@ -358,7 +358,8 @@ Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
 switches the music off and on; `N` jumps to the next light step;
 `run/stop` goes back to BASIC.
 
-The design of the game and how it works: [docs/turtles.md](docs/turtles.md).
+The design of the game and how it works: [docs/turtles.md](docs/turtles.md). Its music, effects and Kim's
+voice: [docs/turtles-sound.md](docs/turtles-sound.md).
 
 ## Apple I version
 
