@@ -115,7 +115,9 @@ vultures at dawn (they fly by day).
   waves. A lighter palette: the night is grey, not dark grey, and dawn is
   light grey. The vulture is brown, with a see-through shadow: high in the
   sky the bird is small and far, its shadow big; as it comes down the bird
-  grows and the shadow shrinks.
+  grows and the shadow shrinks. Also harder: the shoo reaches 20 pixels
+  instead of 24, and a vulture on the nest needs two shoos (at the first it
+  hops off and comes back); one is still enough while it dives.
 
 Controls:
 
@@ -292,7 +294,7 @@ all multicolour sprites share them.
 | `C_CARRY` | 1 pixel every 2 frames, down to the foam: the egg is lost | `C_NONE` |
 | `C_FLEE` | shooed: 2 pixels a frame down to the foam | `C_NONE` |
 
-Kim's shoo reaches 24 pixels in x and in y, from her middle to the crab's.
+Kim's shoo reaches 20 pixels in x and in y, from her middle to the crab's.
 A shooed crab that carries an egg gives it back: the nest is redrawn, on
 the screen and in the map, with one egg more.
 
@@ -314,11 +316,15 @@ gone.
 |---|---|---|
 | `V_SHADOW` | only the shadow, 1 pixel a frame from 96 pixels away to the nest | `V_DIVE` |
 | `V_DIVE` | the bird comes down 64 pixels onto the nest, over its shadow | `V_EAT` |
-| `V_EAT` | an egg every 75 frames, until the nest is empty | `V_FLEE` |
+| `V_EAT` | an egg every 75 frames, until the nest is empty | `V_FLEE`; shooed the first time, `V_HOP` |
+| `V_HOP` | 12 pixels up off the nest, a pause, back down (60 frames) | `V_EAT`, with a full 75 frames to the next egg |
 | `V_FLEE` | 2 pixels up and 1 right a frame, out of sight | `V_NONE`: 6 s, then the next |
 
-Shooing reaches the vulture while it dives or eats, with the same 24 pixels
-as for the crabs (`obj_near` compares Kim with any sprite's position). The
+Shooing reaches the vulture while it dives, eats or hops, with the same 20
+pixels as for the crabs (`obj_near` compares Kim with any sprite's
+position). Diving, one shoo sends it away. On the nest it takes two
+(`v_hits`): at the first it only hops off and comes back. So it pays to
+watch the shadow and be at the nest before the bird lands. The
 shadow is only a warning: shooing it does nothing, but Kim can run to the
 nest and be there when the bird lands.
 

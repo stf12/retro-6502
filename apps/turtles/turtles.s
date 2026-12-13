@@ -29,8 +29,9 @@
 ; there is room for all the frames.
 ; Step 6: the vulture. From first light, one at a time: its shadow (sprite
 ; 5) glides over the sand to a nest, then the vulture (sprite 4) dives on it,
-; lands and eats an egg every 1.5 s. Shooed while diving or eating, it flies
-; away. The eggs it eats are gone; a nest it empties costs a turtle.
+; lands and eats an egg every 1.5 s. Shooed while diving, it flies away; on
+; the nest it takes two shoos: at the first it hops off and comes back. The
+; eggs it eats are gone; a nest it empties costs a turtle.
 ; Step 7: brighter. The screen has three bands of colours: raster interrupts
 ; change $D021-$D023 between the jungle (leaves and flowers), the beach and
 ; the sea (water with waves). The palette is lighter. The vulture is brown,
@@ -220,7 +221,8 @@ CRAB_Y0 = 154                   ; it comes out of the foam
 CRAB_GONE_Y = 158               ; ... and goes back into it
 CRAB_LAST_STEP = 2              ; crabs come up to first light
 SHOO_FRAMES = 12                ; Kim's arms stay up
-SHOO_REACH = 24                 ; pixels between Kim and a crab, in x and y
+SHOO_REACH = 20                 ; pixels between Kim and a crab or the vulture,
+                                ; in x and in y
 PINCH_X = 10                    ; a crab this close to Kim's feet pinches
 PINCH_Y = 8
 PINCH_FRAMES = 50               ; 1 s at half speed
@@ -231,6 +233,9 @@ V_SHADOW = 1                    ; its shadow glides to a nest
 V_DIVE  = 2                     ; it dives on the nest
 V_EAT   = 3                     ; on the nest, eating
 V_FLEE  = 4                     ; flying away
+V_HOP   = 5                     ; shooed once on the nest: hops off, comes back
+HOP_FRAMES = 60                 ; the hop: 12 frames up, a pause, 12 down
+HOP_UP  = 12                    ; pixels
 VULT_FIRST_STEP = 2             ; from first light
 VULT_FRAMES = 300               ; 6 s between two vultures
 VULT_SHADOW_FROM = 96           ; the shadow starts this far from the nest
@@ -1934,10 +1939,12 @@ shoo:
         sta c_state,x
 @next:  dex
         bpl @c
-        lda v_state             ; the vulture, diving or eating
+        lda v_state             ; the vulture: diving, eating or hopping
         cmp #V_DIVE
         beq @v
         cmp #V_EAT
+        beq @v
+        cmp #V_HOP
         bne @done
 @v:     lda v_x
         sta ox
@@ -1949,7 +1956,18 @@ shoo:
         sta dy_off
         jsr obj_near
         bcc @done
-        lda #V_FLEE
+        lda v_state             ; on the nest for the first time: it only
+        cmp #V_EAT              ; hops off; diving, or the second time: it
+        bne @away               ; flies away
+        lda v_hits
+        bne @away
+        inc v_hits
+        lda #V_HOP
+        sta v_state
+        lda #HOP_FRAMES
+        sta v_timer
+        rts
+@away:  lda #V_FLEE
         sta v_state
 @done:  rts
 
@@ -2079,8 +2097,9 @@ spawn_vulture:
         lda #>VULT_FRAMES
         sta vult_timer+1
         jsr pick_nest
-        bcc @done
-        sty v_nest
+        bcs @pk
+        rts
+@pk:    sty v_nest
         lda #0                  ; where it lands: x = column * 8 - 4, y = its
         sta v_tx+1              ; feet on the nest's row
         lda n_col,y
@@ -2133,7 +2152,9 @@ spawn_vulture:
         sta s_x
         lda #>X_MAX
         sta s_x+1
-@go:    lda #V_SHADOW
+@go:    lda #0
+        sta v_hits
+        lda #V_SHADOW
         sta v_state
 @done:  rts
 
@@ -2144,12 +2165,32 @@ update_vulture:
         rts
 @on:    inc v_anim
         cmp #V_SHADOW
-        beq @shadow
-        cmp #V_DIVE
-        beq @dive
-        cmp #V_EAT
-        bne @flee
+        bne @nsh
+        jmp @shadow
+@nsh:   cmp #V_DIVE
+        bne @ndv
+        jmp @dive
+@ndv:   cmp #V_EAT
+        bne @nheat
         jmp @eat
+@nheat: cmp #V_HOP
+        bne @flee
+        dec v_timer             ; V_HOP: up HOP_UP pixels, a pause, down
+        lda v_timer
+        beq @back
+        cmp #HOP_FRAMES - HOP_UP
+        bcc @hdown
+        dec v_y
+        rts
+@hdown: cmp #HOP_UP+1
+        bcs @hr
+        inc v_y
+@hr:    rts
+@back:  lda #V_EAT              ; on the nest again: eating from the start
+        sta v_state
+        lda #EAT_FRAMES
+        sta v_timer
+        rts
 @flee:  lda v_y                 ; V_FLEE: up and to the right, out of sight
         sec
         sbc #2
@@ -2470,6 +2511,7 @@ s_y:        .res 1
 v_nest:     .res 1
 v_timer:    .res 1              ; frames to the next egg
 v_anim:     .res 1
+v_hits:     .res 1              ; shoos on the nest: 1 = it has hopped
 vult_timer: .res 2              ; frames to the next vulture
 reach_x:    .res 1              ; crab_near
 reach_y:    .res 1
