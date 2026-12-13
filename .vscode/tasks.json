@@ -232,6 +232,12 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · turtles: measure the performance",
+      "type": "shell",
+      "command": "make turtles-profile",
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",

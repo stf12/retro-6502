@@ -36,6 +36,7 @@
 ; change $D021-$D023 between the jungle (leaves and flowers), the beach and
 ; the sea (water with waves). The palette is lighter. The vulture is brown,
 ; with a see-through shadow; high in the sky it is small and its shadow big.
+; The sand is light grey at night, golden by day, and the sea moves.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
@@ -957,6 +958,7 @@ irq:
         ldx #C_RED
 @b:     stx VIC_BORDER
         jsr read_controls
+        jsr animate_sea
         lda phase
         bne @wait
         lda fire_edge           ; P_PLAY: the game
@@ -1042,6 +1044,43 @@ irq_sea:
         lda #>irq
         sta IRQ_VECTOR+1
         jmp IRQ_EXIT
+
+; The sea moves: every 8 frames its characters turn one pixel to the right
+; (the waves and glints drift), every 16 frames the shore's turn one pixel
+; to the left (the foam slides back), on a frame of its own. Bits that leave
+; one side come back on the other; the characters stay in their place.
+animate_sea:
+        inc sea_tick
+        lda sea_tick
+        and #15
+        beq @go
+        cmp #8
+        beq @go
+        cmp #4                  ; the foam on another frame than the sea
+        beq @shore
+        rts
+@go:    ldx #N_SEA*8 - 1
+@sea:   lda a:CHARSET + CH_SEA*8,x ; right by 2 bits: 1 multicolour pixel
+        lsr
+        bcc @s1
+        ora #$80
+@s1:    lsr
+        bcc @s2
+        ora #$80
+@s2:    sta a:CHARSET + CH_SEA*8,x
+        dex
+        bpl @sea
+        rts
+@shore: ldx #N_FOAM*8 - 1
+@foam:  lda a:CHARSET + CH_FOAM*8,x ; left by 2 bits
+        asl
+        adc #0
+        asl
+        adc #0
+        sta a:CHARSET + CH_FOAM*8,x
+        dex
+        bpl @foam
+@done:  rts
 
 ; --- controls ---------------------------------------------------------------------
 
@@ -2442,9 +2481,9 @@ row_hi:
 ;   jungle  colour RAM of the jungle (%11), colours 0-7 only
 ;   shallow colour RAM of the shore (%11), colours 0-7 only: the water
 ;   sea     colour RAM of the sea (%11), colours 0-7 only: darker patches
-pal_sand:   .byte 12, 12, 15, 15    ; grey, grey, light grey, light grey
-pal_mc1:    .byte 11, 11, 12, 12    ; dark grey, dark grey, grey, grey
-pal_mc2:    .byte 15, 15,  1,  1    ; light grey, light grey, white, white
+pal_sand:   .byte 15, 15,  7,  7    ; light grey (moonlight), golden by day
+pal_mc1:    .byte 12, 12,  8,  8    ; grey, grey, orange, orange
+pal_mc2:    .byte  1,  1,  1,  1    ; white
 pal_leaves: .byte  9,  9, 13, 13    ; brown, brown, light green, light green
 pal_flowers: .byte 10, 10, 7,  7    ; pink, pink, yellow, yellow
 pal_water:  .byte  6,  6,  3,  3    ; blue, blue, cyan, cyan
@@ -2519,6 +2558,7 @@ step:       .res 1              ; the light: 0 night ... 3 dawn
 step_shown: .res 1              ; the step whose colours are on the screen
 clock:      .res 2              ; frames into the light step
 sand_col:   .res 1              ; $D021 below the status line
+sea_tick:   .res 1              ; animate_sea: frames
 jungle_mc1: .res 1              ; the colours of the bands, for the interrupts
 jungle_mc2: .res 1
 beach_mc1:  .res 1

@@ -20,7 +20,8 @@ apps/        programs for more than one machine
 tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
-             memory of Flappy), turtles_gfx.py (graphics of Defend the Turtles)
+             memory of Flappy), turtles_gfx.py and turtles_profile.py (graphics and
+             performance of Defend the Turtles)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -338,6 +339,7 @@ vulture with a see-through shadow).
 | Tasks → *C64 · turtles: build* | `make turtles` | builds `build/turtles.prg` |
 | Tasks → *C64 · turtles: run in VICE* | `make turtles-run` | opens it in VICE |
 | | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
+| Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
 `space` (fire also starts a night and goes on after a message); `N` jumps to

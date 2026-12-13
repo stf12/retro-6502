@@ -1,0 +1,102 @@
+{
+ "frames": 30500,
+ "playing": 30000,
+ "frame_cycles": 19656,
+ "bad_lines": 1000,
+ "kernal_irq": 54,
+ "deadline": 7520,
+ "main": {
+  "mean": 1372,
+  "p99": 2682,
+  "max": 3546
+ },
+ "total": {
+  "mean": 1733,
+  "max": 3907
+ },
+ "mean_by_category": {
+  "game": 160,
+  "colours": 145,
+  "controls": 221,
+  "kim": 204,
+  "sprites": 263,
+  "turtles": 136,
+  "crabs": 175,
+  "vulture": 44,
+  "sea": 168
+ },
+ "worst_by_category": {
+  "game": 163,
+  "colours": 145,
+  "controls": 227,
+  "kim": 917,
+  "sprites": 316,
+  "turtles": 1488,
+  "crabs": 380,
+  "vulture": 27,
+  "sea": 28
+ },
+ "worst_night": 5,
+ "routines": [
+  [
+   "update_sprites",
+   7777431,
+   16.9
+  ],
+  [
+   "animate_sea",
+   5128911,
+   11.2
+  ],
+  [
+   "read_controls",
+   4309529,
+   9.4
+  ],
+  [
+   "irq",
+   4111435,
+   8.9
+  ],
+  [
+   "kim_on_turtle",
+   3353191,
+   7.3
+  ],
+  [
+   "move_kim",
+   2577948,
+   5.6
+  ],
+  [
+   "read_column",
+   2440000,
+   5.3
+  ],
+  [
+   "update_turtles",
+   2183996,
+   4.7
+  ],
+  [
+   "irq_hud",
+   1800186,
+   3.9
+  ],
+  [
+   "check_pinch",
+   1745524,
+   3.8
+  ],
+  [
+   "update_crabs",
+   1334937,
+   2.9
+  ],
+  [
+   "irq_beach",
+   1311500,
+   2.9
+  ]
+ ]
+}

@@ -62,10 +62,10 @@ vultures at dawn (they fly by day).
 
 | Step | Sand | Sea | Jungle | |
 |---|---|---|---|---|
-| Night | grey | blue, light blue waves | green, brown leaves, pink flowers | |
-| Pre-dawn | grey | blue, light blue waves | green, brown leaves, pink flowers | |
-| First light | light grey | cyan, white foam | green, light green leaves, yellow flowers | the first vultures |
-| Dawn | light grey | cyan, white foam | green, light green leaves, yellow flowers | vultures are the main threat |
+| Night | light grey (moonlight), grey tracks | blue, light blue waves | green, brown leaves, pink flowers | |
+| Pre-dawn | light grey, grey tracks | blue, light blue waves | green, brown leaves, pink flowers | |
+| First light | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers | the first vultures |
+| Dawn | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers | vultures are the main threat |
 
 ## 1.5 Later
 
@@ -112,8 +112,9 @@ vultures at dawn (they fly by day).
   are gone for good, and a nest it empties costs a turtle.
 - **Step 7: brighter (this version).** Three bands of colours: the jungle
   with light leaves and flowers, the beach, and the sea with real water and
-  waves. A lighter palette: the night is grey, not dark grey, and dawn is
-  light grey. The vulture is brown, with a see-through shadow: high in the
+  waves that drift. A lighter palette: the sand is light grey at night, in
+  the moonlight, and golden from first light. The vulture is brown, with a
+  see-through shadow: high in the
   sky the bird is small and far, its shadow big; as it comes down the bird
   grows and the shadow shrinks. Also harder: the shoo reaches 20 pixels
   instead of 24, and a vulture on the nest needs two shoos (at the first it
@@ -151,7 +152,7 @@ interrupts change the shared colours between them:
 | `%00`: `$D021` | the sand | the sand | the water |
 | `%01`: `$D022` | leaves | speckles, tracks, flippers, nests | waves |
 | `%10`: `$D023` | flowers | foam, eggs, glints on the shells | glints |
-| `%11`: colour RAM | the jungle (green) | the turtles' shells (red); the shallow water of the shore | darker patches |
+| `%11`: colour RAM | the jungle (green) | the turtles' shells (red); the shallow water of the shore | (unused) |
 
 The colour RAM gives a multicolour cell only the colours 0-7 (bit 3 says
 "multicolour"), so the water itself is `$D021` of the sea band.
@@ -165,6 +166,13 @@ shallow water (`$D021` and `$D022` change, `$D023` stays). The characters'
 art in `tools/turtles_gfx.py` keeps those rows that way. The interrupts
 write the colours first and acknowledge after: the KERNAL's IRQ entry
 already takes about 40 of the line's 63 cycles.
+
+The sea moves: every 8 frames `animate_sea` turns its 4 characters one
+multicolour pixel to the right (the bits that leave one side come back on
+the other), and every 16 frames, on a frame of its own, the shore's
+characters one pixel to the left. Waves and glints drift, the foam slides back. Only 64 bytes of the
+charset change; the screen stays as it is. So the sea's art must look
+right cut at any column: no shapes wider than a pixel or two.
 
 ## 3.2 The status line
 
@@ -366,7 +374,40 @@ The score is the eggs saved, night after night. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 
-## 3.12 World coordinates
+## 3.12 Performance
+
+![Where the 6502's time goes: the mean frame takes 1,516 cycles, the worst 3,691, against 7,520 for the main interrupt to end in and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles and to Kim.](images/turtles-profile.svg)
+
+`make turtles-profile` runs the game in py65, a 6502 emulator in Python
+(`tools/turtles_profile.py`): `start` up to the main loop, then, frame
+after frame, the four raster interrupts as the VIC-II would call them, and
+the main loop until it waits again. The cycles of every instruction of the
+interrupts are added to its routine. An autopilot plays (Kim walks to the
+nearest crab or vulture and shoos it), lives are topped up, and the run
+goes through 5 nights, the last ones with more nests and quicker crabs. The
+summary goes to `docs/images/turtles-profile.json`, the figure above to
+`docs/images/turtles-profile.svg`.
+
+The numbers that matter (5 nights, 30,000 frames of play):
+
+| | Mean | Worst |
+|---|---|---|
+| main interrupt (line 250) | 1,372 | 3,546 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 1,733 (9 %) | 3,907 (21 %) |
+
+A PAL frame has 19,656 cycles, 18,656 without the bad lines. The real limit
+is tighter: the main interrupt starts at line 250 and must end before line
+58 of the next frame, where `irq_hud` must start: 120 lines, 7,520 cycles.
+The worst frame leaves 3,900 of them. It is a frame where several turtles
+move at once (each one erases and draws 9 characters) while Kim slides
+along a shell (`kim_on_turtle` up to three times). The sea and the foam
+turn on different frames, so they never add up.
+
+Scrolling will not fit in there: moving the whole beach by a character
+means writing some 760 characters, 7-8,000 cycles. It will have to be
+spread over several frames, or the game moved to the main loop.
+
+## 3.13 World coordinates
 
 Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
 sprites are placed through a camera: screen x = world x − `cam_x` + 24. On
