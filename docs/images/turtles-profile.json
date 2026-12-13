@@ -5,100 +5,111 @@
  "bad_lines": 1000,
  "kernal_irq": 54,
  "deadline": 7520,
+ "deadline_all": 18656,
+ "first": {
+  "mean": 954,
+  "max": 4364
+ },
  "main": {
-  "mean": 1584,
-  "p99": 3020,
-  "max": 4793
+  "mean": 1972,
+  "p99": 4152,
+  "max": 6299
  },
  "total": {
-  "mean": 1945,
-  "max": 5154
+  "mean": 2353,
+  "max": 6680
  },
  "mean_by_category": {
-  "game": 179,
-  "colours": 145,
-  "controls": 240,
-  "kim": 204,
-  "sprites": 260,
-  "turtles": 139,
-  "crabs": 177,
-  "vulture": 44,
+  "game": 218,
+  "colours": 165,
+  "controls": 239,
+  "kim": 251,
+  "sprites": 355,
+  "turtles": 200,
+  "crabs": 184,
+  "vulture": 45,
   "sea": 168,
-  "sound": 171
+  "sound": 165,
+  "scroll": 146
  },
  "worst_by_category": {
-  "game": 177,
-  "colours": 145,
+  "game": 216,
+  "colours": 165,
   "controls": 233,
-  "kim": 914,
-  "sprites": 317,
-  "turtles": 1470,
-  "crabs": 342,
+  "kim": 981,
+  "sprites": 450,
+  "turtles": 2861,
+  "crabs": 329,
   "vulture": 27,
-  "sea": 28,
-  "sound": 1285
+  "sea": 734,
+  "sound": 77,
+  "scroll": 391
  },
  "worst_night": 5,
+ "main_loop": {
+  "mean": 768,
+  "max": 28994
+ },
  "routines": [
   [
    "update_sprites",
-   7702491,
-   14.7
+   7755924,
+   12.0
+  ],
+  [
+   "irq",
+   5868150,
+   9.1
   ],
   [
    "animate_sea",
    5128911,
-   9.8
+   7.9
   ],
   [
    "read_controls",
-   4889029,
-   9.3
-  ],
-  [
-   "irq",
-   4691235,
-   8.9
+   4846672,
+   7.5
   ],
   [
    "kim_on_turtle",
-   3353758,
+   4168687,
    6.4
   ],
   [
    "move_kim",
-   2575508,
-   4.9
+   3112422,
+   4.8
   ],
   [
-   "read_column",
-   2440000,
+   "sprite_x",
+   3067102,
    4.7
   ],
   [
    "update_turtles",
-   2303059,
-   4.4
+   2704510,
+   4.2
+  ],
+  [
+   "camera",
+   2648122,
+   4.1
+  ],
+  [
+   "read_column",
+   2440000,
+   3.8
   ],
   [
    "irq_hud",
-   1800186,
-   3.4
+   2410186,
+   3.7
   ],
   [
    "check_pinch",
-   1745524,
-   3.3
-  ],
-  [
-   "update_crabs",
-   1360688,
-   2.6
-  ],
-  [
-   "irq_beach",
-   1311500,
-   2.5
+   1771080,
+   2.7
   ]
  ]
 }

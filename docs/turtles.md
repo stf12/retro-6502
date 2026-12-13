@@ -122,12 +122,17 @@ vultures at dawn (they fly by day).
   hops off and comes back); one is still enough while it dives. Kim no
   longer walks over the turtles: she stops at their shells and slides
   around them.
-- **Step 8: music and sound (this version).** A calm night theme in A minor
+- **Step 8: music and sound.** A calm night theme in A minor
   (a marimba under a flute), a calypso in C from first light, and short
   tunes for "get ready", "the sun is up" and "game over". Effects: the
   shoo, an egg taken and an egg given back, a new nest, the vulture's cry
   when its shadow appears, a crab's pinch, a nest lost. `M` switches the
   music off and on.
+- **Step 9: scrolling (this version).** The beach grows with the nights:
+  one screen on the first (40 columns), two on the second (80), three from
+  the third (120). The screen follows Kim, pixel by pixel; turtles, crabs
+  and the vulture go on living out of sight. Next: a radar in the status
+  line, to see them.
 
 Controls:
 
@@ -192,9 +197,11 @@ the screen codes of the uppercase letters. Its background must be black, but the
 `$D021` for the whole screen, so it changes during the frame:
 
 - at raster line 250, below the screen, the interrupt sets `$D021` to black
-  for the top of the next frame, then does the work of the frame;
+  (and `$D016` to no fine scroll) for the top of the next frame, then does
+  the work of the frame;
 - at line 58, the last line of the status line, a second interrupt waits for
-  line 59 and sets `$D021` to the colour of the sand.
+  line 59 and sets `$D021` to the colour of the sand, and `$D016` to the
+  beach's fine scroll: the status line never scrolls.
 
 Line 59 is a *bad line*: the VIC-II stops the CPU to read the characters of
 row 1. The colour is loaded before the wait, so that the store happens in the
@@ -244,17 +251,26 @@ the arms are up (12 frames after the button) they wave every 4 frames.
 
 | Address | | |
 |---|---|---|
-| `$0801`-`$3FFF` | the program | 12.7 KB now: up to `$3A82` |
-| `$4000`-`$43E7` | the screen | VIC-II bank 1 |
-| `$43F8`-`$43FF` | the sprite pointers | |
+| `$0801`-`$3FFF` | the program: code and small tables | 5.6 KB now |
+| `$4000`-`$43E7` | the first screen, its sprite pointers at `$43F8` | VIC-II bank 1 |
+| `$4400`-`$47E7` | the second screen, its sprite pointers at `$47F8` | |
 | `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours | |
 | `$5000`- | the sprite frames (59 now), copied at start | up to `$7FFF`: 192 frames |
-| `$C000`-`$C3E7` | the map of the beach | the CPU only |
+| `$8000`- | HIDATA: graphics and music (7.3 KB), then the variables | copied here at start |
+| `$C000`-`$CC7F` | the map of the beach: 25 rows of 128 columns | the CPU only |
 
 The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
 where the program is, it sees the character ROM at `$1000`-`$1FFF`, so its
 data must avoid that and the program; bank 1 is free. Leaving the game sets
 bank 0 again before handing back to BASIC.
+
+The program would not fit below `$4000` any more with its graphics and its
+music. So the big read-only data is in a segment of its own, `HIDATA`
+(`apps/turtles/turtles.cfg`, the linker's memory map): in the file it comes
+right after the program, and may reach into `$4000`-`$7FFF`; `start` first
+copies it to `$8000`, where it runs, before anything is written into the
+VIC's bank. BASIC's ROM is switched off while the game runs (`$01` = `$36`),
+so that all of `$8000`-`$BFFF` is RAM; the variables follow `HIDATA` there.
 
 ## 3.6 The map
 
@@ -417,7 +433,7 @@ call it.
 
 ## 3.13 Performance
 
-![Where the 6502's time goes: the mean frame takes 1,727 cycles, the worst 4,938, against 7,520 for the main interrupt to end in and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles, to the music (a row with three new notes) and to Kim.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 2,136 cycles, the worst 6,464, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles (all of them drawn on a new screen after a coarse scroll), to Kim and to the sprites.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -425,34 +441,76 @@ after frame, the four raster interrupts as the VIC-II would call them, and
 the main loop until it waits again. The cycles of every instruction of the
 interrupts are added to its routine. An autopilot plays (Kim walks to the
 nearest crab or vulture and shoos it), lives are topped up, and the run
-goes through 5 nights, the last ones with more nests and quicker crabs. The
+goes through 5 nights, the last ones on a beach of three screens. The
 summary goes to `docs/images/turtles-profile.json`, the figure above to
 `docs/images/turtles-profile.svg`.
 
-The numbers that matter (5 nights, 30,000 frames of play):
+The main interrupt (line 250) has two parts. The first, with interrupts
+off, reads the controls, plays the music, moves Kim and the camera, and
+shows a new screen if the camera needs one: all that must be done before
+line 58, where the fine scroll of the new screen is set, 7,520 cycles
+later. Then it switches interrupts on (`cli`) and does the rest (turtles,
+crabs, vulture, clock, sprites): the colour changes at lines 58, 90 and 218
+interrupt it on time, and it only has to end before line 250 comes again.
+`busy` makes sure it is never started twice.
 
-| | Mean | Worst |
+| (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt (line 250) | 1,584 | 4,793 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 1,945 (10 %) | 5,154 (28 %) |
+| main interrupt, first part (to `cli`) | 1,972 | 6,299 |
+| main interrupt, all of it | 1,972 | 6,299 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 2,353 (13 %) | 6,680 (36 %) |
+| main loop (copying a window, colours, counters) | 768 | 28,994 |
 
-A PAL frame has 19,656 cycles, 18,656 without the bad lines. The real limit
-is tighter: the main interrupt starts at line 250 and must end before line
-58 of the next frame, where `irq_hud` must start: 120 lines, 7,520 cycles.
-The worst frame leaves 2,700 of them. It is a frame where several turtles
-move at once (each one erases and draws 9 characters) while Kim slides
-along a shell (`kim_on_turtle` up to three times) and the music plays a row
-with a new note on every voice (`load_voice` and `play_note` three times,
-some 1,300 cycles). The sea and the foam
-turn on different frames, so they never add up.
+A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
+first part leaves 1,167 cycles before line 58; the worst frame, 11,976 of
+the whole frame. The main loop's worst is the start of a night or a light
+step coming with a window to copy: then the next window is ready two frames
+later instead of one, which the camera's asking ahead covers.
 
-Scrolling will not fit in there: moving the whole beach by a character
-means writing some 760 characters, 7-8,000 cycles. It will have to be
-spread over several frames, or the game moved to the main loop.
+The turtles crawl each on a frame of its own (`slot_frame`: frames 0, 2, 4
+and 6 of 8), so that no two of them erase and draw in the same frame; the
+sea and the shore turn on different frames too.
 
-## 3.14 World coordinates
+## 3.14 Scrolling
 
-Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
-sprites are placed through a camera: screen x = world x − `cam_x` + 24. On
-this fixed screen `cam_x` stays 0; scrolling along the beach will move it,
-without touching the game logic.
+Everything has world coordinates: x from 0 to the beach's width in pixels
+(up to 960), y from 0 to 199. The screen is a window on the map, whose left
+edge is the camera, `cam_x`.
+
+| Night | Beach | Lanes for the turtles | |
+|---|---|---|---|
+| 1 | 40 columns | 8 | one screen: no camera, 40 columns, no fine scroll |
+| 2 | 80 columns | 16 | |
+| 3 and after | 120 columns | 24 | |
+
+On a wide beach the screen is in 38 column mode, which hides a column at
+each side, and:
+
+- **the camera** follows Kim: it wants her 140 pixels from the window's
+  left edge, between 0 and `cam_max` (the width less the 305 pixels of the
+  window), and moves towards that up to 2 pixels a frame;
+- **the fine scroll** is `$D016`: the characters move right by 7 - (`cam_x`
+  and 7) pixels; sprites are placed at world x - `cam_x` + 31 (24 of
+  border, 7 of the hidden column);
+- **the coarse scroll**: every 8 pixels the window starts one column of the
+  map further. Copying 40 × 24 characters takes about 15,000 cycles, far
+  too long for the interrupt, so there are two screens in the VIC's bank.
+  The main loop copies the next window into the one not shown
+  (`prepare_back`, asked for by the camera through `want_coarse`); when the
+  camera crosses into that column, the interrupt shows the other screen
+  (`$D018`) and draws the turtles on it (`show_back`). The camera asks
+  ahead, 2 pixels before an edge if Kim walks that way, so that the window
+  is nearly always ready; if it is not, the camera waits at the edge.
+  The colour RAM needs nothing: all the cells of a row have the same
+  colour.
+
+Only the screen shown has the turtles: they move on it, and are drawn again
+on the new one after each coarse scroll. A lasting change of the beach (a
+nest, its eggs, tracks) goes through `put_cell`: the map, the screen shown,
+and the other one if it already holds a window; if the main loop is
+copying it at that moment, `map_dirty` makes it copy it again.
+
+Out of the window, turtles are not drawn (their cells are checked one by
+one: a block may be half in), and crabs, the vulture and its shadow are
+sprites switched off. The status line and the sprite pointers are written
+to both screens.

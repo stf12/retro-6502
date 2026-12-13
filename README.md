@@ -334,7 +334,9 @@ arms; the VIC-II moves to bank 1 to make room for the frames), the vulture
 eats the eggs until Kim shoos it away), brighter (step 7: three bands of
 colours for the jungle, the beach and the sea, a lighter palette, a brown
 vulture with a see-through shadow), music and sound (step 8: a night
-theme, a calypso by day, effects for every event).
+theme, a calypso by day, effects for every event), scrolling (step 9: the
+beach grows with the nights, from one screen to three, and the screen
+follows Kim pixel by pixel).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

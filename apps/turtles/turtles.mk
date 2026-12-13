@@ -10,11 +10,12 @@
 # keyboard matrix.
 
 TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s apps/turtles/sound.s apps/turtles/songs.s
+TURTLES_CFG = apps/turtles/turtles.cfg
 
-build/turtles.prg: $(TURTLES_SRC)
+build/turtles.prg: $(TURTLES_SRC) $(TURTLES_CFG)
 	@mkdir -p build
 	ca65 -t c64 -g -I apps/turtles -l build/turtles.lst -o build/turtles.o $<
-	ld65 -C c64-asm.cfg -u __EXEHDR__ -m build/turtles.map --dbgfile build/turtles.dbg \
+	ld65 -C $(TURTLES_CFG) -u __EXEHDR__ -m build/turtles.map --dbgfile build/turtles.dbg \
 		-Ln build/turtles.lbl -o $@ build/turtles.o c64.lib
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 

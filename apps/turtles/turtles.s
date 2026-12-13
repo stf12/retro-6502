@@ -42,6 +42,12 @@
 ; sun is up" and "game over"; voice 3 gives way to the effects: the shoo, an
 ; egg taken and given back, a new nest, the vulture's cry, a pinch, a nest
 ; lost. M switches the music off and on.
+; Step 9: scrolling. The beach grows with the nights: one screen on the
+; first, two on the second, three from the third. The screen is a window on
+; the map that follows Kim: the VIC-II scrolls it pixel by pixel ($D016, 38
+; columns); every 8 pixels the main loop has copied the next window into a
+; second screen, and the interrupt shows that one instead ($D018). Turtles,
+; crabs and the vulture go on living out of sight.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
@@ -53,7 +59,9 @@
 ; Structure
 ;   - Four raster interrupts per frame replace the KERNAL IRQ. At line 250,
 ;     below the screen, the background turns black for the status line at
-;     the top, then the controls are read, Kim moves and the clock runs.
+;     the top, then the controls are read, Kim and the camera move; then,
+;     with interrupts on again (so that the colour changes below happen on
+;     time), the turtles, the crabs, the vulture, the clock, the sprites.
 ;     At line 58, the last line of the status line, the colours of the
 ;     jungle; at line 90 those of the beach; at line 218 those of the sea.
 ;   - The main loop only redraws the colours when the light step changes,
@@ -66,10 +74,9 @@
 ; as the screen without the turtles: a turtle is erased by copying the map
 ; back over her block. Tracks and nests are written into the map.
 ;
-; Positions are kept in world coordinates (x 0-511, y 0-255) and turned
-; into sprite coordinates through a camera (cam_x), which stays at 0 on
-; this fixed screen: scrolling along the beach can come later without
-; changing the game logic.
+; Positions are kept in world coordinates (x 0-1023, y 0-255) and turned
+; into screen coordinates through the camera (cam_x), the world x of the
+; window's left edge.
 ;
 ; Kim is two sprites. Sprite 1 is the multicolour body: the shirt in its own
 ; colour, skin and shorts in $D025, hair and belt in $D026 (black). Sprite 0,
@@ -81,11 +88,16 @@
         .setcpu "6502"
         .macpack cbm            ; scrcode: ASCII -> screen codes
 
+        .import __HIDATA_LOAD__, __HIDATA_RUN__, __HIDATA_SIZE__
+        .import __RODATA_RUN__, __RODATA_SIZE__
+
 ; --- hardware ---------------------------------------------------------------
 
 SCREEN  = $4000                 ; in the VIC-II's bank 1, see below
+SCREEN2 = $4400                 ; the second screen, for the coarse scroll
 COLORRAM = $D800
 SPRPTR  = SCREEN + $3F8         ; sprite pointers: data address / 64
+SPRPTR2 = SCREEN2 + $3F8        ; (both screens have them)
 
 SPR0_X  = $D000
 SPR0_Y  = $D001
@@ -162,10 +174,12 @@ CIA2_PRA = $DD00                ; bits 0-1: the VIC bank, inverted
 SPRDATA = $5000                 ; the sprite frames, copied here at start
 SPRBASE = (SPRDATA - VIC_BANK) / 64 ; pointer of the first frame
 CHARSET = $4800                 ; our charset: 64 ROM characters, then ours
-MAP     = $C000                 ; the beach without the turtles (1000 bytes;
-                                ; the CPU only: outside the VIC's bank)
+MAP     = $C000                 ; the beach without the turtles: 25 rows of
+                                ; MAPW (3200 bytes; the CPU only)
+MAPW    = 128                   ; the map's row: up to 128 columns
 NROMCHARS = 64
 MEMSETUP = (((SCREEN - VIC_BANK) / $400) << 4) | (((CHARSET - VIC_BANK) / $800) << 1)
+MEMSETUP2 = (((SCREEN2 - VIC_BANK) / $400) << 4) | (((CHARSET - VIC_BANK) / $800) << 1)
 
 ; --- the screen ---------------------------------------------------------------
 
@@ -187,11 +201,12 @@ EGGS_COL = 6                    ; the eggs, 3 digits (x 10)
 NESTS_COL = 18                  ; the nests, 1 digit
 LIVES_COL = 21                  ; the turtles left, up to LIVES_MAX
 
-; Kim's limits, in world coordinates of her top left corner
-X_MAX   = 320 - 24
+; Kim's limits, in world coordinates of her top left corner (x: from 0 to
+; x_max, which depends on the beach)
 Y_MIN   = 30                    ; her head may cover the edge of the jungle
 Y_MAX   = 148                   ; her feet may reach the foam
-KIM_X0  = 148
+CAM_KIM = 140                   ; the camera keeps Kim this far from its left
+WINDOW  = 305                   ; pixels of the beach in the 38 column window
 KIM_Y0  = 90
 
 STEP_FRAMES = 1500              ; 30 s per light step (step 1: to see them)
@@ -200,14 +215,16 @@ NSTEPS  = 4                     ; night, pre-dawn, first light, dawn
 ; turtles
 NTURTLES = 4                    ; on the beach at the same time, at most
 NESTS_MAX = 8                   ; turtles (and nests) in a night, at most
-NLANES  = 8                     ; columns where a turtle can come up
+NLANES  = 24                    ; columns where a turtle can come up: 8 a
+                                ; screen, nlanes of them tonight
 EGGS_NEST = 6
 T_NONE  = 0                     ; in the sea
 T_UP    = 1                     ; crawling up the beach
 T_DIG   = 2
 T_LAY   = 3
 T_DOWN  = 4                     ; back to the sea
-MOVE_FRAMES = 8                 ; 2 pixels every 8 frames: 12.5 pixels/s
+MOVE_FRAMES = 8                 ; 2 pixels every 8 frames: 12.5 pixels/s (each
+                                ; turtle on its own frame of the 8: slot_frame)
 DIG_FRAMES = 150                ; 3 s
 LAY_FRAMES = 200                ; 4 s
 SPAWN_FIRST = 100               ; the first turtle after 2 s ...
@@ -283,6 +300,9 @@ F_SCORE = $F2                   ; the score x 10
         .segment "CODE"
 
 start:
+        lda #$36                ; BASIC's ROM off: RAM at $A000-$BFFF
+        sta CPU_PORT
+        jsr copy_hidata         ; graphics and music to $8000, first of all
         lda #P_FROZEN
         sta phase
         lda #0
@@ -294,6 +314,7 @@ start:
         sta event
         sta advance
         sta border_timer
+        sta busy
         sta v_state             ; no vulture ...
         ldx #NCRABS-1           ; ... and no crab yet for update_sprites
 @nc:    sta c_state,x
@@ -403,7 +424,8 @@ main:
         lda quit
         beq @play
         jmp leave
-@play:  lda hud_dirty
+@play:  jsr prepare_back
+        lda hud_dirty
         beq @light
         lda #0
         sta hud_dirty
@@ -462,8 +484,9 @@ new_game:
         sta night
         ; and on into start_night
 
-; A new night: a clean beach, Kim in the middle, no turtles, no crabs; one
-; nest more than the night before (at most NESTS_MAX) and quicker crabs.
+; A new night: a clean beach, as wide as the night says, Kim in the
+; middle, no turtles, no crabs; one nest more than the night before (at
+; most NESTS_MAX) and quicker crabs.
 ; Then "night n, get ready". The interrupt only moves things in P_PLAY, so
 ; nothing moves until the message is gone.
 start_night:
@@ -501,10 +524,7 @@ start_night:
         sta spawn_timer
         lda #>SPAWN_FIRST
         sta spawn_timer+1
-        lda #<KIM_X0
-        sta kim_x
-        lda #>KIM_X0
-        sta kim_x+1
+        jsr beach_size          ; the beach, Kim in its middle, the camera
         lda #KIM_Y0
         sta kim_y
         lda #F_DOWN
@@ -626,7 +646,13 @@ print_msg:
         sta cptr
         lda row_hi,x
         adc #0
+        sta cptr+1              ; (the screen shown: scr_hi)
+        sec
+        sbc #>SCREEN
+        clc
+        adc scr_hi
         sta ptr+1
+        lda cptr+1
         clc
         adc #>(COLORRAM - SCREEN)
         sta cptr+1
@@ -698,12 +724,12 @@ put_num:
 @s:     lda num
         sec
         sbc pow_lo,y
-        sta tmp
+        sta mtmp
         lda num+1
         sbc pow_hi,y
         bcc @put
         sta num+1
-        lda tmp
+        lda mtmp
         sta num
         inx
         jmp @s
@@ -722,19 +748,26 @@ put_num:
         ora #48
         jmp put_char
 
-; Remove the "get ready" message: the rows from the map, the colours of the
-; sand.
+; Remove the "get ready" message: the rows from the map's window, the
+; colours of the sand.
 clear_msg:
         ldx #MSG_ROW0
-@r:     lda row_lo,x
-        sta ptr
+@r:     lda map_lo,x
+        clc
+        adc front_coarse
         sta src
+        lda map_hi,x
+        adc #0
+        sta src+1
+        lda row_lo,x
+        sta ptr
         sta cptr
         lda row_hi,x
-        sta ptr+1
+        sec
+        sbc #>SCREEN
         clc
-        adc #>(MAP - SCREEN)
-        sta src+1
+        adc scr_hi
+        sta ptr+1
         lda row_hi,x
         clc
         adc #>(COLORRAM - SCREEN)
@@ -766,10 +799,36 @@ leave:
         jsr sound_init          ; silence ...
         lda #0
         sta SID_VOL             ; ... and volume 0
+        lda #$37                ; BASIC's ROM back
+        sta CPU_PORT
         jsr K_IOINIT
         jsr K_RESTOR
         jsr K_CINT
         cli
+        rts
+
+; The HIDATA segment (graphics, music) from where the file loaded it, right
+; after the program, to $8000 where it runs (see turtles.cfg). The two do
+; not overlap: the load image ends below $8000.
+copy_hidata:
+        lda #<__HIDATA_LOAD__
+        sta src
+        lda #>__HIDATA_LOAD__
+        sta src+1
+        lda #<__HIDATA_RUN__
+        sta ptr
+        lda #>__HIDATA_RUN__
+        sta ptr+1
+        ldx #>(__HIDATA_SIZE__ + 255)   ; whole pages: a little more is fine
+        ldy #0
+@copy:  lda (src),y
+        sta (ptr),y
+        iny
+        bne @copy
+        inc src+1
+        inc ptr+1
+        dex
+        bne @copy
         rts
 
 ; Our charset at CHARSET: the first 64 characters of the ROM (uppercase,
@@ -802,40 +861,172 @@ make_charset:
         rts
         .assert NOURCHARS*8 <= $300, error, "make_charset copies 3 pages"
 
-; Fill the screen and the map, row by row, with the characters of each kind
-; of row: every kind has 4 variants, picked at random so that the beach does
-; not look tiled. The random sequence starts from the same seed, so the beach
-; is always the same.
+; Fill the map, row by row, with the characters of each kind of row (its
+; first beach_cols + 1 columns): every kind has 4 variants, picked at random
+; so that the beach does not look tiled. The random sequence starts from the
+; same seed, so the beach is always the same. Then the window on the screen.
 draw_scene:
         lda #1
         sta seed
-        ldx #0
+        ldx #1                  ; (row 0, the status line, is not in the map)
 @row:   ldy row_kind,x
         lda kind_char,y
         sta base
         lda kind_mask,y
         sta mask
-        lda row_lo,x
-        sta ptr
-        lda row_hi,x
-        sta ptr+1
-        clc
-        adc #>(MAP - SCREEN)
-        sta mptr+1
-        lda ptr
+        lda map_lo,x
         sta mptr
-        ldy #39
+        lda map_hi,x
+        sta mptr+1
+        ldy beach_cols
 @col:   jsr rand
         and mask
         clc
         adc base
-        sta (ptr),y
         sta (mptr),y
+        dey
+        cpy #$FF
+        bne @col
+        inx
+        cpx #25
+        bne @row
+        lda scr_hi              ; the window: on the screen shown
+        ldx front_coarse
+        jmp copy_window
+
+; Copy the window of the map from column X onto the screen whose high byte
+; is A: rows 1-24, 40 columns (row 0, the status line, is in both screens).
+; About 15,000 cycles: the main loop does it.
+copy_window:
+        sta cw_hi
+        stx cw_col
+        ldx #1
+@row:   lda map_lo,x
+        clc
+        adc cw_col
+        sta src
+        lda map_hi,x
+        adc #0
+        sta src+1
+        lda row_lo,x
+        sta ptr
+        lda row_hi,x
+        sec
+        sbc #>SCREEN
+        clc
+        adc cw_hi
+        sta ptr+1
+        ldy #39
+@col:   lda (src),y
+        sta (ptr),y
         dey
         bpl @col
         inx
         cpx #25
         bne @row
+        rts
+
+; The width of tonight's beach: 40 columns on the first night, 80 on the
+; second, 120 from the third; and what follows from it: Kim's limit, the
+; lanes, the camera (only when it is wider than the screen: then 38 columns
+; and the fine scroll), Kim in the middle, the camera on her.
+beach_size:
+        ldx night
+        cpx #3
+        bcc @w
+        ldx #3
+@w:     lda widths-1,x
+        sta beach_cols
+        lda lanes-1,x
+        sta nlanes
+        lda lane_masks-1,x
+        sta lane_mask
+        lda #0                  ; the width in pixels: cols * 8
+        sta mtmp+1
+        lda beach_cols
+        asl
+        asl
+        rol mtmp+1
+        asl
+        rol mtmp+1
+        sta mtmp
+        sec                     ; x_max = width - 24
+        sbc #24
+        sta x_max
+        lda mtmp+1
+        sbc #0
+        sta x_max+1
+        lda mtmp                 ; Kim in the middle: width / 2 - 12
+        sta kim_x
+        lda mtmp+1
+        lsr
+        ror kim_x
+        sta kim_x+1
+        lda kim_x
+        sec
+        sbc #12
+        sta kim_x
+        bcs @k
+        dec kim_x+1
+@k:     lda #0
+        sta cam_x
+        sta cam_x+1
+        sta cam_max
+        sta cam_max+1
+        sta xscroll
+        lda #24
+        sta spr_off
+        lda #$18                ; one screen: 40 columns, no scroll
+        sta d016
+        lda beach_cols
+        cmp #41
+        bcc @fixed
+        lda mtmp                 ; wider: cam_max = width - WINDOW
+        sec
+        sbc #<WINDOW
+        sta cam_max
+        lda mtmp+1
+        sbc #>WINDOW
+        sta cam_max+1
+        lda #31                 ; 38 columns: the window starts 7 pixels in
+        sta spr_off
+        lda #$10
+        sta d016
+        jsr camera_target       ; the camera on Kim
+        lda cam_t
+        sta cam_x
+        lda cam_t+1
+        sta cam_x+1
+        lda cam_x
+        and #7
+        eor #7
+        sta xscroll
+@fixed: lda #0                  ; the screen shown: the first, on the camera
+        sta front
+        lda #>SCREEN
+        sta scr_hi
+        lda #MEMSETUP
+        sta VIC_MEMORY
+        jsr cam_coarse
+        sta front_coarse
+        lda #$FF
+        sta back_coarse
+        sta want_coarse
+        lda d016
+        sta VIC_CTRL2
+        rts
+
+; A = cam_x / 8, the first column of the window.
+cam_coarse:
+        lda cam_x+1
+        sta cc_hi
+        lda cam_x
+        lsr cc_hi
+        ror
+        lsr cc_hi
+        ror
+        lsr cc_hi
+        ror
         rts
 
 ; The status line: the labels in yellow, the numbers and the light step in
@@ -844,11 +1035,15 @@ draw_hud:
         ldx #39
 @clr:   lda #C_WHITE
         sta COLORRAM,x
+        lda #32                 ; spaces: the map has no row 0, so nothing
+        sta SCREEN,x            ; else clears it, on either screen
+        sta SCREEN2,x
         dex
         bpl @clr
         ldx #hud_text_end - hud_text - 1
 @t:     lda hud_text,x
-        sta SCREEN+1,x
+        sta SCREEN+1,x          ; the status line is on both screens
+        sta SCREEN2+1,x
         cmp #32
         beq @sp
         cmp #48                 ; letters (codes 1-26) in yellow
@@ -870,20 +1065,25 @@ print_counts:
         bne @ten
 @one:   ora #48
         sta SCREEN+EGGS_COL+1
+        sta SCREEN2+EGGS_COL+1
         txa
         ora #48
         sta SCREEN+EGGS_COL
+        sta SCREEN2+EGGS_COL
         lda #48
         sta SCREEN+EGGS_COL+2
+        sta SCREEN2+EGGS_COL+2
         lda nests
         ora #48
         sta SCREEN+NESTS_COL
+        sta SCREEN2+NESTS_COL
         ldx #0                  ; a green turtle for every life
 @life:  lda #32
         cpx lives
         bcs @sp
         lda #CH_ICON
 @sp:    sta SCREEN+LIVES_COL,x
+        sta SCREEN2+LIVES_COL,x
         lda #C_GREEN
         sta COLORRAM+LIVES_COL,x
         inx
@@ -933,14 +1133,14 @@ set_colours:
         cpy #K_FOAM
         beq @have
         lda col_jungle          ; the jungle and its edge
-@have:  sta tmp
+@have:  sta mtmp
         lda row_lo,x
         sta ptr
         lda row_hi,x
         clc
         adc #>(COLORRAM - SCREEN)
         sta ptr+1
-        lda tmp
+        lda mtmp
         ldy #39
 @col:   sta (ptr),y
         dey
@@ -961,6 +1161,7 @@ set_colours:
         ldy #0
 @name:  lda step_names,x
         sta SCREEN+NAME_COL,y
+        sta SCREEN2+NAME_COL,y
         inx
         iny
         cpy #11
@@ -985,6 +1186,8 @@ irq:
         sta VIC_IRQFLAG         ; acknowledge the raster interrupt
         lda #C_BLACK
         sta VIC_BACKGROUND
+        lda d016                ; the status line does not scroll
+        sta VIC_CTRL2
         ldx #C_BLACK            ; the border: red for a while when a nest is lost
         lda border_timer
         beq @b
@@ -1000,14 +1203,27 @@ irq:
         jsr play_song
 @ns:    jsr sfx_tick
         jsr music_tick
-        jsr animate_sea
-        lda phase
-        bne @wait
-        lda fire_edge           ; P_PLAY: the game
+        lda phase               ; Kim and the camera first: a new screen must
+        bne @next               ; be shown before line 58 (irq_hud's fine
+        lda fire_edge           ; scroll belongs to it)
         beq @nf
         jsr shoo
 @nf:    jsr move_kim
-        jsr tick_clock
+        jsr camera
+@next:  lda #HUD_END_LINE
+        sta VIC_RASTER
+        lda #<irq_hud
+        sta IRQ_VECTOR
+        lda #>irq_hud
+        sta IRQ_VECTOR+1
+        lda busy                ; the rest with interrupts on: the colour
+        bne @exit               ; changes interrupt it on time, however long
+        inc busy                ; it takes (busy: if it still runs from the
+        cli                     ; last frame, not again)
+        jsr animate_sea
+        lda phase
+        bne @wait
+        jsr tick_clock          ; P_PLAY: the game
         jsr spawn_turtle
         jsr update_turtles
         jsr spawn_crab
@@ -1018,13 +1234,9 @@ irq:
         jmp @spr
 @wait:  jsr wait_phase
 @spr:   jsr update_sprites
-        lda #HUD_END_LINE
-        sta VIC_RASTER
-        lda #<irq_hud
-        sta IRQ_VECTOR
-        lda #>irq_hud
-        sta IRQ_VECTOR+1
-        jmp IRQ_EXIT            ; skips the KERNAL keyboard scan
+        sei
+        dec busy
+@exit:  jmp IRQ_EXIT            ; skips the KERNAL keyboard scan
 
 ; Line 58, the last line of the status line: wait for line 59, then the sand.
 ; The colour is loaded before the wait, so that it is written in the first
@@ -1037,11 +1249,16 @@ irq_hud:
         sta VIC_BGCOL1          ; line's hires letters do not use them
         lda jungle_mc2
         sta VIC_BGCOL2
+        lda d016                ; the beach scrolls: from row 1 on
+        ora xscroll
+        sta hud_d016
         ldx #HUD_END_LINE
         lda sand_col
+        ldy hud_d016
 @wait:  cpx VIC_RASTER
         beq @wait
         sta VIC_BACKGROUND
+        sty VIC_CTRL2
         lda #BEACH_LINE
         sta VIC_RASTER
         lda #<irq_beach
@@ -1329,10 +1546,10 @@ move_kim:
         and #$08                ; right
         beq @nr
         lda kim_x
-        cmp #<X_MAX
+        cmp x_max
         bne @ir
         lda kim_x+1
-        cmp #>X_MAX
+        cmp x_max+1
         beq @nr
 @ir:    inc kim_x
         bne @nr
@@ -1415,8 +1632,10 @@ kim_on_turtle:
         clc
         rts
 
-; Frame and position of Kim's two sprites. Screen x = world x - cam_x + 24
-; (the left border), screen y = world y + 50 (the top border).
+; Frames and positions of the sprites. Sprite x = world x - cam_x + spr_off
+; (24, the left border; 31 in 38 columns), sprite y = world y + 50 (the top
+; border). The pointers go to both screens. Sprites out of the window are
+; switched off.
 update_sprites:
         lda shoo_timer          ; shooing: arms low and high, 4 frames each
         beq @walkf
@@ -1449,22 +1668,16 @@ update_sprites:
         clc
         adc #SPRBASE
         sta SPRPTR+1            ; the body
+        sta SPRPTR2+1
         adc #NKIMFRAMES
         sta SPRPTR+0            ; the shoes
+        sta SPRPTR2+0
         lda kim_x
-        sec
-        sbc cam_x
-        sta tmp
-        lda kim_x+1
-        sbc cam_x+1
-        sta tmp+1
-        lda tmp
-        clc
-        adc #24
+        ldx kim_x+1
+        jsr sprite_x            ; (Kim is always in the window)
         sta SPR0_X
         sta SPR1_X
-        lda tmp+1
-        adc #0
+        lda sxh
         beq @lo
         lda #%00000011          ; bit 8 of both sprites
 @lo:    sta msb
@@ -1483,7 +1696,8 @@ update_sprites:
         beq @off
         txa
         asl
-        tay                     ; Y = 2 X: its registers from SPR0_X + 4
+        sta tx2                 ; 2 X: its registers from SPR0_X + 4
+        tay
         lda c_anim,x
         lsr
         lsr
@@ -1499,24 +1713,26 @@ update_sprites:
         clc
         adc #SPRBASE + FR_CRAB
         sta SPRPTR+2,x
+        sta SPRPTR2+2,x
+        stx tx
         lda c_x,x
-        sec
-        sbc cam_x
-        sta tmp
+        pha
         lda c_xh,x
-        sbc cam_x+1
-        sta tmp+1
-        lda tmp
-        clc
-        adc #24
+        tax
+        pla
+        jsr sprite_x
+        ldx tx
+        cpy #0
+        bne @off                ; out of the window
+        ldy tx2
         sta SPR0_X+4,y
-        lda tmp+1
-        adc #0
+        lda sxh
         beq @cy
         lda msb
         ora crab_bit,x
         sta msb
-@cy:    lda c_y,x
+@cy:    ldy tx2
+        lda c_y,x
         clc
         adc #50
         sta SPR0_Y+4,y
@@ -1575,14 +1791,18 @@ update_sprites:
 @vf:    clc
         adc #SPRBASE + FR_VULT
         sta SPRPTR+4
+        sta SPRPTR2+4
         lda v_state
         cmp #V_SHADOW
         beq @shadow             ; gliding in: only the shadow shows
         lda v_x
         ldx v_x+1
         jsr sprite_x
+        cpy #0
+        bne @shadow             ; out of the window
         sta SPR0_X+8
-        bcc @vy
+        lda sxh
+        beq @vy
         lda msb
         ora #VULT_BIT
         sta msb
@@ -1598,6 +1818,7 @@ update_sprites:
         bcs @vdone              ; landed or flying away: no shadow
         lda #SPRBASE + FR_SHADOW
         sta SPRPTR+5
+        sta SPRPTR2+5
         lda s_x
         ldx s_x+1
         ldy vhigh
@@ -1607,8 +1828,11 @@ update_sprites:
         bcs @sx
         dex
 @sx:    jsr sprite_x
+        cpy #0
+        bne @vdone              ; out of the window
         sta SPR0_X+10
-        bcc @sy
+        lda sxh
+        beq @sy
         lda msb
         ora #SHADOW_BIT
         sta msb
@@ -1629,7 +1853,8 @@ update_sprites:
         sta SPR_ENABLE
         rts
 
-; World x in A (low), X (high) -> screen x: A = its low 8 bits, C = bit 8.
+; World x in A (low), X (high) -> sprite x: A = its low 8 bits, sxh = bit
+; 8; Y = 0 if it is in the window (sprite x 0-343), 1 if not.
 sprite_x:
         sec
         sbc cam_x
@@ -1639,13 +1864,186 @@ sprite_x:
         sta tmp+1
         lda tmp
         clc
-        adc #24
-        tax
+        adc spr_off
+        sta tmp
         lda tmp+1
         adc #0
-        lsr                     ; bit 8 -> C
-        txa
+        bmi @out                ; left of the window
+        cmp #2
+        bcs @out
+        sta sxh
+        cmp #1
+        bne @in
+        lda tmp
+        cmp #<344
+        bcs @out
+@in:    lda tmp
+        ldy #0
         rts
+@out:   ldy #1
+        rts
+
+; --- the camera -------------------------------------------------------------------
+
+; cam_t = where the camera should be: Kim CAM_KIM pixels from the window's
+; left edge, between 0 and cam_max.
+camera_target:
+        lda kim_x
+        sec
+        sbc #CAM_KIM
+        sta cam_t
+        lda kim_x+1
+        sbc #0
+        sta cam_t+1
+        bpl @pos
+        lda #0
+        sta cam_t
+        sta cam_t+1
+        rts
+@pos:   lda cam_max             ; more than cam_max: cam_max
+        cmp cam_t
+        lda cam_max+1
+        sbc cam_t+1
+        bcs @ok
+        lda cam_max
+        sta cam_t
+        lda cam_max+1
+        sta cam_t+1
+@ok:    rts
+
+; Every frame of play on a wide beach: the camera moves up to 2 pixels
+; towards its target. Within a column of 8 pixels only the fine scroll
+; changes (xscroll = 7 - cam_x and 7, written by irq_hud); to go into the
+; next column, the other screen must hold that window already (back_coarse):
+; then it is shown and the turtles drawn on it. If it does not yet, the
+; camera waits at the edge of its column and asks the main loop for it
+; (want_coarse). It also asks ahead, when it comes within 2 pixels of an
+; edge with Kim walking that way, so that it seldom has to wait.
+camera:
+        lda d016
+        cmp #$10
+        beq @wide
+        rts                     ; one screen: no camera
+@wide:  jsr camera_target
+        ldx #2                  ; two steps of 1 pixel
+@step:  lda cam_x
+        cmp cam_t
+        bne @move
+        lda cam_x+1
+        cmp cam_t+1
+        beq @fine               ; there
+@move:  lda cam_x
+        sta old_x               ; (to go back if the column is not ready)
+        lda cam_x+1
+        sta old_x+1
+        lda cam_x
+        cmp cam_t
+        lda cam_x+1
+        sbc cam_t+1
+        bcs @left
+        inc cam_x               ; right
+        bne @col
+        inc cam_x+1
+        jmp @col
+@left:  lda cam_x
+        bne @l
+        dec cam_x+1
+@l:     dec cam_x
+@col:   jsr cam_coarse          ; a new column?
+        cmp front_coarse
+        beq @same
+        cmp back_coarse
+        beq @swap
+        sta want_coarse         ; not ready: wait at the edge
+        lda old_x
+        sta cam_x
+        lda old_x+1
+        sta cam_x+1
+        jmp @fine
+@swap:  jsr show_back
+@same:  dex
+        bne @step
+@fine:  lda cam_x               ; ask ahead: 2 pixels from an edge, Kim
+        and #7                  ; walking that way
+        cmp #6
+        bcc @nr
+        lda dirs
+        and #$08                ; right
+        beq @scroll
+        ldx front_coarse
+        inx
+        stx want_coarse
+        jmp @scroll
+@nr:    cmp #2
+        bcs @scroll
+        lda dirs
+        and #$04                ; left
+        beq @scroll
+        ldx front_coarse
+        beq @scroll
+        dex
+        stx want_coarse
+@scroll: lda cam_x
+        and #7
+        eor #7
+        sta xscroll
+        rts
+
+; Show the other screen, which holds the window from column back_coarse,
+; and draw the turtles on it.
+show_back:
+        txa
+        pha
+        lda front
+        eor #1
+        sta front
+        beq @a
+        lda #>SCREEN2
+        sta scr_hi
+        lda #MEMSETUP2
+        bne @set
+@a:     lda #>SCREEN
+        sta scr_hi
+        lda #MEMSETUP
+@set:   sta VIC_MEMORY
+        lda back_coarse
+        sta front_coarse
+        lda #$FF
+        sta back_coarse
+        jsr redraw_turtles
+        pla
+        tax
+        rts
+
+; Main loop: when the camera asks for a window, copy it into the screen not
+; shown. back_coarse is $FF while it is being copied, so that the interrupt
+; does not show it halfway.
+prepare_back:
+        lda want_coarse
+        cmp #$FF
+        beq @done
+        cmp back_coarse
+        beq @done
+        cmp front_coarse
+        beq @done
+        tax
+        lda #$FF
+        sta back_coarse
+        lda front               ; the other screen
+        bne @a
+        lda #>SCREEN2
+        bne @copy
+@a:     lda #>SCREEN
+@copy:  stx cw_want
+        ldx #0
+        stx map_dirty
+        ldx cw_want
+        jsr copy_window
+        lda map_dirty           ; the map changed meanwhile: copy again, at
+        bne @done               ; the next turn of the main loop
+        lda cw_want
+        sta back_coarse
+@done:  rts
 
 ; --- the light ----------------------------------------------------------------
 
@@ -1721,19 +2119,27 @@ spawn_turtle:
         bpl @slot
         inc spawn_timer         ; none: try again at the next frame
         rts
-@free:  jsr rand                ; a free lane (there is one: tonight <= NLANES)
-        and #NLANES-1
+@free:  jsr rand                ; a lane, 0 to nlanes - 1 ...
+        and lane_mask
+        cmp nlanes
+        bcs @free
         tay
-@lane:  lda lane_used,y
-        beq @lfree
+@lane:  lda lane_used,y         ; ... that is free (there is one: tonight is
+        beq @lfree              ; less than nlanes)
         iny
-        tya
-        and #NLANES-1
-        tay
-        jmp @lane
+        cpy nlanes
+        bcc @lane
+        ldy #0
+        beq @lane
 @lfree: lda #1
         sta lane_used,y
-        lda lane_col,y
+        sty tmp                 ; its left column: lane * 5 + 1
+        tya
+        asl
+        asl
+        clc
+        adc tmp
+        adc #1
         sta t_col,x
         jsr rand
         and #7
@@ -1747,8 +2153,6 @@ spawn_turtle:
         sta t_y,x
         lda #T_UP
         sta t_state,x
-        lda #MOVE_FRAMES
-        sta t_timer,x
         jsr draw_turtle
         inc spawned
         lda #<SPAWN_FRAMES
@@ -1761,19 +2165,21 @@ spawn_turtle:
 update_turtles:
         ldx #NTURTLES-1
 @t:     lda t_state,x
-        beq @next
-        dec t_timer,x
-        bne @next
-        lda t_state,x
+        bne @on
+        jmp @next
+@on:    cmp #T_DIG
+        beq @wait
+        cmp #T_LAY
+        beq @wait
+        lda sea_tick            ; crawling: 2 pixels every 8 frames, each
+        and #7                  ; turtle on a frame of her own (her slot * 2),
+        cmp slot_frame,x        ; so that two never move in the same frame
+        beq @move
+        jmp @next
+@move:  lda t_state,x
         cmp #T_UP
         beq @up
-        cmp #T_DIG
-        beq @dig
-        cmp #T_LAY
-        beq @lay
-        lda #MOVE_FRAMES        ; T_DOWN: 2 pixels down, into the sea
-        sta t_timer,x
-        jsr erase_turtle
+        jsr erase_turtle        ; T_DOWN: 2 pixels down, into the sea
         lda t_y,x
         clc
         adc #2
@@ -1785,9 +2191,7 @@ update_turtles:
         jmp @next
 @draw:  jsr draw_turtle
         jmp @next
-@up:    lda #MOVE_FRAMES        ; 2 pixels up
-        sta t_timer,x
-        jsr leave_tracks
+@up:    jsr leave_tracks        ; 2 pixels up
         jsr erase_turtle
         dec t_y,x
         dec t_y,x
@@ -1800,7 +2204,12 @@ update_turtles:
         lda #DIG_FRAMES
         sta t_timer,x
         jmp @next
-@dig:   lda #T_LAY
+@wait:  dec t_timer,x
+        bne @next
+        lda t_state,x
+        cmp #T_LAY
+        beq @lay
+        lda #T_LAY              ; dug: she lays
         sta t_state,x
         lda #LAY_FRAMES
         sta t_timer,x
@@ -1808,52 +2217,168 @@ update_turtles:
 @lay:   jsr make_nest
         lda #T_DOWN             ; she turns where she is
         sta t_state,x
-        lda #MOVE_FRAMES
-        sta t_timer,x
         jsr draw_turtle
 @next:  dex
         bmi @end
         jmp @t
 @end:   rts
 
-; iptr and mptr = the top left cell of turtle X's block, on the screen and in
-; the map. Her cells are then at cell_off from there.
+; mptr = the top left cell of turtle X's block in the map, iptr the same
+; cell on the screen shown, wherever it is (the block may be partly or
+; wholly out of the window); vmask = which of its 3 columns are in the
+; window (bits 0-2), 0 if none.
 block_addr:
+        stx tx
+        lda t_col,x
+        sta wcol
         lda t_y,x
         lsr
         lsr
         lsr
-        tay
-        lda row_lo,y
-        clc
-        adc t_col,x
-        sta iptr
-        sta mptr
-        lda row_hi,y
-        adc #0
-        sta iptr+1
-        clc
-        adc #>(MAP - SCREEN)
-        sta mptr+1
-        rts
-
-; Erase turtle X: copy the map back over her block.
-erase_turtle:
-        jsr block_addr
-        stx tx
-        ldx #8
-@e:     ldy cell_off,x
-        lda (mptr),y
-        sta (iptr),y
-        dex
-        bpl @e
+        tax
+        jsr cell_addr
         ldx tx
         rts
 
+; mptr, iptr and vmask for the cell at world column wcol and row X.
+cell_addr:
+        lda map_lo,x
+        clc
+        adc wcol
+        sta mptr
+        lda map_hi,x
+        adc #0
+        sta mptr+1
+        lda wcol                ; its column on the screen, -81 to 119
+        sec
+        sbc front_coarse
+        sta scol
+        lda row_hi,x            ; iptr = the row on the screen shown ...
+        sec
+        sbc #>SCREEN
+        clc
+        adc scr_hi
+        sta iptr+1
+        lda row_lo,x
+        sta iptr
+        lda scol                ; ... + scol, with its sign
+        bpl @pos
+        dec iptr+1
+@pos:   clc
+        adc iptr
+        sta iptr
+        bcc @c
+        inc iptr+1
+@c:
+        lda #0                  ; the columns 0-39 of the screen: 3 of them
+        sta vmask
+        lda scol
+        ldy #0
+@m:     cmp #40                 ; (negative = 128 and more: out too)
+        bcs @out
+        pha
+        lda vmask
+        ora colbit,y
+        sta vmask
+        pla
+@out:   clc
+        adc #1
+        iny
+        cpy #3
+        bne @m
+        rts
+
+; The next row of the block: mptr one row of the map down, iptr one of the
+; screen.
+next_row:
+        lda mptr
+        clc
+        adc #MAPW
+        sta mptr
+        bcc @m
+        inc mptr+1
+@m:     lda iptr
+        clc
+        adc #40
+        sta iptr
+        bcc @i
+        inc iptr+1
+@i:     rts
+
+; A lasting change of the beach (a nest, tracks): character A at world
+; column wcol, row X, in the map, and on both screens where they show it.
+; The other screen may already hold the next window (back_coarse): it gets
+; the change too. If the main loop is copying it right now, map_dirty tells
+; it to copy again. X and Y kept.
+put_cell:
+        sta pc_char
+        stx pc_x
+        sty pc_y
+        jsr cell_addr
+        lda #1
+        sta map_dirty
+        ldy #0
+        lda pc_char
+        sta (mptr),y
+        lsr vmask               ; the screen shown
+        bcc @back
+        sta (iptr),y
+@back:  ldx pc_x
+        lda back_coarse         ; the other one, if ready
+        cmp #$FF
+        beq @done
+        lda wcol
+        sec
+        sbc back_coarse
+        cmp #40
+        bcs @done
+        clc                     ; the cell on SCREEN ...
+        adc row_lo,x
+        sta iptr
+        lda row_hi,x
+        adc #0
+        sta iptr+1
+        lda front               ; ... or on SCREEN2, if that is the other one
+        bne @b2
+        lda iptr+1
+        clc
+        adc #>(SCREEN2 - SCREEN)
+        sta iptr+1
+@b2:    ldy #0
+        lda pc_char
+        sta (iptr),y
+@done:  ldx pc_x
+        ldy pc_y
+        rts
+
+; Erase turtle X: copy the map back over her block, where it is in the
+; window.
+erase_turtle:
+        jsr block_addr
+        lda vmask
+        beq @done
+        lda #3
+        sta rows
+@row:   ldy #2
+@col:   lda vmask
+        and colbit,y
+        beq @skip
+        lda (mptr),y
+        sta (iptr),y
+@skip:  dey
+        bpl @col
+        jsr next_row
+        dec rows
+        bne @row
+@done:  rts
+
 ; Draw turtle X: the 9 characters of her direction and of her position in
-; the character row (t_y and 7: 0, 2, 4, 6); empty cells are left alone.
+; the character row (t_y and 7: 0, 2, 4, 6), where they are in the window;
+; empty cells are left alone.
 draw_turtle:
         jsr block_addr
+        lda vmask
+        beq @done
         lda t_y,x
         and #7
         lsr                     ; 0-3
@@ -1868,48 +2393,74 @@ draw_turtle:
         adc tmp                 ; x 9 (no carry: at most 63)
         sta tcell
         stx tx
-        ldx #8
-@d:     txa
+        lda #3
+        sta rows
+@row:   ldy #2
+@col:   lda vmask
+        and colbit,y
+        beq @skip
+        tya
         clc
         adc tcell
-        tay
-        lda turtle_cells,y
+        tax
+        lda turtle_cells,x
         beq @skip
-        ldy cell_off,x
         sta (iptr),y
-@skip:  dex
-        bpl @d
+@skip:  dey
+        bpl @col
+        lda tcell
+        clc
+        adc #3
+        sta tcell
+        jsr next_row
+        dec rows
+        bne @row
         ldx tx
+@done:  rts
+
+; After a coarse scroll: every turtle on the beach drawn on the new screen,
+; which was copied from the map without them.
+redraw_turtles:
+        ldx #NTURTLES-1
+@t:     lda t_state,x
+        beq @next
+        jsr draw_turtle
+@next:  dex
+        bpl @t
         rts
 
 ; Going up, when turtle X is about to leave a character row (t_y at the top
-; of a row), the bottom row of her block gets the tracks of her flippers, in
-; the map: erase_turtle then shows them.
+; of a row), the bottom row of her block gets the tracks of her flippers.
 leave_tracks:
         lda t_y,x
         and #7
         bne @no
-        jsr block_addr
-        ldy #80                 ; bottom row, left cell
+        stx tx
+        lda t_y,x               ; the bottom row of her block
+        lsr
+        lsr
+        lsr
+        clc
+        adc #2
+        pha
+        lda t_col,x             ; left cell
+        sta wcol
+        pla
+        tax
         lda #CH_TRAIL
-        sta (mptr),y
-        ldy #82                 ; bottom row, right cell
+        jsr put_cell
+        inc wcol                ; right cell
+        inc wcol
         lda #CH_TRAIL+1
-        sta (mptr),y
+        jsr put_cell
+        ldx tx
 @no:    rts
 
 ; Turtle X has laid: a nest of 6 eggs under her, on the second row of her
-; block, in the map (it shows when she leaves).
+; block (it shows when she leaves).
 make_nest:
         lda #SFX_LAY
         jsr sound_fx
-        jsr block_addr
-        ldy #40
-        lda #CH_NEST_L + 3
-        sta (mptr),y
-        iny
-        lda #CH_NEST_R + EGGS_NEST - 3
-        sta (mptr),y
         ldy nests
         lda t_col,x
         sta n_col,y
@@ -1922,6 +2473,7 @@ make_nest:
         sta n_row,y
         lda #EGGS_NEST
         sta n_eggs,y
+        jsr draw_nest           ; (under her: draw_turtle covers it)
         inc nests
         lda eggs
         clc
@@ -1973,13 +2525,26 @@ spawn_crab:
         sec
         sbc #2
         sta c_ty,x
-        jsr rand                ; where it comes out: x = 20-275
+        jsr rand                ; where it comes out: below its nest, 16
+        and #31                 ; pixels to the left to 15 to the right
+        sec
+        sbc #16
+        sta tmp                 ; (-16 to 15)
         clc
-        adc #20
+        adc c_tx,x
         sta c_x,x
+        lda c_txh,x
+        ldy tmp
+        bpl @p
+        sbc #0                  ; (C: from the add; -1 for a negative tmp)
+        jmp @h
+@p:     adc #0
+@h:     sta c_xh,x
+        bpl @in                 ; left of 0: at 0
         lda #0
-        adc #0
+        sta c_x,x
         sta c_xh,x
+@in:
         lda #CRAB_Y0
         sta c_y,x
         lda #0
@@ -2334,7 +2899,7 @@ spawn_vulture:
         sta s_x
         sta s_x+1
         beq @go
-@right: lda v_tx                ; right: tx + VULT_SHADOW_FROM, at most X_MAX
+@right: lda v_tx                ; right: tx + VULT_SHADOW_FROM, at most x_max
         clc
         adc #VULT_SHADOW_FROM
         sta s_x
@@ -2342,13 +2907,13 @@ spawn_vulture:
         adc #0
         sta s_x+1
         lda s_x
-        cmp #<X_MAX
+        cmp x_max
         lda s_x+1
-        sbc #>X_MAX
+        sbc x_max+1
         bcc @go
-        lda #<X_MAX
+        lda x_max
         sta s_x
-        lda #>X_MAX
+        lda x_max+1
         sta s_x+1
 @go:    lda #SFX_CAW            ; its cry: the shadow is coming
         jsr sound_fx
@@ -2476,43 +3041,29 @@ update_vulture:
         sta v_state
         rts
 
-; Draw nest Y with its eggs, on the screen and in the map (X and Y kept).
+; Draw nest Y with its eggs, in the map and on the screens (X and Y kept).
 draw_nest:
         stx tx
         sty ni
-        ldx n_row,y
-        lda row_lo,x
-        clc
-        adc n_col,y
-        sta iptr
-        sta mptr
-        lda row_hi,x
-        adc #0
-        sta iptr+1
-        clc
-        adc #>(MAP - SCREEN)
-        sta mptr+1
+        lda n_col,y
+        sta wcol
         lda n_eggs,y            ; left: 0-3 eggs
         cmp #4
         bcc @l
         lda #3
 @l:     clc
         adc #CH_NEST_L
-        ldy #0
-        sta (iptr),y
-        sta (mptr),y
-        ldy ni                  ; right: the 4th to 6th
-        lda n_eggs,y
+        ldx n_row,y
+        jsr put_cell
+        inc wcol
+        lda n_eggs,y            ; right: the 4th to 6th
         sec
         sbc #3
         bcs @r
         lda #0
 @r:     clc
         adc #CH_NEST_R
-        ldy #1
-        sta (iptr),y
-        sta (mptr),y
-        ldy ni
+        jsr put_cell
         ldx tx
         rts
 
@@ -2541,17 +3092,33 @@ kind_char:
 kind_mask:
         .byte 0, N_JUNGLE-1, N_EDGE-1, N_SAND-1, N_FOAM-1, N_SEA-1
 
-; the 9 cells of a turtle's block, from its top left cell
-cell_off:
-        .byte 0, 1, 2, 40, 41, 42, 80, 81, 82
+; the frame (of 8) when each turtle crawls
+slot_frame:
+        .byte 0, 2, 4, 6
+
+; the bits of a block's 3 columns in vmask
+colbit:
+        .byte 1, 2, 4
 
 ; the bit of each crab's sprite (2 and 3)
 crab_bit:
         .byte %00000100, %00001000
 
-; the left column of a turtle's block in each lane
-lane_col:
-        .byte 1, 6, 11, 16, 21, 26, 31, 36
+; the beach, night 1, 2, 3 and after: columns, lanes, the mask for a
+; random lane
+widths:     .byte 40, 80, 120
+lanes:      .byte 8, 16, 24
+lane_masks: .byte 7, 15, 31
+
+; the rows of the map: MAP + row * MAPW
+map_lo:
+        .repeat 25, i
+        .byte <(MAP + i*MAPW)
+        .endrepeat
+map_hi:
+        .repeat 25, i
+        .byte >(MAP + i*MAPW)
+        .endrepeat
 
 row_lo:
         .repeat 25, i
@@ -2636,7 +3203,36 @@ pow_hi: .byte >10000, >1000, >100, >10
 
 kim_x:      .res 2              ; world coordinates of Kim's top left corner
 kim_y:      .res 1
-cam_x:      .res 2              ; the camera: world x of the screen's left edge
+cam_x:      .res 2              ; the camera: world x of the window's left edge
+cam_max:    .res 2              ; its largest value tonight
+x_max:      .res 2              ; Kim's largest x tonight
+beach_cols: .res 1              ; the beach's width tonight: 40, 80, 120
+nlanes:     .res 1              ; lanes tonight: 8, 16, 24
+lane_mask:  .res 1
+spr_off:    .res 1              ; sprite x of the window's left edge: 24, 31
+d016:       .res 1              ; $D016 of the status line: $18, or $10 when
+                                ; the beach scrolls (38 columns)
+xscroll:    .res 1              ; the fine scroll below it: 7 - (cam_x and 7)
+hud_d016:   .res 1              ; irq_hud
+front:      .res 1              ; the screen shown: 0 SCREEN, 1 SCREEN2
+scr_hi:     .res 1              ; its high byte
+front_coarse: .res 1            ; the first map column of its window
+back_coarse: .res 1             ; the same for the other screen; $FF: not ready
+want_coarse: .res 1             ; the window the camera asks for; $FF: none
+cw_hi:      .res 1              ; copy_window
+cw_col:     .res 1
+cw_want:    .res 1              ; prepare_back
+wcol:       .res 1              ; cell_addr: a world column ...
+scol:       .res 1              ; ... and on the screen shown
+vmask:      .res 1              ; ... which of 3 cells are in the window
+rows:       .res 1              ; erase_turtle, draw_turtle
+tx2:        .res 1              ; update_sprites
+sxh:        .res 1              ; sprite_x: bit 8
+cc_hi:      .res 1              ; cam_coarse
+pc_char:    .res 1              ; put_cell
+pc_x:       .res 1
+pc_y:       .res 1
+map_dirty:  .res 1              ; put_cell changed the map
 facing:     .res 1              ; F_DOWN, F_UP, F_RIGHT, F_LEFT
 walk:       .res 1              ; frames walked: bits 2-3 = the step of the legs
 dirs:       .res 1
@@ -2663,7 +3259,9 @@ col_shallow: .res 1
 seed:       .res 1
 base:       .res 1
 mask:       .res 1
-tmp:        .res 2
+tmp:        .res 2              ; scratch for the interrupt
+mtmp:       .res 2              ; scratch for the main loop
+cam_t:      .res 2              ; camera_target
 tx:         .res 1              ; X saved by the turtle routines
 tcell:      .res 1
 
@@ -2734,6 +3332,7 @@ dy_off:     .res 1
 
 ; the game
 phase:      .res 1              ; P_PLAY ... P_FROZEN
+busy:       .res 1              ; irq: the game's work is running
 phase_timer: .res 1             ; frames to the end of a message, 0 = never
 lock:       .res 1              ; frames before fire ends a message
 advance:    .res 1              ; for the main loop: the phase that is done
@@ -2752,4 +3351,5 @@ pos:        .res 1              ; print_msg: column in the line
 sy:         .res 1
 sy2:        .res 1
 bss_end:
-        .assert bss_end <= VIC_BANK, lderror, "the program runs into the VIC's bank"
+        .assert __RODATA_RUN__ + __RODATA_SIZE__ <= VIC_BANK, lderror, "the program runs into the VIC's bank"
+        .assert bss_end <= MAP, lderror, "the variables run into the map"
