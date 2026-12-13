@@ -139,13 +139,18 @@ vultures at dawn (they fly by day).
   picture: the moon, the moon setting, the sun rising, the sun. A fix: on
   the wide beaches Kim could walk over the turtles past column 32, and
   crabs and the vulture aimed at the wrong place for the nests there.
-- **Step 11: the enemies that were missing (this version).** The medium
+- **Step 11: the enemies that were missing.** The medium
   crab (from night 2, every other crab): red and bigger, slower, it eats
   the eggs on the spot, and only the 4th shoo sends it away. The jaguar
   (once a night from night 3, at night or pre-dawn): out of the jungle to a
   nest, it digs it out in 4 s; two shoos send it back, but too close it
   knocks Kim down for 3 s. Also: the vulture pecks Kim from in front, and
   pushes her away when it lands next to her; a crab's pinch lasts 2 s.
+- **Step 12: Kim's yell (this version).** Fire held, the stick left,
+  right, left, right: Kim stops and yells "non si fa!" (a real voice, a
+  4-bit sample), the beach flashes, and then every enemy stands still for
+  10 s; touched, they go. One a night, and one more for every 3 eggs taken
+  back from crabs.
 
 Controls:
 
@@ -153,7 +158,9 @@ Controls:
 |---|---|
 | joystick in port 2, or `W` `A` `S` `D` | walk |
 | fire, or `space` | shoo; start the night, go on after a message |
+| fire held + left, right, left, right (or right first) | Kim's yell, if she has one (the bubble in the status line) |
 | `N` | next light step; at dawn, the end of the night (for testing) |
+| `J` | the jaguar, now, on any night (for testing) |
 | `M` | music off / on |
 | `run/stop` | back to BASIC |
 
@@ -203,7 +210,8 @@ right cut at any column: no shapes wider than a pixel or two.
 ## 3.2 The status line
 
 The status line shows the eggs (× 10: a nest of 6 shows as 60), the nests,
-the turtles left (a smiling turtle face, a hires character of ours, green), the radar and the
+the turtles left (a smiling turtle face, a hires character of ours, green), the radar, a
+bubble when Kim's yell is ready and the
 light step (two hires characters: the moon in white, the setting moon in
 cyan, the rising sun and the sun in yellow). It uses the ROM's letters, copied into our charset with
 the beach characters. The strings are written in lowercase in the source:
@@ -285,12 +293,12 @@ the arms are up (12 frames after the button) they wave every 4 frames.
 
 | Address | | |
 |---|---|---|
-| `$0801`-`$3FFF` | the program: code and small tables | 8.6 KB now: up to `$2A5F` |
+| `$0801`-`$3FFF` | the program: code and small tables | 9.2 KB now: up to `$2C98` |
 | `$4000`-`$43E7` | the first screen, its sprite pointers at `$43F8` | VIC-II bank 1 |
 | `$4400`-`$47E7` | the second screen, its sprite pointers at `$47F8` | |
 | `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours, then the radar's 2 × 12 | |
 | `$5000`- | the sprite frames (81 now), copied at start | up to `$7FFF`: 192 frames |
-| `$8000`- | HIDATA: graphics and music (8.5 KB), then the variables | copied here at start |
+| `$8000`- | HIDATA: graphics, music and Kim's voice (14.6 KB), then the variables | copied here at start: up to `$BC1B` |
 | `$C000`-`$CC7F` | the map of the beach: 25 rows of 128 columns | the CPU only |
 
 The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
@@ -448,7 +456,45 @@ its middle (`check_knock`), it knocks her down: for 150 frames she lies
 on the sand (her own frame, `FR_KIMDOWN`), without walking or shooing,
 and then has 1 s (`down_guard`) before it can do it again.
 
-## 3.12 The game
+## 3.12 Kim's yell
+
+**The gesture** (`check_gesture`, in the interrupt's first part): while
+fire is held, every change of the stick between left and right counts, if
+it comes within 25 frames of the last one; the 4th starts the yell. Fire
+going down shoos as always: one shoo more does no harm.
+
+**The yell** (`start_yell`): only if she has one (`yells`, shown by a
+bubble at column 36 of the status line, `CH_YELL`). For 60 frames
+(`YELL_FRAMES`) Kim stands with her arms up, the music and the effects
+stop, the rest of the game waits (turtles, enemies, the clock: only the
+sea, the sprites and the radar go on), and the beach flashes white every
+4 frames (`yell_tick` gives `irq_hud` the colour, `beach_col`).
+
+**The voice** (`apps/turtles/voice.s`, from the recording
+`apps/turtles/kim_voice.m4a` by `tools/turtles_voice.py`; `make
+turtles-voice`): 0.8 s, 6240 samples at 7800 Hz, one byte each, the value
+for the SID's volume register (`$D418`, 0-15). The recording is cut,
+filtered (high-pass 180 Hz, low-pass at 45 % of the rate), compressed and
+made loud before it is cut to 16 levels. CIA 2's timer A counts 125 cycles
+(`VOICE_TIMER`) and gives an NMI each time; the KERNAL's NMI (`$FE43`)
+jumps through `$0318` to `nmi_voice`, which puts the next byte into
+`$D418` (its address is the operand of its `lda`, moved on every time).
+About 50 cycles of every 126: that is why the game waits. At the end the
+NMI is turned off, the volume set back to 15, the vector given back
+(`stop_voice`). It sounds right on the 6581 SID of the first C64s; on the
+8580 of the C64C, volume-register samples are very quiet.
+
+**After it** (`FREEZE_FRAMES`, 500 frames: 10 s): `frozen` is set. The
+crabs, the vulture (on the ground or in the air) and the jaguar stand
+still, unless shooed (`C_FLEE`, `V_FLEE`, `J_BACK`, `J_FLEE`); no new
+enemy comes; they pinch, peck and knock no one. Kim's touch shoos them
+(`shoo_enemies`, every frame, without the arm: a medium crab or the jaguar
+in reach takes its shoos in a few frames).
+
+**A new one**: every 3 eggs taken back from a small crab (`egg_rescued`)
+give it back, if she has none. A new night gives one.
+
+## 3.13 The game
 
 The game is in one of five phases (`phase`):
 
@@ -476,7 +522,7 @@ The score is the eggs saved, night after night. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 
-## 3.13 Music and sound
+## 3.14 Music and sound
 
 The player is Flappy's (`apps/flappy/sound.s`, see docs/flappy.md): it reads
 the patterns of the SID piano's tracker (3 voices, 16 rows, a note and an
@@ -509,9 +555,9 @@ vulture's shadow appears: run!), `SFX_PINCH`, `SFX_LOST` (a nest lost).
 `sound_fx` keeps X and Y, so that the crabs' and the turtles' loops can
 call it.
 
-## 3.14 Performance
+## 3.15 Performance
 
-![Where the 6502's time goes: the mean frame takes 3,362 cycles, the worst 8,445, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 3,505 cycles, the worst 8,599, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -534,13 +580,13 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,248 | 4,966 |
-| main interrupt, all of it | 3,198 | 8,280 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 3,579 (19 %) | 8,661 (46 %) |
-| main loop (copying a window, colours, counters) | 1,282 | 28,725 |
+| main interrupt, first part (to `cli`) | 1,334 | 5,046 |
+| main interrupt, all of it | 3,340 | 8,434 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 3,721 (20 %) | 8,815 (47 %) |
+| main loop (copying a window, colours, counters) | 1,282 | 28,747 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 2,500 cycles before line 58; the worst frame, 9,995 of
+first part leaves 2,420 cycles before line 58; the worst frame, 9,841 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.
@@ -549,7 +595,7 @@ The turtles crawl each on a frame of its own (`slot_frame`: frames 0, 2, 4
 and 6 of 8), so that no two of them erase and draw in the same frame; the
 radar is drawn on frames 1 and 5, the sea and the shore turn on others.
 
-## 3.15 Scrolling
+## 3.16 Scrolling
 
 Everything has world coordinates: x from 0 to the beach's width in pixels
 (up to 960), y from 0 to 199. The screen is a window on the map, whose left

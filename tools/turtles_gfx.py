@@ -142,6 +142,19 @@ SKY = [
     ],
 ]
 
+# Kim's yell, ready: a speech bubble with "!" in the status line (hires,
+# white); a space once she has used it.
+YELL = [
+    ".######.",
+    "#..##..#",
+    "#..##..#",
+    "#..##..#",
+    "#......#",
+    "#..##..#",
+    ".######.",
+    ".#......",
+]
+
 # --- nests --------------------------------------------------------------------------
 # Two characters side by side: a ring of dug sand and up to 6 eggs, 3 in each
 # half. The eggs are %10 ($D023, the foam's colour: light at night, white at
@@ -727,6 +740,8 @@ def main():
     code += len(tchars)
     lines.append("CH_SKY      = %d          ; hires: the light step * 2, + 0/1 (left, right)" % code)
     code += 2 * len(SKY)
+    lines.append("CH_YELL     = %d          ; hires: the yell is ready" % code)
+    code += 1
     lines.append("NOURCHARS   = %d" % (code - 64))
     lines.append("")
     for i, (name, _) in enumerate(FACINGS):
@@ -766,6 +781,8 @@ def main():
             lines.append(hexrow([int(r[half:half + 8].replace("#", "1").replace(".", "0"), 2)
                                  for r in icon]) + "   ; sky %d %s (hires)"
                          % (i, "left" if half == 0 else "right"))
+    lines.append(hexrow([int(r.replace("#", "1").replace(".", "0"), 2) for r in YELL])
+                 + "   ; the yell is ready (hires)")
     lines.append("")
 
     lines.append("; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,")

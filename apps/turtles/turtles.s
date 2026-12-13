@@ -60,11 +60,16 @@
 ; shoos send it back, but too close it knocks Kim down for 3 s. The vulture
 ; pecks Kim from in front and pushes her when it lands next to her.
 ;
+; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
+; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
+; CIA 2), the beach flashes, then the enemies stand still for 10 s.
+;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
 ;   fire, or space                      shoo; start, go on
 ;   N                                   next light step (for testing)
 ;   M                                   music off / on
+;   J                                   the jaguar, now (for testing)
 ;   run/stop                            back to BASIC
 ;
 ; Structure
@@ -186,6 +191,11 @@ src     = $26                   ; main loop: a message, a row of the map
 ; the program in the rest; bank 1 is all ours: room for the sprite frames.
 VIC_BANK = $4000
 CIA2_PRA = $DD00                ; bits 0-1: the VIC bank, inverted
+CIA2_TALO = $DD04               ; timer A: Kim's voice, one sample an NMI
+CIA2_TAHI = $DD05
+CIA2_ICR = $DD0D
+CIA2_CRA = $DD0E
+NMI_VECTOR = $0318              ; the KERNAL's NMI jumps through it
 SPRDATA = $5000                 ; the sprite frames, copied here at start
 SPRBASE = (SPRDATA - VIC_BANK) / 64 ; pointer of the first frame
 CHARSET = $4800                 ; our charset: 64 ROM characters, then ours
@@ -216,6 +226,7 @@ NESTS_COL = 16                  ; the nests, 1 digit
 LIVES_COL = 18                  ; the turtles left, up to LIVES_MAX
 RADAR_COL = 24                  ; the radar: RADAR_W characters
 SKY_COL = 37                    ; the light step: 2 characters (CH_SKY)
+YELL_COL = 36                   ; Kim's yell is ready: CH_YELL
 
 ; The radar: the whole beach in RADAR_W multicolour characters of the status
 ; line, RADAR_PX pixels wide and 8 high. Two sets of characters after ours:
@@ -330,6 +341,17 @@ JAG_HIT_X = 18                  ; ... but closer than this it knocks her down
 JAG_HIT_Y = 12
 KNOCK_FRAMES = 150              ; 3 s on the sand
 KNOCK_GUARD = 50                ; then 1 s before it can again
+
+; Kim's yell, "non si fa!": fire held, the stick left, right, left, right
+; (or right first), each change within YELL_WINDOW frames of the last. One
+; a night; YELL_EGGS eggs taken back from crabs give it back.
+YELL_WINDOW = 25
+YELL_FRAMES = 60                ; 1.2 s: Kim stops, the beach flashes, her
+                                ; voice (0.8 s); the rest of the game waits
+FREEZE_FRAMES = 500             ; then 10 s: the enemies stand still; touched,
+                                ; they go as if shooed
+YELL_EGGS = 3
+VOICE_TIMER = 985248 / VOICE_RATE - 1   ; CIA 2 timer A: PAL cycles a sample
 
 ; the game
 LIVES0  = 3                     ; turtles in the status line at the start
@@ -572,6 +594,18 @@ start_night:
         sta down_guard
         sta crab_kind
         sta j_state             ; (J_NONE = 0)
+        sta jag_force
+        sta rescued
+        sta g_count
+        sta g_last
+        sta freeze_timer
+        sta freeze_timer+1
+        sta frozen
+        sta yell_timer
+        jsr stop_voice          ; (in case)
+        lda #1                  ; a yell for the night
+        sta yells
+        lda #0
         jsr rand                ; the jaguar: JAG_WAIT + 0-1020 frames
         sta j_timer
         lda #0
@@ -1168,6 +1202,7 @@ draw_hud:
         sta COLORRAM+RADAR_COL,x
         dex
         bpl @rw
+        jsr draw_yell
         jmp show_radar
 
 ; The eggs saved, x 10 (6 eggs show as 060), and the nests.
@@ -1318,24 +1353,32 @@ irq:
         sta radar_set
         jsr show_radar
 @nrad:  jsr read_controls
+        jsr yell_tick           ; Kim's yell: its end, the beach's flashes
         lda song_req            ; a song asked for by the main loop
         bmi @ns
         ldx #$FF
         stx song_req
         sta cur_song
         jsr play_song
-@ns:    jsr sfx_tick
+@ns:    lda yell_timer          ; (her voice has the SID's volume)
+        bne @nsnd
+        jsr sfx_tick
         jsr music_tick
-        lda phase               ; Kim and the camera first: a new screen must
+@nsnd:  lda phase               ; Kim and the camera first: a new screen must
         bne @next               ; be shown before line 58 (irq_hud's fine
-        lda fire_edge           ; scroll belongs to it)
+        lda yell_timer          ; scroll belongs to it). Yelling, she stands
+        bne @cam
+        jsr check_gesture
+        lda yell_timer
+        bne @cam
+        lda fire_edge
         beq @nf
         lda arm_timer           ; pecked: her arm hurts, no shooing; knocked
         ora down_timer          ; down: neither
         bne @nf
         jsr shoo
 @nf:    jsr move_kim
-        jsr camera
+@cam:   jsr camera
 @next:  lda #HUD_END_LINE
         sta VIC_RASTER
         lda #<irq_hud
@@ -1349,14 +1392,19 @@ irq:
         jsr animate_sea
         lda phase
         bne @wait
+        lda yell_timer          ; yelling: the rest of the game waits
+        bne @spr
+        jsr freeze_tick
         jsr tick_clock          ; P_PLAY: the game
         jsr spawn_turtle
         jsr update_turtles
+        lda frozen              ; no one new while they stand still
+        bne @nsp
         jsr spawn_crab
-        jsr update_crabs
         jsr spawn_vulture
-        jsr update_vulture
         jsr spawn_jaguar
+@nsp:   jsr update_crabs
+        jsr update_vulture
         jsr update_jaguar
         jsr check_pinch
         jmp @spr
@@ -1386,7 +1434,7 @@ irq_hud:
         ora xscroll
         sta hud_d016
         ldx #HUD_END_LINE
-        lda sand_col
+        lda beach_col           ; the sand, or a flash of Kim's yell
         ldy hud_d016
 @wait:  cpx VIC_RASTER
         beq @wait
@@ -1516,7 +1564,7 @@ read_controls:
         lda #$08                ; D: right
         ora joy
         sta joy
-@nd:    ; column 4: M row 4, N row 7, when they go down
+@nd:    ; column 4: M row 4, N row 7, J row 2, when they go down
         lda #%11101111
         jsr read_column
         sta tmp
@@ -1539,7 +1587,18 @@ read_controls:
         lda phase
         bne @nn
         jsr next_step
-@nn:    ; column 7: space row 4, run/stop row 7
+@nn:    lda tmp
+        and #%00000100
+        tax
+        eor jprev
+        beq @nj
+        stx jprev
+        txa
+        beq @nj
+        lda phase
+        bne @nj
+        jsr call_jaguar
+@nj:    ; column 7: space row 4, run/stop row 7
         lda #%01111111
         jsr read_column
         tax
@@ -3074,7 +3133,12 @@ update_crabs:
 @c:     lda c_state,x
         bne @on
         jmp @next
-@on:    inc c_anim,x
+@on:    ldy frozen              ; standing still, unless shooed
+        beq @nfz
+        cmp #C_FLEE
+        beq @nfz
+        jmp @next
+@nfz:   inc c_anim,x
         cmp #C_GO
         beq @go
         cmp #C_GRAB
@@ -3208,6 +3272,7 @@ shoo:
         jsr sound_fx
         lda #SHOO_FRAMES
         sta shoo_timer
+shoo_enemies:                   ; (Kim's touch, while they stand still)
         lda #SHOO_REACH
         sta reach_x
         sta reach_y
@@ -3250,6 +3315,7 @@ shoo:
         sta hud_dirty
         lda #SFX_BACK
         jsr sound_fx
+        jsr egg_rescued
 @flee:  lda #C_FLEE
         sta c_state,x
 @next:  dex
@@ -3299,13 +3365,19 @@ check_pinch:
         lda #KNOCK_GUARD
         sta down_guard
 @rts:   rts
-@up:    jsr check_knock
-        bcc @nk
-        rts
-@nk:    lda arm_timer
+@up:    lda arm_timer
         beq @arm
         dec arm_timer
-@arm:   lda pinch_timer
+@arm:   lda frozen              ; standing still: they hurt no one, and
+        beq @hurt               ; touched they go as if shooed
+        lda pinch_timer
+        beq @t
+        dec pinch_timer
+@t:     jmp shoo_enemies
+@hurt:  jsr check_knock
+        bcc @nk
+        rts
+@nk:    lda pinch_timer
         beq @check
         dec pinch_timer
         rts
@@ -3409,6 +3481,195 @@ land_push:
         jsr sound_fx
 @no:    rts
 
+; --- Kim's yell ------------------------------------------------------------------
+
+; In the interrupt, P_PLAY: fire held, count the stick's changes between
+; left and right; the 4th within the window starts the yell.
+check_gesture:
+        lda joy
+        and #$10
+        bne @held
+@reset: lda #0
+        sta g_count
+        sta g_last
+        rts
+@held:  lda g_window            ; too slow: start again
+        beq @w
+        dec g_window
+        beq @reset
+@w:     lda joy
+        and #$0C                ; left ($04) or right ($08), not both
+        cmp #$04
+        beq @h
+        cmp #$08
+        bne @r
+@h:     cmp g_last
+        beq @r
+        sta g_last
+        lda #YELL_WINDOW
+        sta g_window
+        inc g_count
+        lda g_count
+        cmp #4
+        bcc @r
+        lda #0
+        sta g_count
+        sta g_last
+        jmp start_yell
+@r:     rts
+
+; "Non si fa!": if she has one, Kim stops with her arms up, the music and
+; the effects stop, and CIA 2's timer A plays her voice, a sample an NMI.
+start_yell:
+        lda yells
+        beq @r
+        dec yells
+        jsr draw_yell
+        lda #YELL_FRAMES
+        sta yell_timer
+        sta shoo_timer          ; arms up, all along
+        lda #0
+        sta sfx_active
+        sta SID+4               ; every voice off
+        sta SID+11
+        sta SID+18
+        jsr stop_music
+        lda NMI_VECTOR          ; the NMI is ours for a while
+        sta old_nmi
+        lda NMI_VECTOR+1
+        sta old_nmi+1
+        lda #<voice
+        sta vp+1
+        lda #>voice
+        sta vp+2
+        lda #<nmi_voice
+        sta NMI_VECTOR
+        lda #>nmi_voice
+        sta NMI_VECTOR+1
+        lda #<VOICE_TIMER
+        sta CIA2_TALO
+        lda #>VOICE_TIMER
+        sta CIA2_TAHI
+        lda CIA2_ICR            ; (a pending one away)
+        lda #$81                ; timer A's NMI on
+        sta CIA2_ICR
+        lda #$11                ; load it, run, again and again
+        sta CIA2_CRA
+@r:     rts
+
+; NMI (via the KERNAL's $FE43: sei, jmp ($0318)): the next sample into the
+; volume register. About 50 cycles of every 126, while the game waits.
+nmi_voice:
+        pha
+        lda CIA2_ICR            ; acknowledge
+vp:     lda voice               ; (the address moves on: self-modified)
+        sta SID_VOL
+        inc vp+1
+        bne @e
+        inc vp+2
+@e:     lda vp+1
+        cmp #<voice_end
+        bne @x
+        lda vp+2
+        cmp #>voice_end
+        bne @x
+        lda #$7F                ; the end: no more NMIs, the volume back
+        sta CIA2_ICR
+        lda #0
+        sta CIA2_CRA
+        lda #$0F
+        sta SID_VOL
+@x:     pla
+        rti
+
+; The voice off (if it plays) and the NMI vector back to the KERNAL's.
+stop_voice:
+        lda #$7F
+        sta CIA2_ICR
+        lda #0
+        sta CIA2_CRA
+        lda CIA2_ICR
+        lda old_nmi+1           ; (0: never taken)
+        beq @v
+        sta NMI_VECTOR+1
+        lda old_nmi
+        sta NMI_VECTOR
+        lda #0
+        sta old_nmi+1
+@v:     lda #$0F
+        sta SID_VOL
+        rts
+
+; Every frame, at the top of the interrupt: the beach's colour (a white
+; flash every 4 frames while she yells), and the yell's end: the enemies
+; stand still, the music again.
+yell_tick:
+        ldx sand_col
+        lda yell_timer
+        beq @col
+        and #4
+        beq @col
+        ldx #C_WHITE
+@col:   stx beach_col
+        lda yell_timer
+        beq @r
+        dec yell_timer
+        bne @r
+        jsr stop_voice
+        lda #0                  ; arms down
+        sta shoo_timer
+        lda #<FREEZE_FRAMES
+        sta freeze_timer
+        lda #>FREEZE_FRAMES
+        sta freeze_timer+1
+        lda #1
+        sta frozen
+        lda music_on
+        beq @r
+        lda cur_song
+        sta song_req
+@r:     rts
+
+; In the second part of the interrupt, P_PLAY: frozen = 1 while the enemies
+; stand still.
+freeze_tick:
+        lda freeze_timer
+        ora freeze_timer+1
+        sta frozen
+        beq @r
+        lda freeze_timer
+        bne @d
+        dec freeze_timer+1
+@d:     dec freeze_timer
+@r:     rts
+
+; A small crab's egg taken back: YELL_EGGS of them give the yell back.
+egg_rescued:
+        lda yells
+        bne @r
+        inc rescued
+        lda rescued
+        cmp #YELL_EGGS
+        bcc @r
+        lda #0
+        sta rescued
+        lda #1
+        sta yells
+        jmp draw_yell
+@r:     rts
+
+; The yell's sign in the status line, on both screens: a bubble if ready.
+draw_yell:
+        lda #C_WHITE
+        sta COLORRAM+YELL_COL
+        lda #32
+        ldx yells
+        beq @s
+        lda #CH_YELL
+@s:     sta SCREEN+YELL_COL
+        sta SCREEN2+YELL_COL
+        rts
+
 ; --- the jaguar ----------------------------------------------------------------
 
 ; ox, oy: the jaguar for obj_near: its middle against Kim's (24 of its 48
@@ -3444,6 +3705,8 @@ jag_active:
 spawn_jaguar:
         lda j_state
         bne @r
+        lda jag_force           ; called with J: now
+        bne @go
         lda night
         cmp #JAG_FIRST_NIGHT
         bcc @r
@@ -3463,6 +3726,8 @@ spawn_jaguar:
         sta j_timer
         rts
 @got:   sty j_nest
+        lda #0
+        sta jag_force
         jsr rand
         and #1
         sta j_face              ; 0 right, 1 left
@@ -3533,6 +3798,19 @@ spawn_jaguar:
         lda #SFX_CAW            ; (a growl: the vulture's cry, for now)
         jmp sound_fx
 
+; J (for testing): the jaguar now, whatever the night and the light, if it
+; is not on the beach already.
+call_jaguar:
+        jsr jag_active
+        bcc @r
+        lda #J_NONE
+        sta j_state
+        sta j_timer
+        sta j_timer+1
+        lda #1
+        sta jag_force
+@r:     rts
+
 ; tmp = the jaguar's largest x: the beach's width - 48 = x_max - 24
 jag_xmax:
         lda x_max
@@ -3546,7 +3824,13 @@ jag_xmax:
 
 ; The jaguar on the beach: to its nest, dig, back off, flee.
 update_jaguar:
-        jsr jag_active
+        lda frozen              ; standing still, unless shooed
+        beq @nfz
+        lda j_state
+        cmp #J_BACK
+        bcs @nfz
+        rts
+@nfz:   jsr jag_active
         bcc @on
         lda j_state
         cmp #J_FLEE
@@ -3953,8 +4237,12 @@ spawn_vulture:
 update_vulture:
         lda v_state
         bne @on
-        rts
-@on:    inc v_anim
+@out:   rts
+@on:    ldy frozen              ; standing still (in the air too), unless
+        beq @nfz                ; shooed
+        cmp #V_FLEE
+        bne @out
+@nfz:   inc v_anim
         cmp #V_SHADOW
         bne @nsh
         jmp @shadow
@@ -4242,6 +4530,7 @@ pow_lo: .byte <10000, <1000, <100, <10
 pow_hi: .byte >10000, >1000, >100, >10
 
         .include "gfx.s"
+        .include "voice.s"
 
 ; --- variables ----------------------------------------------------------------
 
@@ -4396,8 +4685,20 @@ j_timer:    .res 2              ; frames to its coming; then to the next egg
 j_hits:     .res 1
 j_face:     .res 1              ; 0 right, 1 left
 j_anim:     .res 1
+jag_force:  .res 1              ; J pressed: the jaguar now
+jprev:      .res 1              ; J's last state
 down_timer: .res 1              ; frames on the sand: knocked down
-down_guard: .res 1              ; frames before she can be again              ; shoos on the nest: 1 = it has hopped
+down_guard: .res 1              ; frames before she can be again
+yells:      .res 1              ; Kim's yell ready: 1
+yell_timer: .res 1              ; frames of the yell left
+freeze_timer: .res 2            ; frames the enemies still stand still
+frozen:     .res 1              ; 1: they do
+rescued:    .res 1              ; eggs taken back towards a new yell
+g_count:    .res 1              ; the gesture: changes of direction so far,
+g_last:     .res 1              ; the last direction ($04, $08),
+g_window:   .res 1              ; frames left for the next one
+old_nmi:    .res 2              ; the KERNAL's NMI vector
+beach_col:  .res 1              ; $D021 for the beach: sand_col, or a flash              ; shoos on the nest: 1 = it has hopped
 vult_timer: .res 2              ; frames to the next vulture
 reach_x:    .res 1              ; crab_near
 reach_y:    .res 1

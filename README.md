@@ -20,9 +20,9 @@ apps/        programs for more than one machine
 tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
-             memory of Flappy), turtles_gfx.py, turtles_music.py and
-             turtles_profile.py (graphics, music and performance of Defend
-             the Turtles)
+             memory of Flappy), turtles_gfx.py, turtles_music.py,
+             turtles_voice.py and turtles_profile.py (graphics, music, Kim's
+             voice and performance of Defend the Turtles)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -340,7 +340,9 @@ follows Kim pixel by pixel), the radar (step 10: the whole beach in the
 status line, with the nests, the enemies and Kim; the light step as a small
 picture of the moon or the sun), the missing enemies (step 11: the medium
 crab, which eats on the spot and takes 4 shoos, and the jaguar, which digs
-a nest out and knocks Kim down if she gets too close).
+a nest out and knocks Kim down if she gets too close), Kim's yell (step 12:
+fire held and the stick left-right-left-right, "non si fa!" in her own
+voice, a 4-bit sample played by NMI, and every enemy stands still for 10 s).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -349,6 +351,7 @@ a nest out and knocks Kim down if she gets too close).
 | | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
 | Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
 | | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
+| | `make turtles-voice` | writes `apps/turtles/voice.s` (Kim's yell) from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (needs ffmpeg and numpy) |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
 `space` (fire also starts a night and goes on after a message); `M`

@@ -5,11 +5,14 @@
 #   make turtles-profile    where the CPU time goes (py65, about 15 seconds)
 #   make turtles-music      redraw apps/turtles/songs.s from tools/turtles_music.py,
 #                           and WAV previews of the songs and effects in build/music
+#   make turtles-voice      redo apps/turtles/voice.s (Kim's yell) from
+#                           apps/turtles/kim_voice.m4a (needs ffmpeg and numpy)
 #
 # Commodore 64 only: sprites, raster IRQ, multicolour characters, joystick and
 # keyboard matrix.
 
-TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s apps/turtles/sound.s apps/turtles/songs.s
+TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s apps/turtles/sound.s apps/turtles/songs.s \
+	apps/turtles/voice.s
 TURTLES_CFG = apps/turtles/turtles.cfg
 
 build/turtles.prg: $(TURTLES_SRC) $(TURTLES_CFG)
@@ -40,4 +43,11 @@ turtles-profile: build/turtles.prg $(PY)
 turtles-music:
 	python3 tools/turtles_music.py -o apps/turtles/songs.s --wav build/music
 
-.PHONY: turtles turtles-run turtles-gfx turtles-profile turtles-music
+# Kim's yell: the recording cut, filtered and turned into 4-bit samples for
+# the SID's volume register; build/voice.wav is how the C64 should sound.
+turtles-voice: $(PY)
+	@mkdir -p build
+	$(PY) tools/turtles_voice.py apps/turtles/kim_voice.m4a -o apps/turtles/voice.s \
+		--wav build/voice.wav
+
+.PHONY: turtles turtles-run turtles-gfx turtles-profile turtles-music turtles-voice

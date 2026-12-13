@@ -7,113 +7,113 @@
  "deadline": 7520,
  "deadline_all": 18656,
  "first": {
-  "mean": 1248,
-  "max": 4966
+  "mean": 1334,
+  "max": 5046
  },
  "main": {
-  "mean": 3198,
-  "p99": 6535,
-  "max": 8280
+  "mean": 3340,
+  "p99": 6682,
+  "max": 8434
  },
  "total": {
-  "mean": 3579,
-  "max": 8661
+  "mean": 3721,
+  "max": 8815
  },
  "mean_by_category": {
-  "game": 291,
+  "game": 426,
   "colours": 165,
-  "controls": 236,
-  "kim": 430,
+  "controls": 251,
+  "kim": 418,
   "sprites": 445,
-  "turtles": 204,
+  "turtles": 205,
   "crabs": 251,
-  "vulture": 45,
-  "sea": 172,
-  "sound": 153,
-  "scroll": 183,
-  "radar": 663,
-  "jaguar": 124
+  "vulture": 47,
+  "sea": 168,
+  "sound": 152,
+  "scroll": 181,
+  "radar": 662,
+  "jaguar": 134
  },
  "worst_by_category": {
-  "game": 322,
+  "game": 444,
   "colours": 165,
-  "controls": 233,
-  "kim": 799,
+  "controls": 248,
+  "kim": 782,
   "sprites": 708,
-  "turtles": 1128,
-  "crabs": 482,
+  "turtles": 1135,
+  "crabs": 502,
   "vulture": 52,
   "sea": 28,
-  "sound": 902,
+  "sound": 897,
   "scroll": 383,
-  "radar": 3136,
-  "jaguar": 107
+  "radar": 3141,
+  "jaguar": 114
  },
  "worst_night": 5,
  "main_loop": {
   "mean": 1282,
-  "max": 28725
+  "max": 28747
  },
  "routines": [
   [
    "draw_radar",
-   10232032,
-   10.1
+   10212378,
+   9.6
   ],
   [
    "update_sprites",
-   9833185,
-   9.7
-  ],
-  [
-   "kim_on_turtle",
-   8042356,
-   7.9
+   9825647,
+   9.3
   ],
   [
    "irq",
-   7370980,
+   8846960,
+   8.3
+  ],
+  [
+   "kim_on_turtle",
+   7640868,
    7.2
   ],
   [
-   "animate_sea",
-   5248990,
-   5.2
+   "read_controls",
+   5224603,
+   4.9
   ],
   [
    "rplot_px",
-   5210592,
-   5.1
+   5217183,
+   4.9
   ],
   [
-   "read_controls",
-   4767103,
-   4.7
+   "animate_sea",
+   5128911,
+   4.8
   ],
   [
    "move_kim",
-   4485783,
-   4.4
+   4515783,
+   4.3
   ],
   [
    "sprite_x",
    3668450,
-   3.6
+   3.5
   ],
   [
    "camera",
-   3265319,
-   3.2
+   3207097,
+   3.0
   ],
   [
    "check_pinch",
-   3016457,
+   3197212,
    3.0
   ],
   [
    "update_turtles",
-   2707116,
-   2.7
+   2695626,
+   2.5
   ]
  ]
 }
