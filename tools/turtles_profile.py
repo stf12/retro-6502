@@ -55,9 +55,14 @@ CATEGORY = {
     "pick_nest": "crabs", "draw_nest": "crabs",
     "spawn_vulture": "vulture", "update_vulture": "vulture",
     "animate_sea": "sea",
+    "play_song": "sound", "stop_music": "sound", "start_pattern": "sound",
+    "hold_music": "sound", "music_tick": "sound", "play_row": "sound",
+    "load_voice": "sound", "play_note": "sound", "play_sfx": "sound",
+    "sfx_tick": "sound", "sound_init": "sound", "sound_fx": "sound",
+    "toggle_music": "sound",
 }
 CATEGORIES = ["game", "colours", "controls", "kim", "sprites", "turtles", "crabs",
-              "vulture", "sea"]
+              "vulture", "sea", "sound"]
 
 
 class Machine:
@@ -223,7 +228,7 @@ def svg(s):
     the deadline of the main interrupt and the frame's free cycles."""
     colours = {"game": "#888780", "colours": "#B4B2A9", "controls": "#5F5E5A",
                "kim": "#1D9E75", "sprites": "#5DCAA5", "turtles": "#D85A30",
-               "crabs": "#EF9F27", "vulture": "#7F77DD", "sea": "#378ADD"}
+               "crabs": "#EF9F27", "vulture": "#7F77DD", "sea": "#378ADD", "sound": "#D4537E"}
     free = s["frame_cycles"] - s["bad_lines"]
     w, x0, scale = 680, 150, 480 / free
     rows = [("mean frame", s["mean_by_category"]), ("worst frame", s["worst_by_category"])]

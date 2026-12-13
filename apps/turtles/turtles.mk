@@ -3,11 +3,13 @@
 #   make turtles-run        open it in VICE
 #   make turtles-gfx        redraw apps/turtles/gfx.s from the art in tools/turtles_gfx.py
 #   make turtles-profile    where the CPU time goes (py65, about 15 seconds)
+#   make turtles-music      redraw apps/turtles/songs.s from tools/turtles_music.py,
+#                           and WAV previews of the songs and effects in build/music
 #
 # Commodore 64 only: sprites, raster IRQ, multicolour characters, joystick and
 # keyboard matrix.
 
-TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s
+TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s apps/turtles/sound.s apps/turtles/songs.s
 
 build/turtles.prg: $(TURTLES_SRC)
 	@mkdir -p build
@@ -32,4 +34,9 @@ turtles-profile: build/turtles.prg $(PY)
 	$(PY) tools/turtles_profile.py build/turtles.prg build/turtles.lbl --nights 5 \
 		--json docs/images/turtles-profile.json --svg docs/images/turtles-profile.svg
 
-.PHONY: turtles turtles-run turtles-gfx turtles-profile
+# The music and the effects are written as text in tools/turtles_music.py;
+# the previews are an approximation of the SID, to listen before VICE.
+turtles-music:
+	python3 tools/turtles_music.py -o apps/turtles/songs.s --wav build/music
+
+.PHONY: turtles turtles-run turtles-gfx turtles-profile turtles-music

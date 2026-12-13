@@ -20,8 +20,9 @@ apps/        programs for more than one machine
 tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
-             memory of Flappy), turtles_gfx.py and turtles_profile.py (graphics and
-             performance of Defend the Turtles)
+             memory of Flappy), turtles_gfx.py, turtles_music.py and
+             turtles_profile.py (graphics, music and performance of Defend
+             the Turtles)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -332,7 +333,8 @@ arms; the VIC-II moves to bank 1 to make room for the frames), the vulture
 (step 6: from first light its shadow glides to a nest, then it dives and
 eats the eggs until Kim shoos it away), brighter (step 7: three bands of
 colours for the jungle, the beach and the sea, a lighter palette, a brown
-vulture with a see-through shadow).
+vulture with a see-through shadow), music and sound (step 8: a night
+theme, a calypso by day, effects for every event).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -340,10 +342,12 @@ vulture with a see-through shadow).
 | Tasks → *C64 · turtles: run in VICE* | `make turtles-run` | opens it in VICE |
 | | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
 | Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
+| | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
-`space` (fire also starts a night and goes on after a message); `N` jumps to
-the next light step; `run/stop` goes back to BASIC.
+`space` (fire also starts a night and goes on after a message); `M`
+switches the music off and on; `N` jumps to the next light step;
+`run/stop` goes back to BASIC.
 
 The design of the game and how it works: [docs/turtles.md](docs/turtles.md).
 

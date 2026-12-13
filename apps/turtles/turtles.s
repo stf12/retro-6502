@@ -37,11 +37,17 @@
 ; the sea (water with waves). The palette is lighter. The vulture is brown,
 ; with a see-through shadow; high in the sky it is small and its shadow big.
 ; The sand is light grey at night, golden by day, and the sea moves.
+; Step 8: music and sound. Flappy's SID player (sound.s) plays a calm night
+; theme, a calypso from first light, and short tunes for "get ready", "the
+; sun is up" and "game over"; voice 3 gives way to the effects: the shoo, an
+; egg taken and given back, a new nest, the vulture's cry, a pinch, a nest
+; lost. M switches the music off and on.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
 ;   fire, or space                      shoo; start, go on
 ;   N                                   next light step (for testing)
+;   M                                   music off / on
 ;   run/stop                            back to BASIC
 ;
 ; Structure
@@ -110,6 +116,8 @@ VIC_BORDER = $D020
 VIC_BACKGROUND = $D021          ; character pixels %00
 VIC_BGCOL1 = $D022              ; multicolour character pixels %01
 VIC_BGCOL2 = $D023              ; multicolour character pixels %10
+
+SID     = $D400
 
 CIA1_PRA = $DC00                ; keyboard columns (out) / joystick 2 (in)
 CIA1_PRB = $DC01                ; keyboard rows (in)
@@ -292,6 +300,14 @@ start:
         dex
         bpl @nc
 
+        jsr sound_init
+        lda #1
+        sta music_on
+        lda #$FF
+        sta song_req
+        lda #0
+        sta mprev
+
         jsr make_charset
 
         ; keyboard matrix: port A drives the columns, port B reads the rows
@@ -397,6 +413,13 @@ main:
         beq @event
         sta step_shown
         jsr set_colours
+        lda step                ; first light: the day's music
+        cmp #VULT_FIRST_STEP
+        bne @event
+        lda phase
+        bne @event
+        lda #SONG_DAY
+        sta song_req
 @event: lda event
         beq @adv
         ldx #0
@@ -414,6 +437,8 @@ main:
         cmp #P_INTRO
         bne @a2
         jsr clear_msg           ; play
+        lda #SONG_NIGHT
+        sta song_req
         lda #P_PLAY
         sta phase
         jmp main
@@ -510,6 +535,8 @@ start_night:
         jsr draw_scene
         jsr draw_hud
         jsr print_counts
+        lda #SONG_INTRO
+        sta song_req
         lda #0
         sta step_shown
         jsr set_colours         ; before the message: it sets the colour RAM
@@ -549,6 +576,8 @@ end_night:
         inc lives
         jmp @b
 @nb:    jsr print_counts
+        lda #SONG_SUNUP
+        sta song_req
         lda #<msg_dawn
         ldy #>msg_dawn
         jsr print_msg
@@ -563,6 +592,8 @@ end_night:
 ; No turtles left: "game over" until fire.
 game_over:
         jsr print_counts
+        lda #SONG_OVER
+        sta song_req
         lda #<msg_over
         ldy #>msg_over
         jsr print_msg
@@ -732,6 +763,9 @@ leave:
         lda CIA2_PRA            ; the VIC back to bank 0
         ora #%00000011
         sta CIA2_PRA
+        jsr sound_init          ; silence ...
+        lda #0
+        sta SID_VOL             ; ... and volume 0
         jsr K_IOINIT
         jsr K_RESTOR
         jsr K_CINT
@@ -958,6 +992,14 @@ irq:
         ldx #C_RED
 @b:     stx VIC_BORDER
         jsr read_controls
+        lda song_req            ; a song asked for by the main loop
+        bmi @ns
+        ldx #$FF
+        stx song_req
+        sta cur_song
+        jsr play_song
+@ns:    jsr sfx_tick
+        jsr music_tick
         jsr animate_sea
         lda phase
         bne @wait
@@ -1124,9 +1166,19 @@ read_controls:
         lda #$08                ; D: right
         ora joy
         sta joy
-@nd:    ; column 4: N row 7, when it goes down
+@nd:    ; column 4: M row 4, N row 7, when they go down
         lda #%11101111
         jsr read_column
+        sta tmp
+        and #%00010000
+        tax
+        eor mprev
+        beq @nm
+        stx mprev
+        txa
+        beq @nm
+        jsr toggle_music
+@nm:    lda tmp
         and #%10000000
         tax
         eor nprev
@@ -1187,6 +1239,26 @@ wait_phase:
         lda #P_FROZEN           ; until the main loop has done it
         sta phase
 @done:  rts
+
+; M: the music off, or on again with the song of the moment from its start.
+toggle_music:
+        lda music_on
+        eor #1
+        sta music_on
+        bne @on
+        jmp stop_music
+@on:    lda cur_song
+        sta song_req
+        rts
+
+; Effect A on voice 3, from anywhere in the interrupt (X and Y kept).
+sound_fx:
+        stx fx_x
+        sty fx_y
+        jsr play_sfx
+        ldx fx_x
+        ldy fx_y
+        rts
 
 ; A = the column to drive low; returns the rows in A, 1 = key down
 read_column:
@@ -1612,6 +1684,8 @@ night_over:
 
 ; A nest is lost: one turtle less, a red border; none left: game over.
 lose_life:
+        lda #SFX_LOST
+        jsr sound_fx
         lda #BORDER_FLASH
         sta border_timer
         lda #1
@@ -1827,6 +1901,8 @@ leave_tracks:
 ; Turtle X has laid: a nest of 6 eggs under her, on the second row of her
 ; block, in the map (it shows when she leaves).
 make_nest:
+        lda #SFX_LAY
+        jsr sound_fx
         jsr block_addr
         ldy #40
         lda #CH_NEST_L + 3
@@ -1948,6 +2024,8 @@ update_crabs:
         dec eggs
         lda #1
         sta hud_dirty
+        lda #SFX_STEAL
+        jsr sound_fx
         lda #C_CARRY
         sta c_state,x
         jmp @next
@@ -2023,6 +2101,8 @@ crab_step:
 ; and in y (from her middle to its middle), runs to the sea. If it carries an
 ; egg, the egg goes back to its nest.
 shoo:
+        lda #SFX_SHOO
+        jsr sound_fx
         lda #SHOO_FRAMES
         sta shoo_timer
         lda #SHOO_REACH
@@ -2049,6 +2129,8 @@ shoo:
         inc eggs
         lda #1
         sta hud_dirty
+        lda #SFX_BACK
+        jsr sound_fx
 @flee:  lda #C_FLEE
         sta c_state,x
 @next:  dex
@@ -2105,6 +2187,8 @@ check_pinch:
         beq @next
         jsr crab_near
         bcc @next
+        lda #SFX_PINCH
+        jsr sound_fx
         lda #PINCH_FRAMES
         sta pinch_timer
         rts
@@ -2266,7 +2350,9 @@ spawn_vulture:
         sta s_x
         lda #>X_MAX
         sta s_x+1
-@go:    lda #0
+@go:    lda #SFX_CAW            ; its cry: the shadow is coming
+        jsr sound_fx
+        lda #0
         sta v_hits
         lda #V_SHADOW
         sta v_state
@@ -2378,6 +2464,8 @@ update_vulture:
         dec eggs
         lda #1
         sta hud_dirty
+        lda #SFX_STEAL
+        jsr sound_fx
         lda n_eggs,y
         ora n_lost,y
         bne @r3
@@ -2427,6 +2515,10 @@ draw_nest:
         ldy ni
         ldx tx
         rts
+
+; --- sound ----------------------------------------------------------------------------
+
+        .include "sound.s"
 
 ; --- data -------------------------------------------------------------------------
 
@@ -2614,6 +2706,11 @@ fprev:      .res 1              ; fire was down at the last frame
 msb:        .res 1              ; update_sprites: $D010 ...
 ena:        .res 1              ; ... and $D015
 pinch_timer: .res 1             ; frames of half speed
+song_req:   .res 1              ; a song for the interrupt to start, $FF none
+cur_song:   .res 1              ; the song playing (or to play again after M)
+mprev:      .res 1              ; M was down at the last frame
+fx_x:       .res 1              ; sound_fx
+fx_y:       .res 1
 vhigh:      .res 1              ; 1: the vulture is far up, its shadow big
 ox:         .res 2              ; obj_near: the other sprite's world x ...
 oy:         .res 1              ; ... and y
