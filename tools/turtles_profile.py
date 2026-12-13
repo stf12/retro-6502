@@ -67,9 +67,11 @@ CATEGORY = {
     "load_voice": "sound", "play_note": "sound", "play_sfx": "sound",
     "sfx_tick": "sound", "sound_init": "sound", "sound_fx": "sound",
     "toggle_music": "sound",
+    "draw_radar": "radar", "show_radar": "radar", "rrow_of": "radar",
+    "rplot_x": "radar", "rplot_col": "radar", "rplot_px": "radar",
 }
 CATEGORIES = ["game", "colours", "controls", "kim", "sprites", "turtles", "crabs",
-              "vulture", "sea", "sound", "scroll"]
+              "vulture", "sea", "sound", "scroll", "radar"]
 
 
 class Machine:
@@ -251,7 +253,8 @@ def svg(s):
     the deadline of the main interrupt and the frame's free cycles."""
     colours = {"game": "#888780", "colours": "#B4B2A9", "controls": "#5F5E5A",
                "kim": "#1D9E75", "sprites": "#5DCAA5", "turtles": "#D85A30",
-               "crabs": "#EF9F27", "vulture": "#7F77DD", "sea": "#378ADD", "sound": "#D4537E", "scroll": "#639922"}
+               "crabs": "#EF9F27", "vulture": "#7F77DD", "sea": "#378ADD", "sound": "#D4537E", "scroll": "#639922",
+               "radar": "#E24B4A"}
     free = s["frame_cycles"] - s["bad_lines"]
     w, x0, scale = 680, 150, 480 / free
     rows = [("mean frame", s["mean_by_category"]), ("worst frame", s["worst_by_category"])]

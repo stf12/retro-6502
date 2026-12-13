@@ -20,7 +20,8 @@ CH_ICON     = 86          ; hires: a life
 CH_NEST_L   = 87          ; + eggs 0-3
 CH_NEST_R   = 91          ; + eggs 0-3 (the 4th to 6th)
 CH_TURTLE   = 95          ; 54 characters
-NOURCHARS   = 85
+CH_SKY      = 149          ; hires: the light step * 2, + 0/1 (left, right)
+NOURCHARS   = 93
 
 F_DOWN      = 0
 F_UP        = 1
@@ -119,6 +120,14 @@ our_chars:
         .byte $55,$FF,$EF,$FF,$BE,$FF,$EF,$FF   ; turtle 51
         .byte $00,$40,$D0,$D0,$D0,$D0,$D1,$55   ; turtle 52
         .byte $7D,$14,$55,$14,$00,$00,$00,$00   ; turtle 53
+        .byte $1E,$38,$70,$70,$70,$38,$1E,$00   ; sky 0 left (hires)
+        .byte $08,$00,$00,$10,$00,$00,$00,$00   ; sky 0 right (hires)
+        .byte $00,$00,$03,$07,$0E,$0E,$07,$FF   ; sky 1 left (hires)
+        .byte $00,$00,$C0,$00,$00,$00,$00,$FF   ; sky 1 right (hires)
+        .byte $01,$21,$10,$03,$07,$CF,$0F,$FF   ; sky 2 left (hires)
+        .byte $80,$84,$08,$C0,$E0,$F3,$F0,$FF   ; sky 2 right (hires)
+        .byte $21,$10,$03,$C7,$07,$03,$10,$21   ; sky 3 left (hires)
+        .byte $84,$08,$C0,$E3,$E0,$C0,$08,$84   ; sky 3 right (hires)
 
 ; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,
 ; 4, 6 pixels down the block, then down; 0 = an empty cell, not drawn

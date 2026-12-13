@@ -70,7 +70,7 @@ vultures at dawn (they fly by day).
 
 ## 1.5 Later
 
-- Scrolling along the shore, with a map or radar of the nests.
+- The jaguar, out of the jungle at the end of the night.
 - A bonus at the end of the night: the hatchlings run to the sea.
 
 ---
@@ -128,11 +128,16 @@ vultures at dawn (they fly by day).
   shoo, an egg taken and an egg given back, a new nest, the vulture's cry
   when its shadow appears, a crab's pinch, a nest lost. `M` switches the
   music off and on.
-- **Step 9: scrolling (this version).** The beach grows with the nights:
+- **Step 9: scrolling.** The beach grows with the nights:
   one screen on the first (40 columns), two on the second (80), three from
   the third (120). The screen follows Kim, pixel by pixel; turtles, crabs
-  and the vulture go on living out of sight. Next: a radar in the status
-  line, to see them.
+  and the vulture go on living out of sight.
+- **Step 10: the radar (this version).** The whole beach in the status
+  line: the nests with eggs, the crabs and the vulture, Kim, and the part
+  the screen shows. The name of the light step gives way to a small
+  picture: the moon, the moon setting, the sun rising, the sun. A fix: on
+  the wide beaches Kim could walk over the turtles past column 32, and
+  crabs and the vulture aimed at the wrong place for the nests there.
 
 Controls:
 
@@ -190,7 +195,9 @@ right cut at any column: no shapes wider than a pixel or two.
 ## 3.2 The status line
 
 The status line shows the eggs (× 10: a nest of 6 shows as 60), the nests,
-the turtles left (a hires character of ours, green) and the light step. It uses the ROM's letters, copied into our charset with
+the turtles left (a hires character of ours, green), the radar and the
+light step (two hires characters: the moon in white, the setting moon in
+cyan, the rising sun and the sun in yellow). It uses the ROM's letters, copied into our charset with
 the beach characters. The strings are written in lowercase in the source:
 with `-t c64`, ca65 turns them into PETSCII first, and `scrcode` then gives
 the screen codes of the uppercase letters. Its background must be black, but there is only one
@@ -206,6 +213,25 @@ the screen codes of the uppercase letters. Its background must be black, but the
 Line 59 is a *bad line*: the VIC-II stops the CPU to read the characters of
 row 1. The colour is loaded before the wait, so that the store happens in the
 first cycles of the line, before the CPU is stopped.
+
+### The radar
+
+Columns 24-35 of the status line are 12 multicolour characters: 48 × 8
+pixels for the whole beach, however wide (`col_px`, made by `radar_scale`
+for every night, gives the radar's pixel of each column). Their colours:
+%01 light red, the crabs and the vulture (2 pixels wide); %10 yellow, the nests with eggs; %11
+white (colour RAM), Kim and, on the bottom row, the window the screen
+shows. The interrupt at line 250 sets `$D022`/`$D023` to light red and yellow for
+the status line; the one at line 58 sets the jungle's.
+
+Rows 0-6 are the beach from the jungle to the sea: a dot starts on row 0-4
+(`rowtab`, by y / 8) and is 3 rows high. A dot replaces what is under it, in this order: the
+window, the nests, the enemies, Kim; so a crab on a nest shows light red.
+
+There are two sets of 12 characters, after ours. `draw_radar`, in the
+second part of the interrupt, one frame in four, draws into the set not
+shown; the next interrupt, before line 50, shows it (`show_radar`: the 12
+codes on both screens). The radar never shows half drawn.
 
 ## 3.3 The light
 
@@ -254,7 +280,7 @@ the arms are up (12 frames after the button) they wave every 4 frames.
 | `$0801`-`$3FFF` | the program: code and small tables | 5.6 KB now |
 | `$4000`-`$43E7` | the first screen, its sprite pointers at `$43F8` | VIC-II bank 1 |
 | `$4400`-`$47E7` | the second screen, its sprite pointers at `$47F8` | |
-| `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours | |
+| `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours, then the radar's 2 × 12 | |
 | `$5000`- | the sprite frames (59 now), copied at start | up to `$7FFF`: 192 frames |
 | `$8000`- | HIDATA: graphics and music (7.3 KB), then the variables | copied here at start |
 | `$C000`-`$CC7F` | the map of the beach: 25 rows of 128 columns | the CPU only |
@@ -270,7 +296,9 @@ music. So the big read-only data is in a segment of its own, `HIDATA`
 right after the program, and may reach into `$4000`-`$7FFF`; `start` first
 copies it to `$8000`, where it runs, before anything is written into the
 VIC's bank. BASIC's ROM is switched off while the game runs (`$01` = `$36`),
-so that all of `$8000`-`$BFFF` is RAM; the variables follow `HIDATA` there.
+so that all of `$8000`-`$BFFF` is RAM; the variables follow `HIDATA` there,
+and are all set to 0 right after the copy: the RAM there holds anything at
+power on.
 
 ## 3.6 The map
 
@@ -433,7 +461,7 @@ call it.
 
 ## 3.13 Performance
 
-![Where the 6502's time goes: the mean frame takes 2,136 cycles, the worst 6,464, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles (all of them drawn on a new screen after a coarse scroll), to Kim and to the sprites.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 3,090 cycles, the worst 7,705, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the music starting a song and to the sprites.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -456,20 +484,20 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,972 | 6,299 |
-| main interrupt, all of it | 1,972 | 6,299 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 2,353 (13 %) | 6,680 (36 %) |
-| main loop (copying a window, colours, counters) | 768 | 28,994 |
+| main interrupt, first part (to `cli`) | 1,243 | 5,009 |
+| main interrupt, all of it | 2,925 | 7,540 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 3,306 (18 %) | 7,921 (42 %) |
+| main loop (copying a window, colours, counters) | 1,422 | 28,725 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 1,167 cycles before line 58; the worst frame, 11,976 of
+first part leaves 2,457 cycles before line 58; the worst frame, 10,735 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.
 
 The turtles crawl each on a frame of its own (`slot_frame`: frames 0, 2, 4
 and 6 of 8), so that no two of them erase and draw in the same frame; the
-sea and the shore turn on different frames too.
+radar is drawn on frames 1 and 5, the sea and the shore turn on others.
 
 ## 3.14 Scrolling
 

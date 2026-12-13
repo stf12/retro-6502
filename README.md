@@ -336,7 +336,9 @@ colours for the jungle, the beach and the sea, a lighter palette, a brown
 vulture with a see-through shadow), music and sound (step 8: a night
 theme, a calypso by day, effects for every event), scrolling (step 9: the
 beach grows with the nights, from one screen to three, and the screen
-follows Kim pixel by pixel).
+follows Kim pixel by pixel), the radar (step 10: the whole beach in the
+status line, with the nests, the enemies and Kim; the light step as a small
+picture of the moon or the sun).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

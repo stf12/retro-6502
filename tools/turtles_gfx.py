@@ -94,6 +94,52 @@ ICON = [
     "........",
 ]
 
+# the light step in the status line: two hires characters side by side
+# (16 x 8), in place of its name. Night, pre-dawn, first light, dawn.
+#   #  the colour of the cells (sky_colours in turtles.s)
+SKY = [
+    [   # night: the moon and two stars
+        "...####.....#...",
+        "..###...........",
+        ".###............",
+        ".###.......#....",
+        ".###............",
+        "..###...........",
+        "...####.........",
+        "................",
+    ],
+    [   # pre-dawn: the moon going down into the sea
+        "................",
+        "................",
+        "......####......",
+        ".....###........",
+        "....###.........",
+        "....###.........",
+        ".....###........",
+        "################",
+    ],
+    [   # first light: half the sun out of the sea, its rays
+        ".......##.......",
+        "..#....##....#..",
+        "...#........#...",
+        "......####......",
+        ".....######.....",
+        "##..########..##",
+        "....########....",
+        "################",
+    ],
+    [   # dawn: the whole sun and its rays
+        "..#....##....#..",
+        "...#........#...",
+        "......####......",
+        "##...######...##",
+        ".....######.....",
+        "......####......",
+        "...#........#...",
+        "..#....##....#..",
+    ],
+]
+
 # --- nests --------------------------------------------------------------------------
 # Two characters side by side: a ring of dug sand and up to 6 eggs, 3 in each
 # half. The eggs are %10 ($D023, the foam's colour: light at night, white at
@@ -571,6 +617,8 @@ def main():
             tcodes.append(code + tchars.index(cell))
     lines.append("CH_TURTLE   = %d          ; %d characters" % (code, len(tchars)))
     code += len(tchars)
+    lines.append("CH_SKY      = %d          ; hires: the light step * 2, + 0/1 (left, right)" % code)
+    code += 2 * len(SKY)
     lines.append("NOURCHARS   = %d" % (code - 64))
     lines.append("")
     for i, (name, _) in enumerate(FACINGS):
@@ -598,6 +646,11 @@ def main():
         lines.append(hexrow(char_bytes(ch)) + "   ; nest right %d" % i)
     for i, ch in enumerate(tchars):
         lines.append(hexrow(char_bytes(ch)) + "   ; turtle %d" % i)
+    for i, icon in enumerate(SKY):
+        for half in (0, 8):
+            lines.append(hexrow([int(r[half:half + 8].replace("#", "1").replace(".", "0"), 2)
+                                 for r in icon]) + "   ; sky %d %s (hires)"
+                         % (i, "left" if half == 0 else "right"))
     lines.append("")
 
     lines.append("; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,")

@@ -49,6 +49,11 @@
 ; second screen, and the interrupt shows that one instead ($D018). Turtles,
 ; crabs and the vulture go on living out of sight.
 ;
+; Step 10: the radar. The whole beach in 12 multicolour characters of the
+; status line, drawn one frame in four into a second set and then shown:
+; nests in yellow, crabs and the vulture in red, Kim and the window in
+; white. The light step is a small picture instead of its name.
+;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
 ;   fire, or space                      shoo; start, go on
@@ -90,6 +95,7 @@
 
         .import __HIDATA_LOAD__, __HIDATA_RUN__, __HIDATA_SIZE__
         .import __RODATA_RUN__, __RODATA_SIZE__
+        .import __BSS_RUN__, __BSS_SIZE__
 
 ; --- hardware ---------------------------------------------------------------
 
@@ -150,6 +156,7 @@ K_CINT     = $FF81
 C_BLACK = 0
 C_WHITE = 1
 C_RED   = 2
+C_CYAN  = 3
 C_GREEN = 5
 C_YELLOW = 7
 C_ORANGE = 8
@@ -196,10 +203,21 @@ BEACH_LINE = 90                 ; the last line of row 4 (83-90): the edge of
                                 ; the jungle, empty there
 SEA_LINE = 218                  ; the last line of row 20 (211-218): the
                                 ; shore, without %00 and %01 pixels there
-NAME_COL = 28                   ; where the light step is written
 EGGS_COL = 6                    ; the eggs, 3 digits (x 10)
-NESTS_COL = 18                  ; the nests, 1 digit
-LIVES_COL = 21                  ; the turtles left, up to LIVES_MAX
+NESTS_COL = 16                  ; the nests, 1 digit
+LIVES_COL = 18                  ; the turtles left, up to LIVES_MAX
+RADAR_COL = 24                  ; the radar: RADAR_W characters
+SKY_COL = 37                    ; the light step: 2 characters (CH_SKY)
+
+; The radar: the whole beach in RADAR_W multicolour characters of the status
+; line, RADAR_PX pixels wide and 8 high. Two sets of characters after ours:
+; draw_radar draws into the one not shown, the interrupt then shows it.
+RADAR_W = 12
+RADAR_PX = RADAR_W * 4
+CH_RADAR = NROMCHARS + NOURCHARS
+RADAR_CHARS = CHARSET + CH_RADAR * 8
+RADAR_BYTES = RADAR_W * 8       ; one set: 96 bytes
+.assert CH_RADAR + 2 * RADAR_W <= 256, error, "no room for the radar's characters"
 
 ; Kim's limits, in world coordinates of her top left corner (x: from 0 to
 ; x_max, which depends on the beach)
@@ -525,6 +543,7 @@ start_night:
         lda #>SPAWN_FIRST
         sta spawn_timer+1
         jsr beach_size          ; the beach, Kim in its middle, the camera
+        jsr radar_scale
         lda #KIM_Y0
         sta kim_y
         lda #F_DOWN
@@ -829,7 +848,26 @@ copy_hidata:
         inc ptr+1
         dex
         bne @copy
-        rts
+        lda #<__BSS_RUN__       ; then the variables, all 0: the copy's last
+        sta ptr                 ; page runs into them, and nothing else
+        lda #>__BSS_RUN__       ; clears them (the radar's set needs it)
+        sta ptr+1
+        lda #0
+        tay
+        ldx #>__BSS_SIZE__
+        beq @part
+@page:  sta (ptr),y
+        iny
+        bne @page
+        inc ptr+1
+        dex
+        bne @page
+@part:  cpy #<__BSS_SIZE__
+        beq @done
+        sta (ptr),y
+        iny
+        bne @part
+@done:  rts
 
 ; Our charset at CHARSET: the first 64 characters of the ROM (uppercase,
 ; digits, punctuation) for the status line, then the beach.
@@ -1052,7 +1090,18 @@ draw_hud:
         sta COLORRAM+1,x
 @sp:    dex
         bpl @t
-        rts
+        ldx #2 * RADAR_BYTES - 1 ; the radar: both sets empty, ...
+        lda #0
+@rc:    sta RADAR_CHARS,x
+        dex
+        cpx #$FF
+        bne @rc
+        ldx #RADAR_W - 1        ; ... its cells multicolour, %11 in white
+@rw:    lda #8 | C_WHITE
+        sta COLORRAM+RADAR_COL,x
+        dex
+        bpl @rw
+        jmp show_radar
 
 ; The eggs saved, x 10 (6 eggs show as 060), and the nests.
 print_counts:
@@ -1149,23 +1198,18 @@ set_colours:
         cpx #25
         bne @row
 
-        lda step                ; the name: 11 characters
+        ldx step                ; the light step: its 2 characters
+        lda sky_colours,x
+        sta COLORRAM+SKY_COL
+        sta COLORRAM+SKY_COL+1
+        txa
         asl
-        asl
-        asl                     ; step * 8 ...
-        clc
-        adc step
-        adc step
-        adc step                ; ... + step * 3 = step * 11
-        tax
-        ldy #0
-@name:  lda step_names,x
-        sta SCREEN+NAME_COL,y
-        sta SCREEN2+NAME_COL,y
-        inx
-        iny
-        cpy #11
-        bne @name
+        adc #CH_SKY
+        sta SCREEN+SKY_COL
+        sta SCREEN2+SKY_COL
+        adc #1
+        sta SCREEN+SKY_COL+1
+        sta SCREEN2+SKY_COL+1
         rts
 
 ; 8-bit Galois LFSR: a new random number in A and seed (X and Y kept)
@@ -1194,7 +1238,19 @@ irq:
         dec border_timer
         ldx #C_RED
 @b:     stx VIC_BORDER
-        jsr read_controls
+        lda #C_LTRED            ; the radar's colours, until line 58: %01
+        sta VIC_BGCOL1          ; the enemies, %10 the nests
+        lda #C_YELLOW
+        sta VIC_BGCOL2
+        lda radar_ready         ; a new radar drawn: show it
+        beq @nrad
+        lda #0
+        sta radar_ready
+        lda radar_set
+        eor #1
+        sta radar_set
+        jsr show_radar
+@nrad:  jsr read_controls
         lda song_req            ; a song asked for by the main loop
         bmi @ns
         ldx #$FF
@@ -1234,7 +1290,12 @@ irq:
         jmp @spr
 @wait:  jsr wait_phase
 @spr:   jsr update_sprites
-        sei
+        lda sea_tick            ; the radar, on 1 frame of 4, without turtles
+        and #3
+        cmp #1
+        bne @nodr
+        jsr draw_radar
+@nodr:  sei
         dec busy
 @exit:  jmp IRQ_EXIT            ; skips the KERNAL keyboard scan
 
@@ -1485,6 +1546,279 @@ read_column:
         eor #$FF
         rts
 
+; --- the radar ----------------------------------------------------------------------
+
+; The radar's characters in the status line: the set radar_set (both screens).
+show_radar:
+        ldx #RADAR_W - 1
+        lda radar_set           ; 0: CH_RADAR, 1: CH_RADAR + RADAR_W
+        beq @a
+        lda #RADAR_W
+@a:     clc
+        adc #CH_RADAR + RADAR_W - 1
+@c:     sta SCREEN+RADAR_COL,x
+        sta SCREEN2+RADAR_COL,x
+        sec
+        sbc #1
+        dex
+        bpl @c
+        rts
+
+; The column of the beach -> the radar's pixel: col_px[c] = c * RADAR_PX /
+; beach_cols. For every night, after beach_size.
+radar_scale:
+        lda #0
+        sta mtmp                ; the remainder
+        sta mtmp+1              ; the pixel
+        tax
+@c:     lda mtmp+1
+        sta col_px,x
+        lda mtmp
+        clc
+        adc #RADAR_PX
+@d:     cmp beach_cols
+        bcc @s
+        sbc beach_cols
+        inc mtmp+1
+        bne @d
+@s:     sta mtmp
+        inx
+        cpx beach_cols
+        bne @c
+        rts
+
+; Draw the radar into the set not shown, then ask the interrupt to show it.
+; Row 7: the window, what the screen shows, in white; above it, at their
+; place on the beach (rows 0-6: rowtab, 3 rows high), the nests with
+; eggs in yellow, the crabs and the vulture in light red (2 pixels wide),
+; Kim in white.
+; Called from the interrupt's second part, with no zero page.
+draw_radar:
+        lda radar_ready         ; the last one is not shown yet
+        beq @go
+        rts
+@go:    ldy #0                  ; roff = 0 or RADAR_BYTES: the set not shown
+        lda radar_set
+        bne @r0
+        ldy #RADAR_BYTES
+@r0:    sty roff
+        ldx #8                  ; empty: 8 rows of its 12 characters
+        lda #0
+@clr:   .repeat RADAR_W, i
+        sta RADAR_CHARS + i * 8,y
+        .endrepeat
+        iny
+        dex
+        bne @clr
+
+        lda cam_x+1             ; the window: from the camera's column ...
+        sta rx+1
+        lda cam_x
+        ldx #3
+@cc:    lsr rx+1
+        ror
+        dex
+        bne @cc
+        tax
+        lda col_px,x
+        sta rp
+        lda #RADAR_PX - 1       ; ... to the last column shown
+        ldy beach_cols
+        cpy #41
+        bcc @wl
+        lda col_px+37,x
+@wl:    sta rp_end          ; row 7 of its characters, a byte at a time:
+        lsr                     ; full ones, and parts at the two ends
+        lsr
+        sta rx+1                ; the last character
+        lda rp
+        lsr
+        lsr
+        sta rx                  ; the first
+        tax
+@wc:    lda #$FF
+        sta rc                  ; (the byte)
+        cpx rx
+        bne @nf
+        lda rp
+        and #3
+        tay
+        lda win_left,y
+        sta rc
+@nf:    cpx rx+1
+        bne @nl
+        lda rp_end
+        and #3
+        tay
+        lda win_right,y
+        and rc
+        sta rc
+@nl:    txa
+        asl
+        asl
+        asl
+        adc #7                  ; (no carry: at most 95)
+        adc roff
+        tay
+        lda rc
+        sta RADAR_CHARS,y
+        inx
+        cpx rx+1
+        bcc @wc
+        beq @wc
+
+        lda #2                  ; the nests with eggs, in yellow
+        sta rc
+        ldx nests
+        beq @crabs
+@n:     dex
+        lda n_eggs,x
+        beq @nn
+        lda n_lost,x
+        bne @nn
+        lda n_row,x
+        asl
+        asl
+        asl
+        jsr rrow_of
+        lda n_col,x
+        jsr rplot_col
+@nn:    txa
+        bne @n
+
+@crabs: lda #1                  ; the crabs, in red
+        sta rc
+        ldx #NCRABS - 1
+@cr:    lda c_state,x
+        beq @cn
+        lda c_y,x
+        clc
+        adc #10
+        jsr rrow_of
+        lda c_x,x
+        ldy c_xh,x
+        jsr rplot_wide
+@cn:    dex
+        bpl @cr
+
+        lda v_state             ; the vulture: its shadow while it glides
+        beq @kim                ; and dives, the bird on the nest
+        cmp #V_FLEE
+        beq @kim
+        cmp #V_EAT
+        bcs @vb
+        lda s_y
+        jsr rrow_of
+        lda s_x
+        ldy s_x+1
+        jsr rplot_wide
+        jmp @kim
+@vb:    lda v_y
+        clc
+        adc #16
+        jsr rrow_of
+        lda v_x
+        ldy v_x+1
+        jsr rplot_wide
+
+@kim:   lda #3                  ; Kim, in white, last
+        sta rc
+        lda kim_y
+        clc
+        adc #16
+        jsr rrow_of
+        lda kim_x
+        ldy kim_x+1
+        jsr rplot_x
+        inc radar_ready
+        rts
+
+; rrow = the radar's row (0-4) of the world's y in A, by y / 8 (rowtab); a
+; dot there covers that row and the next two
+rrow_of:
+        lsr
+        lsr
+        lsr
+        cmp #31
+        bcc @ok
+        lda #31
+@ok:    stx rx
+        tax
+        lda rowtab,x
+        sta rrow
+        ldx rx
+        rts
+
+; A pixel of colour rc (1-3) on row rrow at world x A (low), Y (high), + 12:
+; the middle of a sprite (X kept).
+rplot_x:
+        clc
+        adc #12
+        bcc @h
+        iny
+@h:     sty rx+1
+        lsr rx+1
+        ror
+        lsr rx+1
+        ror
+        lsr rx+1
+        ror                     ; the column, < 120
+        ; fall through
+; ... at the beach's column A.
+rplot_col:
+        cmp beach_cols
+        bcc @in
+        rts
+@in:    stx rx
+        tax
+        lda col_px,x
+        sta rp
+        ldx rx
+        ; fall through
+; ... at the radar's pixel rp (0-47).
+rplot_px:
+        stx rx
+        lda rp
+        and #3                  ; the bits: 7-6 for pixel 0, 1-0 for pixel 3
+        sta rx+1
+        lda rc
+        asl
+        asl
+        ora rx+1
+        tax
+        lda rp                  ; the byte: (pixel / 4) * 8 + row + roff
+        and #$FC
+        asl
+        adc rrow
+        adc roff
+        tay                     ; the pixel replaced: a crab on a nest is red
+        lda RADAR_CHARS,y
+        and rkeep,x
+        ora rpat,x
+        sta RADAR_CHARS,y
+        lda rrow                ; 3 pixels high, but the window (row 7)
+        cmp #7
+        beq @one
+        lda RADAR_CHARS+1,y
+        and rkeep,x
+        ora rpat,x
+        sta RADAR_CHARS+1,y
+        lda RADAR_CHARS+2,y
+        and rkeep,x
+        ora rpat,x
+        sta RADAR_CHARS+2,y
+@one:   ldx rx
+        rts
+
+; The enemies are 2 pixels wide: the next one too, if there is one.
+rplot_wide:
+        jsr rplot_x
+        inc rp
+        lda rp
+        cmp #RADAR_PX
+        bcc rplot_px
+        rts
+
 ; --- Kim --------------------------------------------------------------------------
 
 ; One pixel per frame in each direction pressed, inside the beach. She faces
@@ -1597,9 +1931,11 @@ kim_on_turtle:
         lda #0
         sta tmp+1
         lda t_col,x
+        asl                     ; column * 8: up to 952 on the widest beach
+        rol tmp+1
         asl
+        rol tmp+1
         asl
-        asl                     ; column < 64: only the last shift carries
         rol tmp+1
         sta tmp
         lda kim_x
@@ -2509,9 +2845,11 @@ spawn_crab:
         lda #0                  ; where it stops: its sprite over the nest,
         sta c_txh,x             ; x = column * 8 - 4, y = row * 8 - 2
         lda n_col,y
+        asl                     ; column * 8: up to 952 on the widest beach
+        rol c_txh,x
         asl
+        rol c_txh,x
         asl
-        asl                     ; column < 64: only the last shift carries
         rol c_txh,x
         sec
         sbc #4
@@ -2866,8 +3204,10 @@ spawn_vulture:
         lda #0                  ; where it lands: x = column * 8 - 4, y = its
         sta v_tx+1              ; feet on the nest's row
         lda n_col,y
+        asl                     ; column * 8: up to 952 on the widest beach
+        rol v_tx+1
         asl
-        asl
+        rol v_tx+1
         asl
         rol v_tx+1
         sec
@@ -3093,6 +3433,26 @@ kind_mask:
         .byte 0, N_JUNGLE-1, N_EDGE-1, N_SAND-1, N_FOAM-1, N_SEA-1
 
 ; the frame (of 8) when each turtle crawls
+; rpat[colour * 4 + pixel]: the colour's bits at the pixel of the byte
+rpat:       .byte $00, $00, $00, $00
+            .byte $40, $10, $04, $01
+            .byte $80, $20, $08, $02
+            .byte $C0, $30, $0C, $03
+; rkeep[colour * 4 + pixel]: the other pixels of the byte
+; rowtab[y / 8]: the radar's row; the beach's y 24-151 -> 0-4
+rowtab:     .byte 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4
+win_left:   .byte $FF, $3F, $0F, $03 ; the window from pixel 0-3 of a character
+win_right:  .byte $C0, $F0, $FC, $FF ; ... to pixel 0-3
+rkeep:
+            .byte $3F, $CF, $F3, $FC
+            .byte $3F, $CF, $F3, $FC
+            .byte $3F, $CF, $F3, $FC
+            .byte $3F, $CF, $F3, $FC
+
+; the light step's colour (colour RAM, hires): night, pre-dawn, first
+; light, dawn
+sky_colours: .byte C_WHITE, C_CYAN, C_YELLOW, C_YELLOW
+
 slot_frame:
         .byte 0, 2, 4, 6
 
@@ -3151,16 +3511,8 @@ pal_jungle: .byte  5,  5,  5,  5    ; green
 pal_shallow: .byte 6,  6,  3,  3    ; colour RAM of the shore: like the water
 pal_sea:    .byte  6,  6,  6,  6    ; colour RAM of the sea: deeper patches
 
-; lowercase here: with -t c64 the strings go through PETSCII first, and
-; scrcode then turns lowercase into the uppercase letters of the screen
-step_names:
-        scrcode "night      "
-        scrcode "pre-dawn   "
-        scrcode "first light"
-        scrcode "dawn       "
-
 hud_text:
-        scrcode "eggs 000   nests 0"
+        scrcode "eggs 000 nests 0"
 hud_text_end:
 
 ; the messages: row, column, text, MSG_EOL ... MSG_END
@@ -3261,6 +3613,15 @@ base:       .res 1
 mask:       .res 1
 tmp:        .res 2              ; scratch for the interrupt
 mtmp:       .res 2              ; scratch for the main loop
+radar_set:  .res 1              ; the radar's set of characters shown: 0, 1
+radar_ready: .res 1             ; draw_radar has drawn the other one
+roff:       .res 1              ; draw_radar: 0 or RADAR_BYTES, the set drawn
+rx:         .res 2              ; draw_radar's scratch
+rp:         .res 1              ; its pixel (0 - RADAR_PX-1) ...
+rp_end:     .res 1
+rrow:       .res 1              ; ... its row (0-7) ...
+rc:         .res 1              ; ... and its colour (1-3)
+col_px:     .res 120            ; radar_scale: the beach's column -> pixel
 cam_t:      .res 2              ; camera_target
 tx:         .res 1              ; X saved by the turtle routines
 tcell:      .res 1

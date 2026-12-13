@@ -7,109 +7,111 @@
  "deadline": 7520,
  "deadline_all": 18656,
  "first": {
-  "mean": 954,
-  "max": 4364
+  "mean": 1243,
+  "max": 5009
  },
  "main": {
-  "mean": 1972,
-  "p99": 4152,
-  "max": 6299
+  "mean": 2925,
+  "p99": 5883,
+  "max": 7540
  },
  "total": {
-  "mean": 2353,
-  "max": 6680
+  "mean": 3306,
+  "max": 7921
  },
  "mean_by_category": {
-  "game": 218,
+  "game": 254,
   "colours": 165,
-  "controls": 239,
-  "kim": 251,
-  "sprites": 355,
-  "turtles": 200,
-  "crabs": 184,
+  "controls": 236,
+  "kim": 426,
+  "sprites": 401,
+  "turtles": 206,
+  "crabs": 211,
   "vulture": 45,
   "sea": 168,
-  "sound": 165,
-  "scroll": 146
+  "sound": 152,
+  "scroll": 189,
+  "radar": 637
  },
  "worst_by_category": {
-  "game": 216,
+  "game": 251,
   "colours": 165,
   "controls": 233,
-  "kim": 981,
-  "sprites": 450,
-  "turtles": 2861,
-  "crabs": 329,
-  "vulture": 27,
-  "sea": 734,
-  "sound": 77,
-  "scroll": 391
+  "kim": 377,
+  "sprites": 878,
+  "turtles": 636,
+  "crabs": 490,
+  "vulture": 69,
+  "sea": 28,
+  "sound": 1015,
+  "scroll": 238,
+  "radar": 3325
  },
- "worst_night": 5,
+ "worst_night": 4,
  "main_loop": {
-  "mean": 768,
-  "max": 28994
+  "mean": 1422,
+  "max": 28725
  },
  "routines": [
   [
+   "draw_radar",
+   10248431,
+   11.0
+  ],
+  [
    "update_sprites",
-   7755924,
-   12.0
+   8581494,
+   9.2
+  ],
+  [
+   "kim_on_turtle",
+   8245903,
+   8.8
   ],
   [
    "irq",
-   5868150,
-   9.1
+   6961245,
+   7.4
   ],
   [
    "animate_sea",
    5128911,
-   7.9
+   5.5
   ],
   [
    "read_controls",
-   4846672,
-   7.5
+   4759921,
+   5.1
   ],
   [
-   "kim_on_turtle",
-   4168687,
-   6.4
+   "rplot_px",
+   4332926,
+   4.6
   ],
   [
    "move_kim",
-   3112422,
-   4.8
+   4147270,
+   4.4
   ],
   [
    "sprite_x",
-   3067102,
-   4.7
-  ],
-  [
-   "update_turtles",
-   2704510,
-   4.2
+   3603759,
+   3.9
   ],
   [
    "camera",
-   2648122,
-   4.1
+   3355756,
+   3.6
+  ],
+  [
+   "update_turtles",
+   2692226,
+   2.9
   ],
   [
    "read_column",
    2440000,
-   3.8
-  ],
-  [
-   "irq_hud",
-   2410186,
-   3.7
-  ],
-  [
-   "check_pinch",
-   1771080,
-   2.7
+   2.6
   ]
  ]
 }
