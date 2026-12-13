@@ -1176,7 +1176,13 @@ move_kim:
         and #1
         beq @move
         rts
-@move:  lda dirs
+@move:  jsr kim_on_turtle         ; already on one (a turtle crawled under
+        lda #0                  ; her feet): she may walk off any way
+        rol
+        sta was_on
+        lda kim_y               ; up or down, then left or right: a move that
+        sta old_y               ; puts her feet on a shell is taken back, so
+        lda dirs                ; she slides around the turtle
         and #$01                ; up
         beq @nu
         lda kim_y
@@ -1190,7 +1196,15 @@ move_kim:
         cmp #Y_MAX
         beq @nd
         inc kim_y
-@nd:    lda dirs
+@nd:    jsr blocked
+        bcc @yok
+        lda old_y
+        sta kim_y
+@yok:   lda kim_x
+        sta old_x
+        lda kim_x+1
+        sta old_x+1
+        lda dirs
         and #$04                ; left
         beq @nl
         lda kim_x
@@ -1212,7 +1226,13 @@ move_kim:
 @ir:    inc kim_x
         bne @nr
         inc kim_x+1
-@nr:    ldx #F_LEFT             ; which way she faces
+@nr:    jsr blocked
+        bcc @xok
+        lda old_x
+        sta kim_x
+        lda old_x+1
+        sta kim_x+1
+@xok:   ldx #F_LEFT             ; which way she faces
         lda dirs
         and #$04
         bne @face
@@ -1227,6 +1247,61 @@ move_kim:
         ldx #F_DOWN
 @face:  stx facing
         inc walk                ; a step every 8 frames
+        rts
+
+; C = 1 if Kim's move must be taken back: her feet are now on a shell, and
+; they were not before the move.
+blocked:
+        lda was_on
+        bne @free
+        jmp kim_on_turtle
+@free:  clc
+        rts
+
+; C = 1 if Kim's feet are on a turtle's shell (X changed). Her feet: x + 6
+; to x + 17, y + 15 to y + 20; the shell: column * 8 + 2 to + 21, t_y + 2 to
+; t_y + 11. They overlap when d = kim_x - column * 8 is between -15 and 15,
+; and e = kim_y - t_y between -18 and -4.
+kim_on_turtle:
+        ldx #NTURTLES-1
+@t:     lda t_state,x
+        beq @next
+        lda #0
+        sta tmp+1
+        lda t_col,x
+        asl
+        asl
+        asl                     ; column < 64: only the last shift carries
+        rol tmp+1
+        sta tmp
+        lda kim_x
+        sec
+        sbc tmp
+        sta tmp
+        lda kim_x+1
+        sbc tmp+1
+        beq @pos
+        cmp #$FF
+        bne @next
+        lda tmp                 ; d < 0: from -15 ($F1) on
+        cmp #$F1
+        bcc @next
+        bcs @y
+@pos:   lda tmp                 ; d >= 0: up to 15
+        cmp #16
+        bcs @next
+@y:     lda kim_y
+        sec
+        sbc t_y,x
+        cmp #$EE                ; -18 ...
+        bcc @next
+        cmp #$FD                ; ... -4
+        bcs @next
+        sec
+        rts
+@next:  dex
+        bpl @t
+        clc
         rts
 
 ; Frame and position of Kim's two sprites. Screen x = world x - cam_x + 24
@@ -2434,6 +2509,9 @@ cam_x:      .res 2              ; the camera: world x of the screen's left edge
 facing:     .res 1              ; F_DOWN, F_UP, F_RIGHT, F_LEFT
 walk:       .res 1              ; frames walked: bits 2-3 = the step of the legs
 dirs:       .res 1
+was_on:     .res 1              ; move_kim: her feet were on a shell already
+old_x:      .res 2              ; move_kim: where she was
+old_y:      .res 1
 joy:        .res 1              ; see read_controls
 nprev:      .res 1              ; N was down at the last frame
 quit:       .res 1

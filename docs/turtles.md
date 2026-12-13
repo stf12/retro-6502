@@ -117,7 +117,9 @@ vultures at dawn (they fly by day).
   sky the bird is small and far, its shadow big; as it comes down the bird
   grows and the shadow shrinks. Also harder: the shoo reaches 20 pixels
   instead of 24, and a vulture on the nest needs two shoos (at the first it
-  hops off and comes back); one is still enough while it dives.
+  hops off and comes back); one is still enough while it dives. Kim no
+  longer walks over the turtles: she stops at their shells and slides
+  around them.
 
 Controls:
 
@@ -210,6 +212,14 @@ mirrored by the script):
 |---|---|
 | 0-15 | walking: facing × 4 + step (stand, one leg, stand, the other leg); from the back the ponytail goes middle, left, middle, right, from the side up and down |
 | 16-23 | shooing: 16 + facing × 2 + 0 (arms low) or 1 (arms high) |
+
+Kim does not walk over the turtles. Her feet (x + 6 to + 17, y + 15 to +
+20) must not overlap a shell (the block's column × 8 + 2 to + 21, t_y + 2 to
++ 11): `move_kim` moves her up or down first and takes the move back if it
+puts her feet on a shell, then does the same left or right, so that she
+slides around the turtle instead of stopping dead. Only the feet count:
+she can stand behind a turtle with her head over its shell. If a turtle
+crawls under her feet, she may walk off in any direction.
 
 The step changes every 4 frames while she walks (bits 2-3 of `walk`); while
 the arms are up (12 frames after the button) they wave every 4 frames.
