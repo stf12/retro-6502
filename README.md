@@ -327,7 +327,9 @@ back to the sea), the small crab (step 3: crabs steal the eggs, Kim shoos
 them away and gets the eggs back), the rules (step 4: turtles instead of
 lives, lost with a nest, nights one harder than the other, score, game over),
 Kim redrawn (step 5: a face, 4 walking frames, a swinging ponytail, waving
-arms; the VIC-II moves to bank 1 to make room for the frames).
+arms; the VIC-II moves to bank 1 to make room for the frames), the vulture
+(step 6: from first light its shadow glides to a nest, then it dives and
+eats the eggs until Kim shoos it away).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

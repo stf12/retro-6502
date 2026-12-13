@@ -17,7 +17,8 @@ Kim is two sprites: a multicolour body and a hires overlay on top of it.
     h  %11  $D026, shared: hair, belt, outlines (black)
     b  the overlay sprite (hires, its own colour): the shoes
 
-The crab is one multicolour sprite (see CRAB_TOP).
+The crab is one multicolour sprite (see CRAB_TOP), the vulture one
+multicolour sprite and a hires one for its shadow (see VULT_FLY).
 
 The art is 12 multicolour pixels wide (24 screen pixels) and 21 rows.
 Left is right mirrored. Only the Python standard library is needed.
@@ -394,6 +395,83 @@ CRAB_LEGS = [
 CRAB_BITS = {".": 0, "s": 1, "o": 2, "h": 3}
 
 
+# --- the vulture -------------------------------------------------------------------
+# One multicolour sprite: black (h, $D026), the tips of the feathers in its
+# own colour (k, dark grey), the bare head in $D025 (s, light red). Frames:
+# flying 0 and 1 (wings up and down, seen from above), eating 0 and 1 (on the
+# ground, head up and down). Its shadow is a hires sprite of its own (#).
+
+VULT_FLY = [
+    [".....ss.....",
+     ".....hh.....",
+     "hh...hh...hh",
+     "hhh.hhhh.hhh",
+     ".hhhhhhhhhh.",
+     "..kkhhhhkk..",
+     "...k.hh.k...",
+     ".....hh.....",
+     "....h..h...."],
+    [".....ss.....",
+     ".....hh.....",
+     ".....hh.....",
+     "...hhhhhh...",
+     "hhhhhhhhhhhh",
+     "kk.hhhhhh.kk",
+     "....khhk....",
+     ".....hh.....",
+     "....h..h...."],
+]
+VULT_EAT = [
+    ["...ss.......",
+     "..sss.......",
+     "..s.hh......",
+     "....hhhh....",
+     "...hhhhhh...",
+     "..hhhhhhhh..",
+     "..hhkhhkhhh.",
+     "..hhhkkhhhh.",
+     "...hhhhhhh..",
+     "....hhhhh...",
+     "....s..s....",
+     "...ss..ss..."],
+    ["............",
+     "............",
+     "............",
+     "....hhhh....",
+     "...hhhhhh...",
+     "..hhhhhhhh..",
+     ".hhhkhhkhhh.",
+     "shhhhkkhhhh.",
+     "ss.hhhhhhh..",
+     "s...hhhhh...",
+     "....s..s....",
+     "...ss..ss..."],
+]
+VULT_BITS = {".": 0, "s": 1, "k": 2, "h": 3}
+SHADOW = [
+    "..........####..........",
+    "###.....########.....###",
+    ".######################.",
+    "...##################...",
+    "......############......",
+    "........########........",
+    "..........####..........",
+]
+
+
+def vulture_frames():
+    return [f + ["." * 12] * (21 - len(f)) for f in VULT_FLY + VULT_EAT]
+
+
+def shadow_bytes():
+    rows = SHADOW + ["." * 24] * (21 - len(SHADOW))
+    out = []
+    for r in rows:
+        v = int(r.replace("#", "1").replace(".", "0"), 2)
+        out += [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+    return out + [0]
+
+
 def crab_frames():
     out = []
     for top in (CRAB_TOP, CRAB_CARRY_TOP):
@@ -474,7 +552,10 @@ def main():
     lines.append("NKIMFRAMES  = %d          ; body frames; the overlays follow" % nframes)
     lines.append("FR_CRAB     = %d          ; the crab's frames: walking 0, 1, carrying 0, 1"
                  % (2 * nframes))
-    lines.append("NFRAMES     = %d" % (2 * nframes + 4))
+    lines.append("FR_VULT     = %d          ; the vulture: flying 0, 1, eating 0, 1"
+                 % (2 * nframes + 4))
+    lines.append("FR_SHADOW   = %d          ; its shadow (hires)" % (2 * nframes + 8))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 9))
     lines.append("")
 
     lines.append("our_chars:")
@@ -517,11 +598,20 @@ def main():
         lines.append("        ; crab %s %d" % ("carrying" if i >= 2 else "walking", i % 2))
         for k in range(0, 64, 16):
             lines.append(hexrow(bs[k:k + 16]))
+    for i, rows in enumerate(vulture_frames()):
+        bs = sprite_bytes(rows, False, VULT_BITS)
+        lines.append("        ; vulture %s %d" % ("eating" if i >= 2 else "flying", i % 2))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
+    bs = shadow_bytes()
+    lines.append("        ; the vulture's shadow (hires)")
+    for k in range(0, 64, 16):
+        lines.append(hexrow(bs[k:k + 16]))
     lines.append("")
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 4))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 9))
     assert code <= 256, "too many characters"
 
 

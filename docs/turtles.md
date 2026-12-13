@@ -100,11 +100,16 @@ vultures at dawn (they fly by day).
   and a crab 0.5 s sooner (down to one every 2 s). A crab at Kim's feet
   pinches her: half speed for 1 s, her shirt flashing. Every night starts
   with "night n, get ready" (3 s, or fire).
-- **Step 5: Kim redrawn (this version).** All 21 rows of the sprite, a face
+- **Step 5: Kim redrawn.** All 21 rows of the sprite, a face
   with eyes, black shorts. Walking has 4 frames in every direction, and her
   ponytail swings with them (from the back and the side); shooing has 2,
   the arms waving low and high. To make room for the frames, the screen,
   the charset and the sprites move to the VIC-II's bank 1.
+- **Step 6: the vulture (this version).** From first light to the end of
+  dawn, one at a time, every 6 s. First only its shadow glides over the sand
+  to a nest (about 2 s); then the vulture dives on it, lands and eats an egg
+  every 1.5 s. Shooed while diving or eating, it flies away. The eggs it eats
+  are gone for good, and a nest it empties costs a turtle.
 
 Controls:
 
@@ -198,7 +203,7 @@ the arms are up (12 frames after the button) they wave every 4 frames.
 | `$4000`-`$43E7` | the screen | VIC-II bank 1 |
 | `$43F8`-`$43FF` | the sprite pointers | |
 | `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours | |
-| `$5000`- | the sprite frames (52 now), copied at start | up to `$7FFF`: 192 frames |
+| `$5000`- | the sprite frames (57 now), copied at start | up to `$7FFF`: 192 frames |
 | `$C000`-`$C3E7` | the map of the beach | the CPU only |
 
 The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
@@ -274,7 +279,27 @@ Kim's shoo reaches 24 pixels in x and in y, from her middle to the crab's.
 A shooed crab that carries an egg gives it back: the nest is redrawn, on
 the screen and in the map, with one egg more.
 
-## 3.10 The game
+## 3.10 The vulture
+
+Two sprites: the vulture (4, multicolour: black in `$D026`, the bare head in
+`$D025`, the tips of the feathers in its own colour, dark grey) and its
+shadow (5, hires, black). Frames: flying with the wings up and down, seen
+from above (they flap every 8 frames), and eating on the ground, head up
+and down (every 16 frames).
+
+| State | | Next |
+|---|---|---|
+| `V_SHADOW` | only the shadow, 1 pixel a frame from 96 pixels away to the nest | `V_DIVE` |
+| `V_DIVE` | the bird comes down 64 pixels onto the nest, over its shadow | `V_EAT` |
+| `V_EAT` | an egg every 75 frames, until the nest is empty | `V_FLEE` |
+| `V_FLEE` | 2 pixels up and 1 right a frame, out of sight | `V_NONE`: 6 s, then the next |
+
+Shooing reaches the vulture while it dives or eats, with the same 24 pixels
+as for the crabs (`obj_near` compares Kim with any sprite's position). The
+shadow is only a warning: shooing it does nothing, but Kim can run to the
+nest and be there when the bird lands.
+
+## 3.11 The game
 
 The game is in one of five phases (`phase`):
 
@@ -302,7 +327,7 @@ The score is the eggs saved, night after night. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 
-## 3.11 World coordinates
+## 3.12 World coordinates
 
 Kim's position is kept in world coordinates (x 0-511, y 0-255), and the
 sprites are placed through a camera: screen x = world x − `cam_x` + 24. On

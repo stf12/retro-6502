@@ -27,6 +27,10 @@
 ; side) and 2 for shooing, the arms waving low and high. The screen, the
 ; charset and the sprites move to the VIC-II's bank 1 ($4000-$7FFF), where
 ; there is room for all the frames.
+; Step 6: the vulture. From first light, one at a time: its shadow (sprite
+; 5) glides over the sand to a nest, then the vulture (sprite 4) dives on it,
+; lands and eats an egg every 1.5 s. Shooed while diving or eating, it flies
+; away. The eggs it eats are gone; a nest it empties costs a turtle.
 ;
 ; Controls
 ;   joystick in port 2, or W A S D      walk
@@ -87,6 +91,8 @@ SPR0_COL = $D027
 SPR1_COL = $D028
 SPR2_COL = $D029                ; the crabs: sprites 2 and 3
 SPR3_COL = $D02A
+SPR4_COL = $D02B                ; the vulture
+SPR5_COL = $D02C                ; its shadow
 
 VIC_CTRL1 = $D011               ; bit 7 = raster line bit 8
 VIC_RASTER = $D012
@@ -121,6 +127,7 @@ C_RED   = 2
 C_GREEN = 5
 C_YELLOW = 7
 C_ORANGE = 8
+C_DKGREY = 11
 C_LTRED = 10
 C_LTBLUE = 14
 
@@ -209,6 +216,20 @@ PINCH_X = 10                    ; a crab this close to Kim's feet pinches
 PINCH_Y = 8
 PINCH_FRAMES = 50               ; 1 s at half speed
 
+; the vulture (one at a time)
+V_NONE  = 0                     ; up in the sky
+V_SHADOW = 1                    ; its shadow glides to a nest
+V_DIVE  = 2                     ; it dives on the nest
+V_EAT   = 3                     ; on the nest, eating
+V_FLEE  = 4                     ; flying away
+VULT_FIRST_STEP = 2             ; from first light
+VULT_FRAMES = 300               ; 6 s between two vultures
+VULT_SHADOW_FROM = 96           ; the shadow starts this far from the nest
+VULT_DIVE = 64                  ; it dives from this high
+EAT_FRAMES = 75                 ; 1.5 s an egg
+VULT_BIT = %00010000            ; sprite 4
+SHADOW_BIT = %00100000          ; sprite 5
+
 ; the game
 LIVES0  = 3                     ; turtles in the status line at the start
 LIVES_MAX = 5
@@ -248,7 +269,8 @@ start:
         sta event
         sta advance
         sta border_timer
-        ldx #NCRABS-1           ; no crab yet for update_sprites
+        sta v_state             ; no vulture ...
+        ldx #NCRABS-1           ; ... and no crab yet for update_sprites
 @nc:    sta c_state,x
         dex
         bpl @nc
@@ -298,11 +320,15 @@ start:
         ; Kim: sprite 1 the body (multicolour), sprite 0 the shoes (hires, on
         ; top: a lower sprite number wins). The crabs: sprites 2 and 3,
         ; multicolour, behind Kim.
-        lda #%00001110
+        lda #%00011110          ; the vulture too; its shadow is hires
         sta SPR_MC
         lda #C_ORANGE
         sta SPR2_COL
         sta SPR3_COL
+        lda #C_DKGREY           ; the tips of its feathers
+        sta SPR4_COL
+        lda #C_BLACK
+        sta SPR5_COL
         lda #0
         sta SPR_PRIO
         sta SPR_XEXP
@@ -424,6 +450,7 @@ start_night:
 @nc:    sta c_state,x           ; (C_NONE = 0)
         dex
         bpl @nc
+        sta v_state             ; (V_NONE = 0)
         ldx #NESTS_MAX-1
 @nn:    sta n_lost,x
         dex
@@ -458,6 +485,10 @@ start_night:
         lda #CRAB_MIN
 @pd:    sta crab_period
         sta crab_timer
+        lda #<VULT_FRAMES
+        sta vult_timer
+        lda #>VULT_FRAMES
+        sta vult_timer+1
 
         jsr draw_scene
         jsr draw_hud
@@ -907,6 +938,8 @@ irq:
         jsr update_turtles
         jsr spawn_crab
         jsr update_crabs
+        jsr spawn_vulture
+        jsr update_vulture
         jsr check_pinch
         jmp @spr
 @wait:  jsr wait_phase
@@ -1235,10 +1268,90 @@ update_sprites:
         sta ena
 @off:   dex
         bpl @crab
+
+        ; the vulture (sprite 4): flying, or eating on the ground; its
+        ; shadow (sprite 5) while it glides and dives
+        lda v_state
+        bne @von
+        jmp @vdone
+@von:   cmp #V_EAT
+        beq @eat
+        lda v_anim              ; flying: wings every 8 frames
+        lsr
+        lsr
+        lsr
+        and #1
+        jmp @vf
+@eat:   lda v_anim              ; eating: head every 16 frames
+        lsr
+        lsr
+        lsr
+        lsr
+        and #1
+        ora #2
+@vf:    clc
+        adc #SPRBASE + FR_VULT
+        sta SPRPTR+4
+        lda v_state
+        cmp #V_SHADOW
+        beq @shadow             ; up in the sky: only the shadow shows
+        lda v_x
+        ldx v_x+1
+        jsr sprite_x
+        sta SPR0_X+8
+        bcc @vy
         lda msb
+        ora #VULT_BIT
+        sta msb
+@vy:    lda v_y
+        clc
+        adc #50
+        sta SPR0_Y+8
+        lda ena
+        ora #VULT_BIT
+        sta ena
+@shadow: lda v_state
+        cmp #V_DIVE+1
+        bcs @vdone              ; landed or flying away: no shadow
+        lda #SPRBASE + FR_SHADOW
+        sta SPRPTR+5
+        lda s_x
+        ldx s_x+1
+        jsr sprite_x
+        sta SPR0_X+10
+        bcc @sy
+        lda msb
+        ora #SHADOW_BIT
+        sta msb
+@sy:    lda s_y
+        clc
+        adc #50
+        sta SPR0_Y+10
+        lda ena
+        ora #SHADOW_BIT
+        sta ena
+@vdone: lda msb
         sta SPR_XMSB
         lda ena
         sta SPR_ENABLE
+        rts
+
+; World x in A (low), X (high) -> screen x: A = its low 8 bits, C = bit 8.
+sprite_x:
+        sec
+        sbc cam_x
+        sta tmp
+        txa
+        sbc cam_x+1
+        sta tmp+1
+        lda tmp
+        clc
+        adc #24
+        tax
+        lda tmp+1
+        adc #0
+        lsr                     ; bit 8 -> C
+        txa
         rts
 
 ; --- the light ----------------------------------------------------------------
@@ -1539,23 +1652,8 @@ spawn_crab:
         dex
         bpl @slot
         rts
-@free:  lda nests               ; a nest with eggs, from a random one on
-        beq @done
-        jsr rand
-        and #NESTS_MAX-1
-        tay
-        lda #NESTS_MAX
-        sta tmp
-@nest:  cpy nests
-        bcs @skip
-        lda n_eggs,y
-        bne @got
-@skip:  iny
-        tya
-        and #NESTS_MAX-1
-        tay
-        dec tmp
-        bne @nest
+@free:  jsr pick_nest
+        bcs @got
 @done:  rts                     ; no eggs anywhere
 @got:   tya
         sta c_nest,x
@@ -1734,7 +1832,24 @@ shoo:
         sta c_state,x
 @next:  dex
         bpl @c
-        rts
+        lda v_state             ; the vulture, diving or eating
+        cmp #V_DIVE
+        beq @v
+        cmp #V_EAT
+        bne @done
+@v:     lda v_x
+        sta ox
+        lda v_x+1
+        sta ox+1
+        lda v_y
+        sta oy
+        lda #3                  ; its middle is 6 rows down, Kim's 9
+        sta dy_off
+        jsr obj_near
+        bcc @done
+        lda #V_FLEE
+        sta v_state
+@done:  rts
 
 ; A crab at Kim's feet pinches her: half speed for PINCH_FRAMES, and no
 ; other pinch meanwhile.
@@ -1766,12 +1881,23 @@ check_pinch:
 ; C = 1 if crab X is within reach_x of Kim in x and within reach_y in y,
 ; comparing kim_y + dy_off with the crab's y.
 crab_near:
-        lda kim_x               ; |kim_x - c_x|
+        lda c_x,x
+        sta ox
+        lda c_xh,x
+        sta ox+1
+        lda c_y,x
+        sta oy
+        ; and on into obj_near
+
+; C = 1 if the sprite at ox, oy is within reach_x of Kim in x and within
+; reach_y in y, comparing kim_y + dy_off with oy.
+obj_near:
+        lda kim_x               ; |kim_x - ox|
         sec
-        sbc c_x,x
+        sbc ox
         sta tmp
         lda kim_x+1
-        sbc c_xh,x
+        sbc ox+1
         bpl @px
         eor #$FF                ; negative: negate the 16 bits
         sta tmp+1
@@ -1786,11 +1912,11 @@ crab_near:
         lda tmp
         cmp reach_x
         bcs @far
-        lda kim_y               ; |kim_y + dy_off - c_y|
+        lda kim_y               ; |kim_y + dy_off - oy|
         clc
         adc dy_off
         sec
-        sbc c_y,x
+        sbc oy
         bpl @py
         eor #$FF
         clc
@@ -1800,6 +1926,209 @@ crab_near:
         sec
         rts
 @far:   clc
+        rts
+
+; C = 1 and Y = a nest that still has eggs, looking from a random one on;
+; C = 0 if there is none.
+pick_nest:
+        lda nests
+        beq @none
+        jsr rand
+        and #NESTS_MAX-1
+        tay
+        lda #NESTS_MAX
+        sta tmp
+@nest:  cpy nests
+        bcs @skip
+        lda n_eggs,y
+        bne @got
+@skip:  iny
+        tya
+        and #NESTS_MAX-1
+        tay
+        dec tmp
+        bne @nest
+@none:  clc
+        rts
+@got:   sec
+        rts
+
+; --- the vulture ----------------------------------------------------------------------
+
+; Every VULT_FRAMES from first light, if there is no vulture, a new one picks
+; a nest with eggs; its shadow starts VULT_SHADOW_FROM pixels to the left or
+; to the right of the nest.
+spawn_vulture:
+        lda step
+        cmp #VULT_FIRST_STEP
+        bcc @no
+        lda v_state
+        bne @no
+        lda vult_timer
+        bne @dec
+        dec vult_timer+1
+@dec:   dec vult_timer
+        lda vult_timer
+        ora vult_timer+1
+        beq @spawn
+@no:    rts
+@spawn: lda #<VULT_FRAMES
+        sta vult_timer
+        lda #>VULT_FRAMES
+        sta vult_timer+1
+        jsr pick_nest
+        bcc @done
+        sty v_nest
+        lda #0                  ; where it lands: x = column * 8 - 4, y = its
+        sta v_tx+1              ; feet on the nest's row
+        lda n_col,y
+        asl
+        asl
+        asl
+        rol v_tx+1
+        sec
+        sbc #4
+        sta v_tx
+        bcs @nb
+        dec v_tx+1
+@nb:    lda n_row,y
+        asl
+        asl
+        asl
+        sec
+        sbc #10
+        sta v_ty
+        clc                     ; the shadow, on the ground: 8 pixels lower
+        adc #8
+        sta s_y
+        jsr rand                ; from the left or from the right
+        bmi @right
+        lda v_tx                ; left: tx - VULT_SHADOW_FROM, at least 0
+        sec
+        sbc #VULT_SHADOW_FROM
+        sta s_x
+        lda v_tx+1
+        sbc #0
+        sta s_x+1
+        bcs @go
+        lda #0
+        sta s_x
+        sta s_x+1
+        beq @go
+@right: lda v_tx                ; right: tx + VULT_SHADOW_FROM, at most X_MAX
+        clc
+        adc #VULT_SHADOW_FROM
+        sta s_x
+        lda v_tx+1
+        adc #0
+        sta s_x+1
+        lda s_x
+        cmp #<X_MAX
+        lda s_x+1
+        sbc #>X_MAX
+        bcc @go
+        lda #<X_MAX
+        sta s_x
+        lda #>X_MAX
+        sta s_x+1
+@go:    lda #V_SHADOW
+        sta v_state
+@done:  rts
+
+; The vulture: the shadow glides to the nest, the bird dives, eats, flies away.
+update_vulture:
+        lda v_state
+        bne @on
+        rts
+@on:    inc v_anim
+        cmp #V_SHADOW
+        beq @shadow
+        cmp #V_DIVE
+        beq @dive
+        cmp #V_EAT
+        bne @flee
+        jmp @eat
+@flee:  lda v_y                 ; V_FLEE: up and to the right, out of sight
+        sec
+        sbc #2
+        sta v_y
+        bcc @gone
+        cmp #4
+        bcc @gone
+        inc v_x
+        bne @r
+        inc v_x+1
+@r:     rts
+@gone:  lda #V_NONE
+        sta v_state
+        rts
+@shadow: lda s_x                ; one pixel a frame towards the nest
+        cmp v_tx
+        bne @move
+        lda s_x+1
+        cmp v_tx+1
+        beq @dive0
+@move:  lda s_x
+        cmp v_tx
+        lda s_x+1
+        sbc v_tx+1
+        bcc @sr
+        lda s_x                 ; s_x > v_tx: left
+        bne @sl
+        dec s_x+1
+@sl:    dec s_x
+        rts
+@sr:    inc s_x
+        bne @r2
+        inc s_x+1
+@r2:    rts
+@dive0: lda v_tx                ; over the nest: the bird comes down
+        sta v_x
+        lda v_tx+1
+        sta v_x+1
+        lda v_ty
+        sec
+        sbc #VULT_DIVE
+        bcc @top
+        cmp #8
+        bcs @y0
+@top:   lda #8
+@y0:    sta v_y
+        lda #V_DIVE
+        sta v_state
+        rts
+@dive:  inc v_y                 ; one pixel a frame
+        lda v_y
+        cmp v_ty
+        bcc @r3
+        lda #V_EAT              ; landed
+        sta v_state
+        lda #EAT_FRAMES
+        sta v_timer
+@r3:    rts
+@eat:   ldy v_nest
+        lda n_eggs,y
+        beq @fly                ; nothing left: off it goes
+        dec v_timer
+        bne @r3
+        lda #EAT_FRAMES
+        sta v_timer
+        lda n_eggs,y            ; one egg less, for good
+        sec
+        sbc #1
+        sta n_eggs,y
+        jsr draw_nest
+        dec eggs
+        lda #1
+        sta hud_dirty
+        lda n_eggs,y
+        ora n_lost,y
+        bne @r3
+        lda #1                  ; the last one: the nest is lost
+        sta n_lost,y
+        jsr lose_life
+@fly:   lda #V_FLEE
+        sta v_state
         rts
 
 ; Draw nest Y with its eggs, on the screen and in the map (X and Y kept).
@@ -2008,6 +2337,21 @@ fprev:      .res 1              ; fire was down at the last frame
 msb:        .res 1              ; update_sprites: $D010 ...
 ena:        .res 1              ; ... and $D015
 pinch_timer: .res 1             ; frames of half speed
+ox:         .res 2              ; obj_near: the other sprite's world x ...
+oy:         .res 1              ; ... and y
+
+; the vulture
+v_state:    .res 1              ; V_NONE ... V_FLEE
+v_x:        .res 2              ; world coordinates of the bird
+v_y:        .res 1
+v_tx:       .res 2              ; where it lands over its nest
+v_ty:       .res 1
+s_x:        .res 2              ; its shadow
+s_y:        .res 1
+v_nest:     .res 1
+v_timer:    .res 1              ; frames to the next egg
+v_anim:     .res 1
+vult_timer: .res 2              ; frames to the next vulture
 reach_x:    .res 1              ; crab_near
 reach_y:    .res 1
 dy_off:     .res 1
