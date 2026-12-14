@@ -72,6 +72,9 @@
 ; and each other, turtles push them; the jaguar scares crabs and vultures;
 ; a vulture waits while a crab is at its nest.
 ;
+; Step 16: warnings. Bubbles in the foam before a crab, the jaguar's eyes in
+; the jungle before it comes, a nest under attack blinking.
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -309,6 +312,11 @@ SPEED_WALK = 4                  ; then a pixel a frame
 SPEED_RUN = 5                   ; from RUN_FRAMES: a pixel and a quarter
 START_FRAMES = 4
 RUN_FRAMES = 25
+BUBBLE_FRAMES = 50              ; bubbles in the foam 1 s before a crab
+JAG_EYES_FRAMES = 100           ; the jaguar's eyes in the jungle 2 s before it
+J_EYES  = 6                     ; (its state meanwhile: not on the beach yet)
+NEST_BLINK = 15                 ; a nest under attack: its eggs on and off,
+                                ; every 16 frames
 FEAR_X = 56                     ; the jaguar this close (middles) scares the
 FEAR_Y = 40                     ; crabs back to the sea, and the vulture away
 CRAB_GAP = 12                   ; two crabs no closer than this in x (when
@@ -657,11 +665,13 @@ start_night:
         bpl @nl
         ldx #NCRABS-1
 @nc:    sta c_state,x           ; (C_NONE = 0)
+        sta c_wait,x
         dex
         bpl @nc
         sta v_state             ; (V_NONE = 0)
         ldx #NESTS_MAX-1
 @nn:    sta n_lost,x
+        sta n_blink,x
         dex
         bpl @nn
         lda #<SPAWN_FIRST
@@ -1440,6 +1450,7 @@ irq:
 @nsp:   jsr update_crabs
         jsr update_vulture
         jsr update_jaguar
+        jsr nests_attacked
         jsr check_pinch
         jmp @spr
 @wait:  jsr wait_phase
@@ -1837,6 +1848,8 @@ draw_radar:
         ldx nests
         beq @crabs
 @n:     dex
+        lda n_blink,x           ; under attack: blinking
+        bne @nn
         lda n_eggs,x
         beq @nn
         lda n_lost,x
@@ -1886,10 +1899,16 @@ draw_radar:
         ldy v_x+1
         jsr rplot_wide
 
-@kim:   lda j_state             ; the jaguar, in red, 2 pixels wide
-        beq @kim0
+@kim:   lda j_state             ; the jaguar, in red, 2 pixels wide (its
+        beq @kim0               ; eyes: blinking)
         cmp #J_DONE
         beq @kim0
+        cmp #J_EYES
+        bne @jon
+        lda j_anim
+        and #16
+        bne @kim0
+@jon:
         lda j_y
         clc
         adc #10
@@ -2376,7 +2395,23 @@ update_sprites:
         ldx #NCRABS-1
 @crab:  lda c_state,x
         bne @con
+        lda c_wait,x            ; bubbles where it will come out
+        bne @bub
         jmp @off
+@bub:   lsr
+        lsr
+        lsr
+        and #1
+        clc
+        adc #SPRBASE + FR_BUBBLE
+        sta SPRPTR+2,x
+        sta SPRPTR2+2,x
+        lda #C_WHITE
+        sta SPR2_COL,x
+        txa
+        asl
+        sta tx2
+        jmp @pos
 @con:   txa
         asl
         sta tx2                 ; 2 X: its registers from SPR0_X + 4
@@ -2420,7 +2455,7 @@ update_sprites:
         adc #SPRBASE + FR_CRAB
         sta SPRPTR+2,x
         sta SPRPTR2+2,x
-        stx tx
+@pos:   stx tx
         lda c_x,x
         pha
         lda c_xh,x
@@ -3222,7 +3257,8 @@ spawn_crab:
         sta crab_timer
         ldy #0                  ; no more than crab_max on the beach
         ldx #NCRABS-1
-@cnt:   lda c_state,x
+@cnt:   lda c_state,x           ; (one in the bubbles counts)
+        ora c_wait,x
         beq @cn
         iny
 @cn:    dex
@@ -3242,6 +3278,7 @@ spawn_crab:
 spawn_one:
         ldx #NCRABS-1           ; a free slot
 @slot:  lda c_state,x
+        ora c_wait,x
         beq @free
         dex
         bpl @slot
@@ -3304,9 +3341,10 @@ spawn_one:
         eor #1
         sta crab_kind
 @kind:  sta c_big,x
-        lda #C_GO
-        sta c_state,x
-        rts
+        lda #BUBBLE_FRAMES      ; first the bubbles (c_state still C_NONE:
+        sta c_wait,x            ; update_crabs lets it out)
+        lda #SFX_BUBBLE
+        jmp sound_fx
 
 ; Every crab on the beach: run to the nest, take an egg, carry it away;
 ; shooed, run back to the sea.
@@ -3314,7 +3352,16 @@ update_crabs:
         ldx #NCRABS-1
 @c:     lda c_state,x
         bne @on
-        jmp @next
+        lda c_wait,x            ; bubbles: out when they are done (none from
+        beq @nw                 ; first light)
+        dec c_wait,x
+        bne @nw
+        lda step
+        cmp #CRAB_LAST_STEP+1
+        bcs @nw
+        lda #C_GO
+        sta c_state,x
+@nw:    jmp @next
 @on:    lda c_kick,x            ; tumbling: 2 pixels a frame away from Kim
         beq @nk
         dec c_kick,x
@@ -4159,6 +4206,77 @@ draw_yell:
         sta SCREEN2+YELL_COL
         rts
 
+; --- warnings ------------------------------------------------------------------
+
+; Every frame of play: a nest an enemy is eating or digging blinks, its
+; eggs on and off every 16 frames (n_blink: off now); when the enemy goes,
+; its eggs come back.
+nests_attacked:
+        ldy nests
+        bne @n
+        rts
+@n:     dey
+        jsr nest_attacked
+        bcs @att
+        lda n_blink,y           ; no longer: eggs back
+        beq @next
+        lda #0
+        sta n_blink,y
+        jsr draw_nest
+        jmp @next
+@att:   lda sea_tick
+        and #NEST_BLINK
+        bne @next
+        lda n_blink,y           ; on <-> off
+        eor #1
+        sta n_blink,y
+        beq @on
+        lda n_eggs,y            ; off: drawn as if empty
+        pha
+        lda #0
+        sta n_eggs,y
+        jsr draw_nest
+        pla
+        sta n_eggs,y
+        jmp @next
+@on:    jsr draw_nest
+@next:  cpy #0
+        bne @n
+        rts
+
+; C = 1 if nest Y (with eggs) is being eaten or dug: a crab at it (C_GRAB),
+; the vulture on it (V_EAT, V_HOP), the jaguar digging it. Y kept.
+nest_attacked:
+        lda n_eggs,y
+        beq @no
+        tya
+        ldx #NCRABS-1
+@c:     ldy c_state,x
+        cpy #C_GRAB
+        bne @cn
+        cmp c_nest,x
+        beq @yes
+@cn:    dex
+        bpl @c
+        ldy v_state
+        cpy #V_EAT
+        beq @v
+        cpy #V_HOP
+        bne @j
+@v:     cmp v_nest
+        beq @yes
+@j:     ldy j_state
+        cpy #J_DIG
+        bne @no2
+        cmp j_nest
+        beq @yes
+@no2:   tay
+@no:    clc
+        rts
+@yes:   tay
+        sec
+        rts
+
 ; --- the jaguar ----------------------------------------------------------------
 
 ; ox, oy: the jaguar for obj_near: its middle against Kim's (24 of its 48
@@ -4282,9 +4400,11 @@ spawn_jaguar:
         lda #0
         sta j_hits
         sta j_anim
-        lda #J_COME
+        lda #J_EYES             ; first its eyes in the jungle, and a growl
         sta j_state
-        lda #SFX_CAW            ; (a growl: the vulture's cry, for now)
+        lda #JAG_EYES_FRAMES
+        sta j_timer
+        lda #SFX_GROWL
         jmp sound_fx
 
 ; J (for testing): the jaguar now, whatever the night and the light, if it
@@ -4322,9 +4442,18 @@ update_jaguar:
 @nfz:   jsr jag_active
         bcc @on
         lda j_state
+        cmp #J_EYES
+        beq @eyes
         cmp #J_FLEE
-        beq @flee
+        beq @fl
         rts
+@fl:    jmp @flee
+@eyes:  inc j_anim              ; the eyes: then out of the jungle
+        dec j_timer
+        bne @er
+        lda #J_COME
+        sta j_state
+@er:    rts
 @on:    jsr jag_scares
         lda j_state
         inc j_anim
@@ -4492,7 +4621,46 @@ jaguar_sprites:
         cmp #J_DONE
         bne @in
 @out:   rts
-@in:
+@in:    cmp #J_EYES
+        bne @body
+        lda #JAG_BITS & $80     ; the eyes: sprite 6, in front of the leaves
+        sta SPR_PRIO
+        lda j_anim              ; open, but closed 4 frames in 32
+        and #31
+        cmp #4
+        bcc @out
+        lda #SPRBASE + FR_EYES
+        sta SPRPTR+6
+        sta SPRPTR2+6
+        lda j_y
+        clc
+        adc #52
+        sta SPR0_Y+12
+        lda j_face              ; over its head: right 30, left -4
+        tay
+        lda j_x
+        clc
+        adc eyes_dx,y
+        pha
+        lda j_x+1
+        adc eyes_dxh,y
+        tax
+        pla
+        jsr sprite_x
+        cpy #0
+        bne @out
+        sta SPR0_X+12
+        lda sxh
+        beq @ee
+        lda msb
+        ora #%01000000
+        sta msb
+@ee:    lda ena
+        ora #%01000000
+        sta ena
+        rts
+@body:  lda #JAG_BITS           ; the body: behind the leaves
+        sta SPR_PRIO
         lda j_anim
         lsr
         lsr
@@ -5036,6 +5204,8 @@ colbit:
 ; the bit of each crab's sprite (2 and 3)
 ; the jaguar facing right (0) or left (1): its x from the nest's, so that
 ; its head is over it, and where it starts from
+eyes_dx:    .byte <30, <-4          ; the eyes from j_x: facing right, left
+eyes_dxh:   .byte >30, >-4
 jag_head:   .byte <-34, <2
 jag_head_h: .byte >-34, >2
 jag_from:   .byte <48, <-48
@@ -5296,6 +5466,8 @@ v_hits:     .res 1
 c_big:      .res NCRABS         ; 1: a medium crab
 c_hits:     .res NCRABS         ; shoos it has taken
 c_kick:     .res NCRABS         ; frames of tumbling left
+c_wait:     .res NCRABS         ; frames of bubbles before it comes out
+n_blink:    .res NESTS_MAX      ; 1: a nest under attack, its eggs off now
 c_kdir:     .res NCRABS         ; 0 left, 1 right
 run_frames: .res 1              ; Kim: frames the same way (up to RUN_FRAMES)
 last_dirs:  .res 1              ; the stick, last frame

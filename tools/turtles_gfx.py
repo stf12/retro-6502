@@ -653,6 +653,41 @@ def crab_frames():
     return out
 
 
+# Warnings. Bubbles rising in the foam, a second before a crab comes out
+# (two frames; their colour, o, is the sprite's own: white). The
+# jaguar's eyes in the jungle, two seconds before it comes out (yellow,
+# black pupils; expanded in height like the jaguar).
+BUBBLES = [
+    ["...o........",
+     "..o.o...o...",
+     "...o...o.o..",
+     "........o...",
+     "....o.......",
+     "...o.o......",
+     "....o.......",
+     "............"],
+    ["........o...",
+     ".......o.o..",
+     "..o.....o...",
+     ".o.o........",
+     "..o....o....",
+     "......o.o...",
+     ".......o....",
+     "............"],
+]
+EYES = [
+    "............",
+    "..oo....oo..",
+    ".oohh..hhoo.",
+    "..oo....oo..",
+]
+
+
+def warning_frames():
+    return [b + ["." * 12] * (21 - len(b)) for b in BUBBLES] + \
+        [EYES + ["." * 12] * (21 - len(EYES))]
+
+
 def flip_frames():
     """A crab tumbling, shooed: the small one and the medium one upside
     down (their rows the other way round, at the top of the sprite)."""
@@ -775,7 +810,10 @@ def main():
                  % (2 * nframes + 31))
     lines.append("FR_FLIP     = %d          ; a crab tumbling: small, medium"
                  % (2 * nframes + 33))
-    lines.append("NFRAMES     = %d" % (2 * nframes + 35))
+    lines.append("FR_BUBBLE   = %d          ; bubbles in the foam: 2 frames"
+                 % (2 * nframes + 35))
+    lines.append("FR_EYES     = %d          ; the jaguar's eyes" % (2 * nframes + 37))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 38))
     lines.append("")
 
     lines.append("our_chars:")
@@ -857,11 +895,16 @@ def main():
         lines.append("        ; %s crab tumbling" % ("medium" if i else "small"))
         for k in range(0, 64, 16):
             lines.append(hexrow(bs[k:k + 16]))
+    for i, rows in enumerate(warning_frames()):
+        bs = sprite_bytes(rows, False, CRAB_BITS)
+        lines.append("        ; %s" % ("the jaguar's eyes" if i == 2 else "bubbles %d" % i))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
     lines.append("")
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 35))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 38))
     assert code <= 256, "too many characters"
 
 

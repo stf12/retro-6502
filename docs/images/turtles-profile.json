@@ -7,113 +7,113 @@
  "deadline": 7520,
  "deadline_all": 18656,
  "first": {
-  "mean": 1520,
-  "max": 6201
+  "mean": 1496,
+  "max": 5778
  },
  "main": {
-  "mean": 3794,
-  "p99": 8638,
-  "max": 11835
+  "mean": 4172,
+  "p99": 8783,
+  "max": 12906
  },
  "total": {
-  "mean": 4175,
-  "max": 12216
+  "mean": 4553,
+  "max": 13287
  },
  "mean_by_category": {
-  "game": 536,
+  "game": 945,
   "colours": 165,
-  "controls": 253,
-  "kim": 487,
-  "sprites": 449,
-  "turtles": 215,
-  "crabs": 462,
+  "controls": 252,
+  "kim": 468,
+  "sprites": 467,
+  "turtles": 214,
+  "crabs": 428,
   "vulture": 48,
   "sea": 168,
-  "sound": 155,
-  "scroll": 179,
-  "radar": 705,
-  "jaguar": 136
+  "sound": 154,
+  "scroll": 180,
+  "radar": 704,
+  "jaguar": 142
  },
  "worst_by_category": {
-  "game": 630,
+  "game": 1022,
   "colours": 165,
-  "controls": 249,
-  "kim": 1383,
-  "sprites": 909,
-  "turtles": 1980,
-  "crabs": 2091,
+  "controls": 248,
+  "kim": 1346,
+  "sprites": 871,
+  "turtles": 1836,
+  "crabs": 3134,
   "vulture": 27,
   "sea": 28,
-  "sound": 39,
-  "scroll": 481,
-  "radar": 3386,
-  "jaguar": 632
+  "sound": 38,
+  "scroll": 388,
+  "radar": 3299,
+  "jaguar": 669
  },
- "worst_night": 3,
+ "worst_night": 4,
  "main_loop": {
-  "mean": 1294,
-  "max": 28723
+  "mean": 1313,
+  "max": 17089
  },
  "routines": [
   [
    "draw_radar",
-   10741366,
-   9.0
-  ],
-  [
-   "update_sprites",
-   9965848,
+   10887946,
    8.3
   ],
   [
+   "update_sprites",
+   10355455,
+   7.9
+  ],
+  [
    "irq",
-   8825010,
-   7.4
+   9029550,
+   6.9
+  ],
+  [
+   "nest_attacked",
+   8561414,
+   6.5
   ],
   [
    "kim_on_turtle",
-   7113834,
-   5.9
+   6875485,
+   5.2
   ],
   [
    "rplot_px",
-   5752864,
-   4.8
+   5623154,
+   4.3
   ],
   [
    "read_controls",
-   5268102,
-   4.4
+   5241088,
+   4.0
   ],
   [
    "animate_sea",
    5128911,
-   4.3
+   3.9
   ],
   [
    "crab_on_turtle",
-   4905929,
-   4.1
-  ],
-  [
-   "move_kim",
-   3661146,
-   3.1
+   4214678,
+   3.2
   ],
   [
    "sprite_x",
-   3656864,
-   3.1
-  ],
-  [
-   "kim_on_crab",
-   3487926,
+   3828936,
    2.9
   ],
   [
-   "check_pinch",
-   3237870,
-   2.7
+   "move_kim",
+   3611538,
+   2.8
+  ],
+  [
+   "nests_attacked",
+   3606794,
+   2.8
   ]
  ]
 }

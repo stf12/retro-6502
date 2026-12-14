@@ -70,6 +70,7 @@ CATEGORY = {
     "crab_on_turtle": "crabs", "crab_pushed": "crabs", "crab_step0": "crabs",
     "crab_aside": "crabs", "crabs_apart": "crabs", "kim_on_crab": "kim",
     "jag_scares": "jaguar", "fear_x": "jaguar", "fear_y": "jaguar",
+    "nests_attacked": "game", "nest_attacked": "game",
     "spawn_jaguar": "jaguar", "update_jaguar": "jaguar", "jag_step": "jaguar",
     "jag_active": "jaguar", "jag_obj": "jaguar", "jag_xmax": "jaguar",
     "shoo_jaguar": "jaguar", "check_knock": "jaguar", "jaguar_sprites": "jaguar",

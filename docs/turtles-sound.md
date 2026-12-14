@@ -64,9 +64,11 @@ bass and the melody go on), one frame of register values after the other
 | `SFX_STEAL` | an egg taken by a crab, eaten or dug out |
 | `SFX_BACK` | an egg given back |
 | `SFX_LAY` | a new nest |
-| `SFX_CAW` | the vulture's shadow appears, a peck, the jaguar comes out |
+| `SFX_CAW` | the vulture's shadow appears, a peck |
 | `SFX_PINCH` | a pinch, a push, Kim knocked down |
 | `SFX_LOST` | a nest lost |
+| `SFX_BUBBLE` | bubbles in the foam: a crab is coming out |
+| `SFX_GROWL` | the jaguar's eyes in the jungle |
 
 `sound_fx` keeps X and Y, so that the crabs' and the turtles' loops can
 call it.

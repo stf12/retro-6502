@@ -164,10 +164,13 @@ the enemies come more often: section [3.18](#318-pace-and-balance).
   runs after half a second; a shooed crab tumbles away from her; quicker
   enemies, crabs in pairs at pre-dawn; enemies pick any nest (they went
   mostly to the first one).
-- **Step 15: who meets whom (this version).** Kim does not walk through
+- **Step 15: who meets whom.** Kim does not walk through
   crabs; crabs walk around turtles and each other, and a turtle pushes
   them; the jaguar scares crabs and vultures away; a vulture does not land
   on a nest a crab is at.
+- **Step 16: warnings (this version).** Bubbles in the foam before a crab,
+  the jaguar's eyes in the jungle before it comes, a nest under attack
+  blinking, on the beach and on the radar.
 
 Controls:
 
@@ -508,6 +511,16 @@ The animals on the beach notice each other (step 15):
 | the jaguar | a vulture | over a nest that near, it flies away | `jag_scares` |
 | a vulture | a crab at its nest | it does not land: its shadow slides 8 pixels on and glides back, until the nest is free | `update_vulture` (`@over`) |
 
+### Warnings
+
+Nothing comes out of nowhere (step 16):
+
+| Warning | When | How |
+|---|---|---|
+| bubbles in the foam, and a bloop (`SFX_BUBBLE`) | 1 s before a crab comes out, where it will | the crab's slot is taken (`c_wait`) but it is not out yet (`c_state` = `C_NONE`): its sprite shows 2 frames of white bubbles (`FR_BUBBLE`) |
+| the jaguar's eyes in the jungle, and a growl (`SFX_GROWL`) | 2 s before it comes out, over its head | `J_EYES`: sprite 6 shows the eyes (`FR_EYES`), in front of the leaves (`$D01B`), closed 4 frames in 32; on the radar a blinking red dot |
+| a nest blinking | while a crab eats at it (`C_GRAB`), the vulture is on it or the jaguar digs it | `nests_attacked`: every 16 frames its eggs off (drawn as an empty nest) and on (`n_blink`); on the radar its yellow dot blinks with it |
+
 ## 3.13 Kim's yell
 
 **The gesture** (`check_gesture`, in the interrupt's first part): while
@@ -570,14 +583,14 @@ an egg back to a lost nest, the turtle stays lost.
 
 Flappy's player plays five songs (a calm night in A minor, a calypso from
 first light, and the short ones for "get ready", "the sun is up" and "game
-over"), written as text in `tools/turtles_music.py`; seven effects take
+over"), written as text in `tools/turtles_music.py`; nine effects take
 voice 3 for a few frames; Kim's yell is a recording played through the
 volume register. All of it, with a guide to the code:
 [turtles-sound.md](turtles-sound.md).
 
 ## 3.16 Performance
 
-![Where the 6502's time goes: the mean frame takes 3,958 cycles, the worst 12,000, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 4,335 cycles, the worst 13,071, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -600,13 +613,13 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,520 | 6,201 |
-| main interrupt, all of it | 3,794 | 11,835 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 4,175 (22 %) | 12,216 (65 %) |
-| main loop (copying a window, colours, counters) | 1,294 | 28,723 |
+| main interrupt, first part (to `cli`) | 1,496 | 5,778 |
+| main interrupt, all of it | 4,172 | 12,906 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 4,553 (24 %) | 13,287 (71 %) |
+| main loop (copying a window, colours, counters) | 1,313 | 17,089 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 1,265 cycles before line 58; the worst frame, 6,440 of
+first part leaves 1,688 cycles before line 58; the worst frame, 5,369 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.

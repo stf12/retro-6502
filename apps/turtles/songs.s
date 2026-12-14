@@ -498,8 +498,10 @@ SFX_LAY    = 3
 SFX_CAW    = 4
 SFX_PINCH  = 5
 SFX_LOST   = 6
-sfx_lo: .byte <sfx_shoo, <sfx_steal, <sfx_back, <sfx_lay, <sfx_caw, <sfx_pinch, <sfx_lost
-sfx_hi: .byte >sfx_shoo, >sfx_steal, >sfx_back, >sfx_lay, >sfx_caw, >sfx_pinch, >sfx_lost
+SFX_BUBBLE = 7
+SFX_GROWL  = 8
+sfx_lo: .byte <sfx_shoo, <sfx_steal, <sfx_back, <sfx_lay, <sfx_caw, <sfx_pinch, <sfx_lost, <sfx_bubble, <sfx_growl
+sfx_hi: .byte >sfx_shoo, >sfx_steal, >sfx_back, >sfx_lay, >sfx_caw, >sfx_pinch, >sfx_lost, >sfx_bubble, >sfx_growl
 sfx_shoo:
         .byte $03, $00, $08
         .byte $81, $30,  $81, $28,  $81, $20,  $81, $18,  $81, $12,  $81, $0C
@@ -530,4 +532,13 @@ sfx_lost:
         .byte $21, $20,  $21, $1F,  $21, $1E,  $21, $1D,  $21, $1C,  $21, $1B,  $21, $1A,  $21, $19
         .byte $21, $18,  $21, $17,  $21, $16,  $21, $15,  $21, $14,  $21, $13,  $21, $12,  $21, $11
         .byte $21, $10,  $21, $0F,  $21, $0E,  $21, $0D
+        .byte 0
+sfx_bubble:
+        .byte $03, $00, $08
+        .byte $11, $18,  $11, $24,  $10, $24,  $11, $1C,  $11, $2A,  $10, $2A,  $11, $20,  $11, $30
+        .byte 0
+sfx_growl:
+        .byte $0A, $00, $08
+        .byte $41, $05,  $81, $04,  $41, $05,  $81, $04,  $41, $06,  $81, $05,  $41, $05,  $81, $04
+        .byte $41, $04,  $81, $03,  $41, $04,  $81, $03,  $41, $03,  $81, $03,  $41, $03,  $81, $02
         .byte 0
