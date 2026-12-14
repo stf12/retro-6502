@@ -1,4 +1,4 @@
-# Defend the Turtles (Commodore 64, PAL)
+# Defender of the Turtles (Commodore 64, PAL)
 
 A game for the C64, built one step at a time. Its dynamics are inspired by
 Capcom's *Commando* (1985), turned around: the player does not attack, but
@@ -7,6 +7,8 @@ Capcom's *Commando* (1985), turned around: the player does not attack, but
 Kim watches over the sea turtles that come up a volcanic beach at night to
 lay their eggs. Crabs, vultures and a jaguar want the eggs: Kim shoos them
 away from the nests until dawn, when the hatchlings run to the sea.
+
+![The poster: Kim in the middle, her stick raised against the vulture, her ponytail flying; a turtle at each side; the jaguar on the left, the crabs on the right; the title DEFENDER OF THE TURTLES above, on the night sea.](images/turtles-poster.png)
 
 The steps, one line each (the order in which the game grew):
 
@@ -29,7 +31,13 @@ The steps, one line each (the order in which the game grew):
 17. The same game in less time.
 18. The music follows the danger.
 19. Dawn's reward: the hatchlings and the night's points.
-20. The radar shows the nests in danger, no longer the enemies (this version).
+20. The radar shows the nests in danger, no longer the enemies.
+21. An intro, the poster and two pages of instructions, and a disk (this version).
+
+On the real machine, or in VICE, the game comes on a disk:
+`make turtles-d64` writes `build/turtles.d64`, and `make turtles-d64-run`
+opens it in VICE. `LOAD"*",8,1` and `RUN` start the intro, which loads
+the game (see *The intro and the disk* below).
 
 Source: `apps/turtles/turtles.s`, with `sound.s` (the music player),
 `songs.s` (the music), `gfx.s` (characters and sprites) and `voice.s` (Kim's
@@ -383,6 +391,44 @@ Where the limits come from:
 While Kim yells, the NMIs of her voice take about 8,900 cycles a frame
 (57 of every 126), the game waiting: some 11,000 of 18,656.
 
+### The intro and the disk
+
+The intro is a program of its own, `apps/turtles_intro/intro.s`, the first
+on the disk (`DEFENDER`, then `TURTLES`). It shows the poster until space
+or fire, then two pages: the story and the enemies, each with its sprite
+walking beside it; then the controls, Kim's yell, the night and the
+points. The night's song plays all along (the game's `sound.s` and
+`songs.s`). At the last space it loads the game and runs it.
+
+**The poster** is drawn by `tools/turtles_poster.py` with simple shapes
+(polygons, ellipses, thick lines) on a 320 × 200 picture, four times finer;
+each wide pixel of the multicolour bitmap (160 × 200) takes the colour
+most of its points have. Shading is dithering: two colours mixed by a 4 × 4
+ordered pattern, used on the sea (black at the top, light blue near the
+shore) and on large surfaces only. Then every 4 × 8 cell is allowed what
+the VIC-II allows, the background and 3 colours of its own; a fourth
+colour becomes the nearest kept, the figures counting more than the sea.
+
+**Memory.** The intro's file is about 17 KB: the program, the music, the
+poster (10,000 bytes: bitmap, screen and colour RAM) and 14 sprite frames.
+The VIC-II works in bank 3: the poster's screen at `$C000`, the pages'
+screen at `$C400`, 128 characters copied from the ROM's upper and lower
+case set at `$C800`, the sprites at `$CC00`, the bitmap at `$E000`, under
+the KERNAL ROM (the VIC-II reads the RAM there, and the CPU's writes go to
+it).
+
+**Loading the game.** The game loads at `$0801`, over the intro. So the
+intro copies a small loader into the cassette buffer (`$0340`) and jumps
+there. The loader gives the machine back to the KERNAL (`IOINIT`,
+`RESTOR`, `CINIT`: the CIAs, the vectors, the screen), loads `TURTLES`
+from the drive the intro came from (`$BA`) and starts it as `RUN` does
+(`$A659`, then `$A7AE`). If the file is not there, it says so and returns
+to BASIC.
+
+**The disk.** `tools/d64.py` writes a 1541 image in Python, as the DOS
+would lay the files out; `python3 tools/d64.py build/turtles.d64 --list`
+shows its directory.
+
 ## Tools
 
 | Command | What it does |
@@ -395,6 +441,10 @@ While Kim yells, the NMIs of her voice take about 8,900 cycles a frame
 | `make turtles-profile` | the cycle budget: `docs/images/turtles-profile.svg` |
 | `make turtles-balance` | the bot plays: `docs/images/turtles-balance.svg` |
 | `make turtles-figures` | the figures of this document |
+| `make turtles-intro` | builds `build/turtles_intro.prg`, the intro |
+| `make turtles-poster` | `apps/turtles_intro/art.s` from `tools/turtles_poster.py`, and `docs/images/turtles-poster.png` |
+| `make turtles-d64` | `build/turtles.d64`: the intro, then the game (`tools/d64.py`) |
+| `make turtles-d64-run` | opens the disk in VICE: the intro, then the game |
 
 The profiler and the bot run the real program in py65, a 6502 emulator in
 Python: the interrupts called as the VIC-II would, the joystick set by an

@@ -7,7 +7,8 @@
 #   apps/calc/calc.mk    the calculator, for Chiplab and C64
 #   apps/sidpiano/sidpiano.mk  the SID piano, C64 only
 #   apps/flappy/flappy.mk      Flappy, a game for the C64
-#   apps/turtles/turtles.mk    Defend the Turtles, a game for the C64
+#   apps/turtles/turtles.mk    Defender of the Turtles, a game for the C64
+#   apps/turtles_intro/intro.mk  its intro (poster, instructions) and the disk
 #   firmware/firmware.mk firmware for the ATmega32U4 MCU on Chiplab board
 #
 # Run make from this folder: all paths are relative to it.
@@ -22,6 +23,7 @@ include apps/calc/calc.mk
 include apps/sidpiano/sidpiano.mk
 include apps/flappy/flappy.mk
 include apps/turtles/turtles.mk
+include apps/turtles_intro/intro.mk
 include firmware/firmware.mk
 
 .DEFAULT_GOAL := all

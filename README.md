@@ -16,14 +16,16 @@ apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
-  turtles/   Defend the Turtles, a game for the C64: turtles.s + turtles.mk
+  turtles/   Defender of the Turtles, a game for the C64: turtles.s + turtles.mk
+  turtles_intro/  its intro (poster, instructions) and the disk: intro.s + intro.mk
 tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
              memory of Flappy), turtles_gfx.py, turtles_music.py,
-             turtles_voice.py, turtles_profile.py, turtles_balance.py and
-             turtles_figures.py (graphics, music, Kim's voice, performance,
-             balance and figures of Defend the Turtles)
+             turtles_voice.py, turtles_profile.py, turtles_balance.py,
+             turtles_figures.py and turtles_poster.py (graphics, music,
+             Kim's voice, performance, balance, figures and poster of
+             Defender of the Turtles), d64.py (1541 disk images)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -317,17 +319,18 @@ cycle by cycle, and the memory byte by byte):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 
-## Defend the Turtles (C64 game)
+## Defender of the Turtles (C64 game)
 
 A game for the C64 (PAL), written step by step, its dynamics inspired by
 Commando turned around: Kim does not attack, she defends the sea turtles
 that lay their eggs on a volcanic beach, keeping crabs, vultures and a
 jaguar away from the nests until dawn, when the hatchlings run to the sea.
-In 20 steps so far: four light steps from night to dawn, a beach up to
+In 21 steps so far: four light steps from night to dawn, a beach up to
 three screens wide that scrolls with Kim, three kinds of enemies (each with
 its warning), a radar that shows the nests in danger, Kim's yell in her own
 voice, music that follows the danger, nights one harder than the other and
-the night's points at dawn. The steps, one line each, are at the top of
+the night's points at dawn, and an intro with a poster and instructions on
+a disk. The steps, one line each, are at the top of
 [docs/turtles.md](docs/turtles.md).
 
 | VS Code | Terminal | What it does |
@@ -340,6 +343,9 @@ the night's points at dawn. The steps, one line each, are at the top of
 | | `make turtles-balance` | a bot plays 8 games of 5 nights: eggs saved and lost, night by night (`docs/images/turtles-balance.svg`) |
 | | `make turtles-voice` | writes `apps/turtles/voice.s` (Kim's yell) from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (needs ffmpeg and numpy) |
 | | `make turtles-figures` | draws the figures of `docs/turtles.md` from the game's art and numbers |
+| Tasks → *C64 · turtles: disk in VICE* | `make turtles-d64-run` | builds `build/turtles.d64` (the intro, then the game) and opens it in VICE |
+| | `make turtles-intro` | builds `build/turtles_intro.prg`, the intro alone (it needs the disk to load the game) |
+| | `make turtles-poster` | redraws the poster, `apps/turtles_intro/art.s`, from `tools/turtles_poster.py` |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D` (hold a direction
 and Kim runs), shoo with fire or `space` (fire also starts a night and goes

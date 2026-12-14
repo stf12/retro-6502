@@ -232,6 +232,12 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · turtles: disk in VICE",
+      "type": "shell",
+      "command": "make turtles-d64-run",
+      "problemMatcher": []
+    },
+    {
       "label": "C64 · turtles: measure the performance",
       "type": "shell",
       "command": "make turtles-profile",

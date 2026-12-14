@@ -1,4 +1,4 @@
-# --- Defend the Turtles: a game for the C64 (PAL) --------------------------------
+# --- Defender of the Turtles: a game for the C64 (PAL) ----------------------------
 #   make turtles            build/turtles.prg
 #   make turtles-run        open it in VICE
 #   make turtles-gfx        redraw apps/turtles/gfx.s from the art in tools/turtles_gfx.py

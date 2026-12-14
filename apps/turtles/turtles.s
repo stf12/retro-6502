@@ -1,5 +1,5 @@
 ; ---------------------------------------------------------------------------
-; turtles.s - Defend the Turtles, a game for the Commodore 64 (PAL)
+; turtles.s - Defender of the Turtles, a game for the Commodore 64 (PAL)
 ;
 ; Kim watches over the sea turtles that come up a black sand beach at night
 ; to lay their eggs, and keeps crabs, vultures and the jaguar away from the

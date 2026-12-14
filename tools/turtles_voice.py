@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kim's yell for Defend the Turtles: a recording -> apps/turtles/voice.s.
+"""Kim's yell for Defender of the Turtles: a recording -> apps/turtles/voice.s.
 
 The C64 plays it as a 4-bit sample through the SID's volume register
 ($D418), one value per NMI of CIA 2's timer A, VOICE_RATE times a second.

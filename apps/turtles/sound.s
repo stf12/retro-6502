@@ -1,6 +1,6 @@
 ; ---------------------------------------------------------------------------
-; sound.s - Defend the Turtles' music player and sound effects, included by
-; turtles.s
+; sound.s - Defender of the Turtles' music player and sound effects,
+; included by turtles.s and by the intro (apps/turtles_intro/intro.s)
 ;
 ; Flappy's player (apps/flappy/sound.s), with the turtles' effects and other
 ; zero page pointers. It reads the format of the SID piano's tracker (cells

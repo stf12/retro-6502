@@ -1,4 +1,4 @@
-# Defend the Turtles: music, effects and Kim's voice
+# Defender of the Turtles: music, effects and Kim's voice
 
 How the game makes its sounds on the C64's SID: the music player, the
 effects, and how Kim yells "non si fa!" in a real voice. The game itself is

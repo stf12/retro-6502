@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure where Defend the Turtles' CPU time goes, frame by frame.
+"""Measure where Defender of the Turtles' CPU time goes, frame by frame.
 
     make turtles-profile
     .venv/bin/python tools/turtles_profile.py build/turtles.prg build/turtles.lbl \\
@@ -268,7 +268,7 @@ def svg(s):
     rows = [("mean frame", s["mean_by_category"]), ("worst frame", s["worst_by_category"])]
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d 250" '
            'font-family="sans-serif" font-size="12">' % w,
-           '<title>Where the 6502\'s time goes in Defend the Turtles</title>']
+           '<title>Where the 6502\'s time goes in Defender of the Turtles</title>']
     for i, (label, cats) in enumerate(rows):
         y = 40 + i * 50
         out.append('<text x="10" y="%d">%s</text>' % (y + 15, label))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Play Defend the Turtles many times with a bot, and count the eggs.
+"""Play Defender of the Turtles many times with a bot, and count the eggs.
 
     make turtles-balance
     .venv/bin/python tools/turtles_balance.py build/turtles.prg build/turtles.lbl \\
