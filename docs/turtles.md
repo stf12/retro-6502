@@ -502,7 +502,7 @@ The animals on the beach notice each other (step 15):
 |---|---|---|---|
 | Kim | a crab walking, eating or carrying | she stops, as at a turtle: her feet do not go into its body (x + 4 to + 19, y + 2 to + 9); one that walks into her she may walk away from | `kim_on_crab`, in `blocked` |
 | a crab | a turtle | it does not walk over the shell (and 6 pixels round it): it takes back the move in y, then in x; stuck in y with nothing to do in x, it steps aside, away from the turtle's middle | `crab_step`, `crab_on_turtle`, `crab_aside` |
-| a turtle | a crab | crawling onto it, she pushes it a pixel a frame, up or down, away from her middle | `crab_pushed` |
+| a turtle | a crab | crawling onto it (often going back to the sea while the crab comes out of it), the crab steps aside, 2 pixels a frame, away from her middle, lets her pass and goes on to its nest | `crab_pushed` |
 | a crab | the other crab | closer than 12 pixels in x (and 8 in y), the second steps aside | `crabs_apart` |
 | the jaguar | a crab walking or eating | within 56 pixels in x and 40 in y of its middle, the crab runs back to the sea (one carrying an egg goes on carrying it) | `jag_scares` |
 | the jaguar | a vulture | over a nest that near, it flies away | `jag_scares` |

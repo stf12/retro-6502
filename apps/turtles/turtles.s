@@ -3467,22 +3467,29 @@ crab_on_turtle:
         clc
         rts
 
-; Crab X on a turtle (one crawled onto it): pushed 1 pixel up or down, away
-; from the shell's middle. C = 1 if it was.
+; Crab X on a turtle (one crawled onto it, often one going back to the
+; sea while the crab comes out of it): it steps aside, 2 pixels a frame,
+; away from her middle, to let her pass. C = 1 if it was.
 crab_pushed:
         jsr crab_on_turtle
         bcc @r
-        lda c_y,x
-        clc
-        adc #6
-        sec
-        sbc t_y,y               ; 0-15: the upper half pushes it up
-        cmp #8
-        bcs @down
-        dec c_y,x
-        sec
-        rts
-@down:  inc c_y,x
+        lda #0                  ; her middle, column * 8 + 12, against the
+        sta ct+1                ; crab's, c_x + 12
+        lda t_col,y
+        asl
+        rol ct+1
+        asl
+        rol ct+1
+        asl
+        rol ct+1
+        cmp c_x,x
+        lda ct+1
+        sbc c_xh,x
+        lda #0                  ; C = 1: she is right of it (or level): left
+        rol
+        eor #1
+        sta c_kdir,x            ; 1 right, 0 left
+        jsr crab_tumble         ; (2 pixels that way, inside the beach)
         sec
 @r:     rts
 
