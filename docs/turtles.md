@@ -74,7 +74,7 @@ peaks, takes a breath, and ends with a finale.
 | Dawn | the finale: the vultures, more often every night | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers |
 
 From night to night the beach grows (40, 60, 80, 100, 120 columns) and
-the enemies come more often: section [3.17](#317-pace-and-balance).
+the enemies come more often: section [3.18](#318-pace-and-balance).
 
 ## 1.5 Later
 
@@ -160,10 +160,14 @@ the enemies come more often: section [3.17](#317-pace-and-balance).
   back from crabs.
 - **Step 13: the pace.** Every light step has its character, every night
   its row of numbers (`pacing`), and a bot measures the eggs saved.
-- **Step 14: Kim's movement (this version).** She sets off slowly, walks,
+- **Step 14: Kim's movement.** She sets off slowly, walks,
   runs after half a second; a shooed crab tumbles away from her; quicker
   enemies, crabs in pairs at pre-dawn; enemies pick any nest (they went
   mostly to the first one).
+- **Step 15: who meets whom (this version).** Kim does not walk through
+  crabs; crabs walk around turtles and each other, and a turtle pushes
+  them; the jaguar scares crabs and vultures away; a vulture does not land
+  on a nest a crab is at.
 
 Controls:
 
@@ -490,7 +494,21 @@ its middle (`check_knock`), it knocks her down: for 150 frames she lies
 on the sand (her own frame, `FR_KIMDOWN`), without walking or shooing,
 and then has 1 s (`down_guard`) before it can do it again.
 
-## 3.12 Kim's yell
+## 3.12 Who meets whom
+
+The animals on the beach notice each other (step 15):
+
+| Who | Meets | What happens | Where |
+|---|---|---|---|
+| Kim | a crab walking, eating or carrying | she stops, as at a turtle: her feet do not go into its body (x + 4 to + 19, y + 2 to + 9); one that walks into her she may walk away from | `kim_on_crab`, in `blocked` |
+| a crab | a turtle | it does not walk over the shell (and 6 pixels round it): it takes back the move in y, then in x; stuck in y with nothing to do in x, it steps aside, away from the turtle's middle | `crab_step`, `crab_on_turtle`, `crab_aside` |
+| a turtle | a crab | crawling onto it, she pushes it a pixel a frame, up or down, away from her middle | `crab_pushed` |
+| a crab | the other crab | closer than 12 pixels in x (and 8 in y), the second steps aside | `crabs_apart` |
+| the jaguar | a crab walking or eating | within 56 pixels in x and 40 in y of its middle, the crab runs back to the sea (one carrying an egg goes on carrying it) | `jag_scares` |
+| the jaguar | a vulture | over a nest that near, it flies away | `jag_scares` |
+| a vulture | a crab at its nest | it does not land: its shadow slides 8 pixels on and glides back, until the nest is free | `update_vulture` (`@over`) |
+
+## 3.13 Kim's yell
 
 **The gesture** (`check_gesture`, in the interrupt's first part): while
 fire is held, every change of the stick between left and right counts, if
@@ -520,7 +538,7 @@ in reach takes its shoos in a few frames).
 **A new one**: every 3 eggs taken back from a small crab (`egg_rescued`)
 give it back, if she has none. A new night gives one.
 
-## 3.13 The game
+## 3.14 The game
 
 The game is in one of five phases (`phase`):
 
@@ -548,7 +566,7 @@ The score is the eggs saved, night after night. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 
-## 3.14 Music and sound
+## 3.15 Music and sound
 
 Flappy's player plays five songs (a calm night in A minor, a calypso from
 first light, and the short ones for "get ready", "the sun is up" and "game
@@ -557,9 +575,9 @@ voice 3 for a few frames; Kim's yell is a recording played through the
 volume register. All of it, with a guide to the code:
 [turtles-sound.md](turtles-sound.md).
 
-## 3.15 Performance
+## 3.16 Performance
 
-![Where the 6502's time goes: the mean frame takes 3,511 cycles, the worst 9,356, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 3,958 cycles, the worst 12,000, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -582,13 +600,13 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,371 | 5,856 |
-| main interrupt, all of it | 3,346 | 9,191 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 3,727 (20 %) | 9,572 (51 %) |
-| main loop (copying a window, colours, counters) | 1,346 | 17,077 |
+| main interrupt, first part (to `cli`) | 1,520 | 6,201 |
+| main interrupt, all of it | 3,794 | 11,835 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 4,175 (22 %) | 12,216 (65 %) |
+| main loop (copying a window, colours, counters) | 1,294 | 28,723 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 1,610 cycles before line 58; the worst frame, 9,084 of
+first part leaves 1,265 cycles before line 58; the worst frame, 6,440 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.
@@ -624,7 +642,7 @@ The turtles crawl each on a frame of its own (`slot_frame`: frames 0, 2, 4
 and 6 of 8), so that no two of them erase and draw in the same frame; the
 radar is drawn on frames 1 and 5, the sea and the shore turn on others.
 
-## 3.16 Scrolling
+## 3.17 Scrolling
 
 Everything has world coordinates: x from 0 to the beach's width in pixels
 (up to 960), y from 0 to 199. The screen is a window on the map, whose left
@@ -636,7 +654,7 @@ edge is the camera, `cam_x`.
 | 2 | 60 columns | 12 | |
 | 3 | 80 columns | 16 | |
 | 4 | 100 columns | 20 | |
-| 5 and after | 120 columns | 24 | (`pacing`, section 3.17) |
+| 5 and after | 120 columns | 24 | (`pacing`, section 3.18) |
 
 On a wide beach the screen is in 38 column mode, which hides a column at
 each side, and:
@@ -670,7 +688,7 @@ one: a block may be half in), and crabs, the vulture and its shadow are
 sprites switched off. The status line and the sprite pointers are written
 to both screens.
 
-## 3.17 Pace and balance
+## 3.18 Pace and balance
 
 Everything that makes a night harder is in one table, `pacing` in
 `turtles.s`: a row per night (after the 5th, as the 5th), copied into
@@ -703,13 +721,14 @@ night of every game. It counts, night by night and step by step, the eggs
 laid, the eggs lost and to whom, the eggs taken back, the nests lost, and
 the eggs saved at dawn.
 
-![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 90 % saved on night 1, 74 % on night 2, 72 % on night 3, 64 % on night 4, 59 % on night 5.](images/turtles-balance.svg)
+![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 94 % saved on night 1, 77 % on night 2, 69 % on night 3, 62 % on night 4, 60 % on night 5.](images/turtles-balance.svg)
 
 Before this table the bot saved 85, 58, 34, 50 and 49 % of the eggs: night
 3 tripled the beach and brought the jaguar at once. With the table, 93,
 76, 66, 70 and 63 %; with Kim running (step 14), 100, 84, 82, 75 and 72 %: too easy; with
 the enemies quicker (pairs of crabs at pre-dawn, a crab grabs in 0.7 s,
 a vulture eats an egg in 1.2 s, a medium crab in 1.5 s, the run at 1.25
-pixels a frame, the numbers above), 90, 74, 72, 64 and 59 %. The bot is not a
+pixels a frame, the numbers above), 90, 74, 72, 64 and 59 %; with the
+animals noticing each other (step 15), 94, 77, 69, 62 and 60 %. The bot is not a
 player: it never misses a small crab, and it sees the whole beach; its
 numbers are for comparing two versions of `pacing`, not a verdict.

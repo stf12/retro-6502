@@ -68,6 +68,10 @@
 ; second the same way (speeds in quarters of a pixel); a shooed crab
 ; tumbles away from her.
 ;
+; Step 15: who meets whom. Kim stops at crabs; crabs walk around turtles
+; and each other, turtles push them; the jaguar scares crabs and vultures;
+; a vulture waits while a crab is at its nest.
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -305,6 +309,10 @@ SPEED_WALK = 4                  ; then a pixel a frame
 SPEED_RUN = 5                   ; from RUN_FRAMES: a pixel and a quarter
 START_FRAMES = 4
 RUN_FRAMES = 25
+FEAR_X = 56                     ; the jaguar this close (middles) scares the
+FEAR_Y = 40                     ; crabs back to the sea, and the vulture away
+CRAB_GAP = 12                   ; two crabs no closer than this in x (when
+                                ; within 8 in y): the second steps aside
 KICK_FRAMES = 6                 ; a shooed crab tumbles away from Kim, 2
                                 ; pixels a frame: 12 pixels
 PECK_X = 26                     ; Kim this close in front of an eating
@@ -2208,7 +2216,8 @@ blocked:
 @free:  clc
         rts
 
-; C = 1 if Kim's feet are on a turtle's shell (X changed). Her feet: x + 6
+; C = 1 if Kim's feet are on a turtle's shell, or on a crab (kim_on_crab)
+; (X changed). Her feet: x + 6
 ; to x + 17, y + 15 to y + 20; the shell: column * 8 + 2 to + 21, t_y + 2 to
 ; t_y + 11. They overlap when d = kim_x - column * 8 is between -15 and 15,
 ; and e = kim_y - t_y between -18 and -4.
@@ -2253,6 +2262,46 @@ kim_on_turtle:
         rts
 @next:  dex
         bpl @t
+        ; fall through: the crabs
+; C = 1 if Kim's feet are on a crab walking, eating or carrying (not one
+; running away or tumbling): her feet against its body, x + 4 to + 19,
+; y + 2 to + 9: d = kim_x - c_x between -15 and 15, e = kim_y - c_y between
+; -18 and -6. X changed.
+kim_on_crab:
+        ldx #NCRABS-1
+@c:     lda c_state,x
+        beq @next
+        cmp #C_FLEE
+        beq @next
+        lda c_kick,x
+        bne @next
+        lda kim_x
+        sec
+        sbc c_x,x
+        sta tmp
+        lda kim_x+1
+        sbc c_xh,x
+        beq @pos
+        cmp #$FF
+        bne @next
+        lda tmp
+        cmp #$F1
+        bcc @next
+        bcs @y
+@pos:   lda tmp
+        cmp #16
+        bcs @next
+@y:     lda kim_y
+        sec
+        sbc c_y,x
+        cmp #$EE                ; -18 ...
+        bcc @next
+        cmp #$FB                ; ... -6
+        bcs @next
+        sec
+        rts
+@next:  dex
+        bpl @c
         clc
         rts
 
@@ -3271,7 +3320,8 @@ update_crabs:
         dec c_kick,x
         jsr crab_tumble
         jmp @next
-@nk:    lda c_state,x
+@nk:    jsr crab_pushed         ; a turtle crawled onto it: pushed away
+        lda c_state,x
         cmp #C_CARRY            ; from first light, back to the sea (with
         bcs @stay               ; the egg, if it has one)
         ldy step
@@ -3367,10 +3417,300 @@ update_crabs:
 @next:  dex
         bmi @end
         jmp @c
-@end:   rts
+@end:   jmp crabs_apart
 
-; One pixel toward the nest of crab X, in x and in y. C = 1 when it is there.
+; C = 1 if crab X's middle (x + 12, y + 5) is on a turtle's shell or near
+; it (the shell, column * 8 + 2 to + 21, t_y + 2 to + 11, 6 pixels wider at
+; each side, 3 higher and lower); Y = that turtle. X kept.
+crab_on_turtle:
+        ldy #NTURTLES-1
+@t:     lda t_state,y
+        beq @next
+        lda #0                  ; dx = c_x + 12 - (column * 8 + 2 - 6)
+        sta ct+1                ;    = c_x + 16 - column * 8: 0 to 31 on it
+        lda t_col,y
+        asl
+        rol ct+1
+        asl
+        rol ct+1
+        asl
+        rol ct+1
+        sta ct
+        lda c_x,x
+        clc
+        adc #16
+        sta ct2
+        lda c_xh,x
+        adc #0
+        sta ct2+1
+        lda ct2
+        sec
+        sbc ct
+        sta ct
+        lda ct2+1
+        sbc ct+1
+        bne @next               ; (negative or 256 and more)
+        lda ct
+        cmp #32
+        bcs @next
+        lda c_y,x               ; dy = c_y + 5 - (t_y + 2 - 3) = c_y + 6 - t_y:
+        clc                     ; 0 to 15 on it
+        adc #6
+        sec
+        sbc t_y,y
+        cmp #16
+        bcs @next
+        sec
+        rts
+@next:  dey
+        bpl @t
+        clc
+        rts
+
+; Crab X on a turtle (one crawled onto it): pushed 1 pixel up or down, away
+; from the shell's middle. C = 1 if it was.
+crab_pushed:
+        jsr crab_on_turtle
+        bcc @r
+        lda c_y,x
+        clc
+        adc #6
+        sec
+        sbc t_y,y               ; 0-15: the upper half pushes it up
+        cmp #8
+        bcs @down
+        dec c_y,x
+        sec
+        rts
+@down:  inc c_y,x
+        sec
+@r:     rts
+
+; One pixel toward the nest of crab X, in y, then in x, each taken back if
+; it puts the crab on a turtle; blocked in y with nothing to do in x, it
+; steps aside, away from the turtle's middle. C = 1 when it is there.
 crab_step:
+        lda c_y,x
+        sta cy_old
+        lda c_x,x
+        sta cx_old
+        lda c_xh,x
+        sta cx_old+1
+        jsr crab_step0          ; one pixel in x and y, as if alone
+        bcc @moved
+        rts                     ; there
+@moved: lda c_x,x               ; first y alone: x as it was
+        sta cx_new
+        lda c_xh,x
+        sta cx_new+1
+        lda cx_old
+        sta c_x,x
+        lda cx_old+1
+        sta c_xh,x
+        lda #0
+        sta cy_block
+        jsr crab_on_turtle
+        bcc @x
+        lda cy_old              ; on a shell: y back
+        sta c_y,x
+        inc cy_block
+@x:     lda cx_new              ; then x
+        sta c_x,x
+        lda cx_new+1
+        sta c_xh,x
+        jsr crab_on_turtle
+        bcc @xok
+        lda cx_old              ; on a shell: x back
+        sta c_x,x
+        lda cx_old+1
+        sta c_xh,x
+        jmp @side
+@xok:   lda c_x,x               ; moved in x: on its way
+        cmp cx_old
+        bne @r
+        lda c_xh,x
+        cmp cx_old+1
+        bne @r
+@side:  lda cy_block            ; stuck in y, not moving in x: aside
+        beq @r
+        jsr crab_aside
+@r:     clc
+        rts
+
+; Crab X steps 1 pixel left or right, away from the middle of the turtle
+; in front of it (the one at 1 pixel further on in y).
+crab_aside:
+        lda c_y,x
+        pha
+        lda c_ty,x              ; one pixel towards the nest in y
+        cmp c_y,x
+        bcc @up
+        inc c_y,x
+        bne @f
+@up:    dec c_y,x
+@f:     jsr crab_on_turtle
+        pla
+        sta c_y,x
+        bcc @r                  ; no turtle there after all
+        lda #0                  ; its middle: column * 8 + 12, against the
+        sta ct+1                ; crab's: c_x + 12
+        lda t_col,y
+        asl
+        rol ct+1
+        asl
+        rol ct+1
+        asl
+        rol ct+1
+        cmp c_x,x
+        lda ct+1
+        sbc c_xh,x
+        bcc @right              ; the turtle is left of the crab: right
+        lda c_x,x
+        bne @l
+        lda c_xh,x
+        beq @r
+        dec c_xh,x
+@l:     dec c_x,x
+        rts
+@right: inc c_x,x
+        bne @r
+        inc c_xh,x
+@r:     rts
+
+; Two crabs too close: the second steps 1 pixel aside, away from the first.
+crabs_apart:
+        lda c_state
+        beq @r
+        lda c_state+1
+        beq @r
+        lda c_y+1
+        sec
+        sbc c_y
+        clc
+        adc #8                  ; within 8 in y: 0-15
+        cmp #16
+        bcs @r
+        lda c_x+1
+        sec
+        sbc c_x
+        sta ct
+        lda c_xh+1
+        sbc c_xh
+        sta ct+1
+        bmi @neg
+        bne @r
+        lda ct
+        cmp #CRAB_GAP
+        bcs @r
+        inc c_x+1               ; the second on the right: further right
+        bne @r
+        inc c_xh+1
+@r:     rts
+@neg:   cmp #$FF
+        bne @r
+        lda ct
+        cmp #256 - CRAB_GAP + 1
+        bcc @r
+        lda c_x+1               ; on the left: further left
+        bne @d
+        lda c_xh+1
+        beq @r
+        dec c_xh+1
+@d:     dec c_x+1
+        rts
+
+; The jaguar scares the others: crabs within FEAR_X / FEAR_Y of its middle
+; run back to the sea (one carrying an egg goes on carrying it); a vulture
+; over a nest that near flies away.
+jag_scares:
+        lda j_x                 ; its middle: j_x + 24
+        clc
+        adc #24
+        sta ct
+        lda j_x+1
+        adc #0
+        sta ct+1
+        ldx #NCRABS-1
+@c:     lda c_state,x
+        cmp #C_GO
+        beq @cc
+        cmp #C_GRAB
+        bne @cn
+@cc:    lda c_x,x               ; the crab's middle, c_x + 12, against it
+        clc
+        adc #12
+        sta ct2
+        lda c_xh,x
+        adc #0
+        sta ct2+1
+        jsr fear_x
+        bcc @cn
+        lda c_y,x
+        jsr fear_y
+        bcc @cn
+        lda #C_FLEE
+        sta c_state,x
+@cn:    dex
+        bpl @c
+        lda v_state             ; the vulture
+        beq @r
+        cmp #V_FLEE
+        beq @r
+        lda v_tx                ; its nest's x + 12
+        clc
+        adc #12
+        sta ct2
+        lda v_tx+1
+        adc #0
+        sta ct2+1
+        jsr fear_x
+        bcc @r
+        lda v_ty
+        jsr fear_y
+        bcc @r
+        lda #V_FLEE
+        sta v_state
+@r:     rts
+
+; C = 1 if ct2 (an x) is within FEAR_X of ct (the jaguar's middle).
+fear_x:
+        lda ct2
+        sec
+        sbc ct
+        sta ct2
+        lda ct2+1
+        sbc ct+1
+        bmi @neg
+        bne @no
+        lda ct2
+        cmp #FEAR_X
+        bcs @no
+@yes:   sec
+        rts
+@neg:   cmp #$FF
+        bne @no
+        lda ct2
+        cmp #256 - FEAR_X
+        bcs @yes
+@no:    clc
+        rts
+
+; C = 1 if A (a y) is within FEAR_Y of the jaguar's middle (j_y + 10).
+fear_y:
+        sec
+        sbc j_y
+        clc
+        adc #FEAR_Y - 10
+        cmp #2 * FEAR_Y
+        bcc @y
+        clc
+        rts
+@y:     sec
+        rts
+
+; One pixel toward the nest of crab X, in x and in y (no turtles). C = 1
+; when it is there.
+crab_step0:
         lda #0
         sta moved
         lda c_x,x               ; x: 16 bits
@@ -3978,7 +4318,9 @@ update_jaguar:
         cmp #J_FLEE
         beq @flee
         rts
-@on:    inc j_anim
+@on:    jsr jag_scares
+        lda j_state
+        inc j_anim
         cmp #J_COME
         bne @nc
         jsr jag_step            ; a pixel towards the nest, in x and in y
@@ -4522,7 +4864,25 @@ update_vulture:
         bne @r2
         inc s_x+1
 @r2:    rts
-@over:  lda v_pass               ; only passing: it flies on, away
+@over:  ldx #NCRABS-1           ; a crab on its nest: it circles, waits
+@wc:    lda c_state,x
+        cmp #C_GO
+        beq @wc1
+        cmp #C_GRAB
+        bne @wn
+@wc1:   lda c_nest,x
+        cmp v_nest
+        bne @wn
+        lda s_x                 ; 8 pixels on: it glides back, and again
+        clc
+        adc #8
+        sta s_x
+        bcc @wr
+        inc s_x+1
+@wr:    rts
+@wn:    dex
+        bpl @wc
+        lda v_pass              ; only passing: it flies on, away
         beq @dive0
         lda #0
         sta v_pass
@@ -4934,6 +5294,12 @@ run_frames: .res 1              ; Kim: frames the same way (up to RUN_FRAMES)
 last_dirs:  .res 1              ; the stick, last frame
 kim_sub:    .res 1              ; quarters of a pixel not walked yet
 kim_steps:  .res 1              ; pixels to walk this frame
+ct:         .res 2              ; crabs and the jaguar: scratch
+ct2:        .res 2
+cy_old:     .res 1              ; crab_step: where it was
+cx_old:     .res 2
+cx_new:     .res 2              ; ... where it would go
+cy_block:   .res 1              ; ... and whether a turtle stopped it in y
 crab_kind:  .res 1              ; the last crab: 0 small, 1 medium
 j_state:    .res 1              ; J_NONE ... J_DONE
 j_x:        .res 2              ; world coordinates of its left sprite

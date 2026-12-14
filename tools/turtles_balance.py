@@ -98,15 +98,15 @@ def bot(m):
         bits |= 1
     elif ty > ky + 2:
         bits |= 2
-    if abs(tx - kx) < 16 and abs(ty - ky) < 16 and m.get("fprev") == 0:
+    if abs(tx - kx) < 20 and abs(ty - ky) < 18 and m.get("fprev") == 0:
         bits |= 16
     return 0xFF & ~bits
 
 
 def cause(m, nest):
     """Who took an egg from this nest just now."""
-    for i in range(2):
-        if m.get("c_state", i) == 2 and m.get("c_nest", i) == nest:
+    for i in range(2):          # (a small crab is already carrying it)
+        if m.get("c_state", i) in (2, 3) and m.get("c_nest", i) == nest:
             return "medium" if m.get("c_big", i) else "small"
     if m.get("v_state") == 3 and m.get("v_nest") == nest:
         return "vulture"

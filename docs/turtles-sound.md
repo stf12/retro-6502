@@ -222,7 +222,7 @@ pointer, no Y register to save, `lda abs` instead of `lda (zp),y`.
   again (`song_req`), and the enemies stand still for 10 s.
 
 The yell in the game (the gesture, how many, the enemies standing still):
-[turtles.md, section 3.12](turtles.md#312-kims-yell).
+[turtles.md, section 3.13](turtles.md#313-kims-yell).
 
 ### 4.5 Another voice
 
