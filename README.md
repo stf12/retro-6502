@@ -21,9 +21,9 @@ tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for t
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
              memory of Flappy), turtles_gfx.py, turtles_music.py,
-             turtles_voice.py, turtles_profile.py and turtles_balance.py
-             (graphics, music, Kim's voice, performance and balance of
-             Defend the Turtles)
+             turtles_voice.py, turtles_profile.py, turtles_balance.py and
+             turtles_figures.py (graphics, music, Kim's voice, performance,
+             balance and figures of Defend the Turtles)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -321,31 +321,14 @@ cycle by cycle, and the memory byte by byte):
 
 A game for the C64 (PAL), written step by step, its dynamics inspired by
 Commando turned around: Kim does not attack, she defends the sea turtles
-that lay their eggs on a black sand beach, keeping crabs, vultures and the
-jaguar away from the nests until dawn. Done so far: the beach and Kim
-(step 1: multicolour characters, Kim walking in 8 directions, the light
-going from night to dawn in four steps), turtles and nests (step 2: four
-turtles a night crawl up the beach, leave their tracks, lay 6 eggs and go
-back to the sea), the small crab (step 3: crabs steal the eggs, Kim shoos
-them away and gets the eggs back), the rules (step 4: turtles instead of
-lives, lost with a nest, nights one harder than the other, score, game over),
-Kim redrawn (step 5: a face, 4 walking frames, a swinging ponytail, waving
-arms; the VIC-II moves to bank 1 to make room for the frames), the vulture
-(step 6: from first light its shadow glides to a nest, then it dives and
-eats the eggs until Kim shoos it away), brighter (step 7: three bands of
-colours for the jungle, the beach and the sea, a lighter palette, a brown
-vulture with a see-through shadow), music and sound (step 8: a night
-theme, a calypso by day, effects for every event), scrolling (step 9: the
-beach grows with the nights, from one screen to three, and the screen
-follows Kim pixel by pixel), the radar (step 10: the whole beach in the
-status line, with the nests, the enemies and Kim; the light step as a small
-picture of the moon or the sun), the missing enemies (step 11: the medium
-crab, which eats on the spot and takes 4 shoos, and the jaguar, which digs
-a nest out and knocks Kim down if she gets too close), Kim's yell (step 12:
-fire held and the stick left-right-left-right, "non si fa!" in her own
-voice, a 4-bit sample played by NMI, and every enemy stands still for 10 s),
-the pace (step 13: a character for each light step, a row of numbers for
-each night, and a bot that measures the eggs saved).
+that lay their eggs on a volcanic beach, keeping crabs, vultures and a
+jaguar away from the nests until dawn, when the hatchlings run to the sea.
+In 20 steps so far: four light steps from night to dawn, a beach up to
+three screens wide that scrolls with Kim, three kinds of enemies (each with
+its warning), a radar that shows the nests in danger, Kim's yell in her own
+voice, music that follows the danger, nights one harder than the other and
+the night's points at dawn. The steps, one line each, are at the top of
+[docs/turtles.md](docs/turtles.md).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -354,16 +337,19 @@ each night, and a bot that measures the eggs saved).
 | | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
 | Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
 | | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
-| | `make turtles-balance` | a bot plays 6 games of 5 nights: eggs saved and lost, night by night (`docs/images/turtles-balance.svg`) |
+| | `make turtles-balance` | a bot plays 8 games of 5 nights: eggs saved and lost, night by night (`docs/images/turtles-balance.svg`) |
 | | `make turtles-voice` | writes `apps/turtles/voice.s` (Kim's yell) from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (needs ffmpeg and numpy) |
+| | `make turtles-figures` | draws the figures of `docs/turtles.md` from the game's art and numbers |
 
-Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
-`space` (fire also starts a night and goes on after a message); `M`
-switches the music off and on; `N` jumps to the next light step;
-`run/stop` goes back to BASIC.
+Walk with a joystick in port 2 or with `W` `A` `S` `D` (hold a direction
+and Kim runs), shoo with fire or `space` (fire also starts a night and goes
+on after a message); fire held and the stick left-right-left-right for
+Kim's yell; `M` switches the music off and on; `N` jumps to the next light
+step and `J` calls the jaguar (both for testing); `run/stop` goes back to
+BASIC.
 
-The design of the game and how it works: [docs/turtles.md](docs/turtles.md). Its music, effects and Kim's
-voice: [docs/turtles-sound.md](docs/turtles-sound.md).
+How to play and how it works, with figures: [docs/turtles.md](docs/turtles.md).
+Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.md).
 
 ## Apple I version
 
