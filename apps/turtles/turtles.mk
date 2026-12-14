@@ -55,7 +55,7 @@ turtles-voice: $(PY)
 # The bot plays: how many eggs are saved, night by night, and who takes
 # the others (a few minutes).
 turtles-balance: build/turtles.prg $(PY)
-	$(PY) tools/turtles_balance.py build/turtles.prg build/turtles.lbl --games 6 \
+	$(PY) tools/turtles_balance.py build/turtles.prg build/turtles.lbl --games 8 \
 		--nights 5 --json docs/images/turtles-balance.json \
 		--svg docs/images/turtles-balance.svg
 

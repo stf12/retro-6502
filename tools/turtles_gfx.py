@@ -653,6 +653,18 @@ def crab_frames():
     return out
 
 
+def flip_frames():
+    """A crab tumbling, shooed: the small one and the medium one upside
+    down (their rows the other way round, at the top of the sprite)."""
+    out = []
+    for frame in (crab_frames()[0], mcrab_frames()[0]):
+        rows = [r for r in frame]
+        while rows and rows[-1].strip(".") == "":
+            rows.pop()
+        out.append(rows[::-1] + ["." * 12] * (21 - len(rows)))
+    return out
+
+
 def mcrab_frames():
     out = []
     for top in (MCRAB_TOP, MCRAB_EAT_TOP):
@@ -761,7 +773,9 @@ def main():
     lines.append("                                ; digging 0, 1; +8 facing left")
     lines.append("FR_KIMDOWN  = %d          ; Kim knocked down: body, overlay"
                  % (2 * nframes + 31))
-    lines.append("NFRAMES     = %d" % (2 * nframes + 33))
+    lines.append("FR_FLIP     = %d          ; a crab tumbling: small, medium"
+                 % (2 * nframes + 33))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 35))
     lines.append("")
 
     lines.append("our_chars:")
@@ -838,11 +852,16 @@ def main():
         lines.append("        ; Kim knocked down, %s" % ("overlay" if overlay else "body"))
         for k in range(0, 64, 16):
             lines.append(hexrow(bs[k:k + 16]))
+    for i, rows in enumerate(flip_frames()):
+        bs = sprite_bytes(rows, False, CRAB_BITS)
+        lines.append("        ; %s crab tumbling" % ("medium" if i else "small"))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
     lines.append("")
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 33))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 35))
     assert code <= 256, "too many characters"
 
 

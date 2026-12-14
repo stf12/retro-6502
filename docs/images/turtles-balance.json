@@ -1,28 +1,28 @@
 {
- "games": 6,
+ "games": 8,
  "rows": [
   {
    "night": 1,
    "step": "night",
-   "laid": 14.0,
+   "laid": 15.75,
    "lost_small": 0.0,
    "lost_medium": 0.0,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.16666666666666666,
-   "back": 0.16666666666666666,
+   "lost_other": 0.625,
+   "back": 0.625,
    "nests_lost": 0.0
   },
   {
    "night": 1,
    "step": "pre-dawn",
-   "laid": 10.0,
+   "laid": 8.25,
    "lost_small": 0.0,
    "lost_medium": 0.0,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 1.6666666666666665,
-   "back": 1.1666666666666665,
+   "lost_other": 4.5,
+   "back": 3.875,
    "nests_lost": 0.0
   },
   {
@@ -31,11 +31,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 0.3333333333333333,
+   "lost_vulture": 1.375,
    "lost_jaguar": 0.0,
-   "lost_other": 0.0,
-   "back": 0.0,
-   "nests_lost": 0.0
+   "lost_other": 0.25,
+   "back": 0.375,
+   "nests_lost": 0.25
   },
   {
    "night": 1,
@@ -43,22 +43,22 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 0.6666666666666666,
+   "lost_vulture": 0.625,
    "lost_jaguar": 0.0,
-   "lost_other": 0.16666666666666666,
+   "lost_other": 0.0,
    "back": 0.0,
-   "nests_lost": 0.16666666666666666
+   "nests_lost": 0.0
   },
   {
    "night": 2,
    "step": "night",
    "laid": 18.0,
    "lost_small": 0.0,
-   "lost_medium": 0.0,
+   "lost_medium": 0.125,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.16666666666666666,
-   "back": 0.0,
+   "lost_other": 0.375,
+   "back": 0.125,
    "nests_lost": 0.0
   },
   {
@@ -66,12 +66,12 @@
    "step": "pre-dawn",
    "laid": 12.0,
    "lost_small": 0.0,
-   "lost_medium": 0.8333333333333333,
+   "lost_medium": 2.625,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.5,
-   "back": 0.0,
-   "nests_lost": 0.0
+   "lost_other": 4.125,
+   "back": 2.25,
+   "nests_lost": 0.25
   },
   {
    "night": 2,
@@ -79,11 +79,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 2.5,
+   "lost_vulture": 1.25,
    "lost_jaguar": 0.0,
-   "lost_other": 0.3333333333333333,
+   "lost_other": 0.25,
    "back": 0.0,
-   "nests_lost": 0.3333333333333333
+   "nests_lost": 0.25
   },
   {
    "night": 2,
@@ -91,35 +91,35 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 2.5,
+   "lost_vulture": 1.375,
    "lost_jaguar": 0.0,
-   "lost_other": 0.5,
+   "lost_other": 0.125,
    "back": 0.0,
-   "nests_lost": 0.5
+   "nests_lost": 0.125
   },
   {
    "night": 3,
    "step": "night",
-   "laid": 19.0,
+   "laid": 18.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.0,
-   "back": 0.0,
+   "lost_other": 0.375,
+   "back": 0.25,
    "nests_lost": 0.0
   },
   {
    "night": 3,
    "step": "pre-dawn",
-   "laid": 17.0,
-   "lost_small": 0.5,
-   "lost_medium": 3.1666666666666665,
+   "laid": 18.0,
+   "lost_small": 0.125,
+   "lost_medium": 4.625,
    "lost_vulture": 0.0,
-   "lost_jaguar": 2.833333333333333,
-   "lost_other": 1.8333333333333333,
+   "lost_jaguar": 0.75,
+   "lost_other": 3.0,
    "back": 1.5,
-   "nests_lost": 0.3333333333333333
+   "nests_lost": 0.25
   },
   {
    "night": 3,
@@ -127,11 +127,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 3.0,
+   "lost_vulture": 1.125,
    "lost_jaguar": 0.0,
-   "lost_other": 0.5,
+   "lost_other": 0.125,
    "back": 0.0,
-   "nests_lost": 0.5
+   "nests_lost": 0.25
   },
   {
    "night": 3,
@@ -139,22 +139,22 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 1.3333333333333333,
+   "lost_vulture": 1.5,
    "lost_jaguar": 0.0,
-   "lost_other": 0.5,
+   "lost_other": 0.375,
    "back": 0.0,
-   "nests_lost": 0.5
+   "nests_lost": 0.375
   },
   {
    "night": 4,
    "step": "night",
    "laid": 18.0,
-   "lost_small": 0.0,
-   "lost_medium": 0.3333333333333333,
+   "lost_small": 0.125,
+   "lost_medium": 0.25,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.16666666666666666,
-   "back": 0.0,
+   "lost_other": 1.375,
+   "back": 0.125,
    "nests_lost": 0.0
   },
   {
@@ -162,12 +162,12 @@
    "step": "pre-dawn",
    "laid": 24.0,
    "lost_small": 0.0,
-   "lost_medium": 3.6666666666666665,
+   "lost_medium": 5.0,
    "lost_vulture": 0.0,
-   "lost_jaguar": 1.5,
-   "lost_other": 1.8333333333333333,
-   "back": 0.5,
-   "nests_lost": 0.5
+   "lost_jaguar": 0.75,
+   "lost_other": 4.0,
+   "back": 1.5,
+   "nests_lost": 0.375
   },
   {
    "night": 4,
@@ -175,10 +175,10 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 1.0,
+   "lost_vulture": 1.625,
    "lost_jaguar": 0.0,
    "lost_other": 0.0,
-   "back": 0.16666666666666666,
+   "back": 0.0,
    "nests_lost": 0.0
   },
   {
@@ -187,35 +187,35 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 3.6666666666666665,
+   "lost_vulture": 3.0,
    "lost_jaguar": 0.0,
-   "lost_other": 1.0,
+   "lost_other": 0.75,
    "back": 0.0,
-   "nests_lost": 1.0
+   "nests_lost": 0.75
   },
   {
    "night": 5,
    "step": "night",
-   "laid": 22.0,
-   "lost_small": 0.16666666666666666,
-   "lost_medium": 0.5,
+   "laid": 22.5,
+   "lost_small": 0.125,
+   "lost_medium": 2.0,
    "lost_vulture": 0.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.5,
-   "back": 0.16666666666666666,
+   "lost_other": 0.625,
+   "back": 0.5,
    "nests_lost": 0.0
   },
   {
    "night": 5,
    "step": "pre-dawn",
-   "laid": 26.0,
+   "laid": 25.5,
    "lost_small": 0.0,
-   "lost_medium": 3.333333333333333,
+   "lost_medium": 6.5,
    "lost_vulture": 0.0,
-   "lost_jaguar": 2.1666666666666665,
-   "lost_other": 3.1666666666666665,
-   "back": 0.8333333333333333,
-   "nests_lost": 0.6666666666666666
+   "lost_jaguar": 2.0,
+   "lost_other": 4.0,
+   "back": 1.375,
+   "nests_lost": 1.125
   },
   {
    "night": 5,
@@ -223,11 +223,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 1.8333333333333333,
+   "lost_vulture": 0.5,
    "lost_jaguar": 0.0,
-   "lost_other": 0.3333333333333333,
+   "lost_other": 0.125,
    "back": 0.0,
-   "nests_lost": 0.3333333333333333
+   "nests_lost": 0.125
   },
   {
    "night": 5,
@@ -235,18 +235,18 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 5.833333333333333,
+   "lost_vulture": 5.125,
    "lost_jaguar": 0.0,
-   "lost_other": 0.8333333333333333,
+   "lost_other": 0.625,
    "back": 0.0,
-   "nests_lost": 0.8333333333333333
+   "nests_lost": 0.625
   }
  ],
  "saved": {
-  "1": 22.333333333333332,
-  "2": 22.666666666666668,
-  "3": 23.833333333333332,
-  "4": 29.5,
-  "5": 30.333333333333332
+  "1": 21.5,
+  "2": 22.125,
+  "3": 25.75,
+  "4": 26.75,
+  "5": 28.25
  }
 }

@@ -64,6 +64,10 @@
 ; pre-dawn: the peak, first light: a breath, dawn: the vultures' finale),
 ; each night a row of numbers in pacing.
 ;
+; Step 14: Kim's movement. She sets off slowly, walks, and runs after half a
+; second the same way (speeds in quarters of a pixel); a shooed crab
+; tumbles away from her.
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -281,7 +285,7 @@ C_GRAB  = 2                     ; taking an egg
 C_CARRY = 3                     ; carrying it to the sea
 C_FLEE  = 4                     ; shooed: running to the sea
 ; (the crabs' pace, night by night and light step by light step: pacing)
-GRAB_FRAMES = 50                ; 1 s to take an egg
+GRAB_FRAMES = 35                ; 0.7 s to take an egg
 CRAB_Y0 = 154                   ; it comes out of the foam
 CRAB_GONE_Y = 158               ; ... and goes back into it
 CRAB_LAST_STEP = 1              ; crabs come up to pre-dawn; from first light
@@ -292,6 +296,17 @@ SHOO_REACH = 20                 ; pixels between Kim and a crab or the vulture,
 PINCH_X = 10                    ; a crab this close to Kim's feet pinches
 PINCH_Y = 8
 PINCH_FRAMES = 100              ; 2 s at half speed
+
+; Kim's speed, in quarters of a pixel a frame (kim_speed, by run_frames:
+; how long she has gone the same way): she sets off slowly, walks, and
+; after half a second runs. Turning back starts her again from slow.
+SPEED_START = 2                 ; the first 4 frames: half a pixel a frame
+SPEED_WALK = 4                  ; then a pixel a frame
+SPEED_RUN = 5                   ; from RUN_FRAMES: a pixel and a quarter
+START_FRAMES = 4
+RUN_FRAMES = 25
+KICK_FRAMES = 6                 ; a shooed crab tumbles away from Kim, 2
+                                ; pixels a frame: 12 pixels
 PECK_X = 26                     ; Kim this close in front of an eating
 PECK_Y = 14                     ; vulture (on its left): it pecks her
 PECK_FRAMES = 150               ; 3 s at half speed, and no shooing
@@ -310,12 +325,12 @@ V_HOP   = 5                     ; shooed once on the nest: hops off, comes back
 HOP_FRAMES = 60                 ; the hop: 12 frames up, a pause, 12 down
 HOP_UP  = 12                    ; pixels
 VULT_FIRST_STEP = 2             ; from first light
-VULT_FRAMES = 300               ; first light: 6 s between two vultures,
+VULT_FRAMES = 250               ; first light: 5 s between two vultures,
 VULT_PASS_FRAMES = 150          ; 3 s between two passing shadows (the first
 VULT_PASS_CLOCK = 3             ; 15 s: clock+1 below 3, 768 frames)
 VULT_SHADOW_FROM = 96           ; the shadow starts this far from the nest
 VULT_DIVE = 64                  ; it dives from this high
-EAT_FRAMES = 75                 ; 1.5 s an egg
+EAT_FRAMES = 60                 ; 1.2 s an egg
 VULT_HIGH = 32                  ; higher than this above its nest: far (small,
                                 ; with a big shadow)
 VULT_BIT = %00010000            ; sprite 4
@@ -324,8 +339,8 @@ JAG_BITS = %11000000            ; sprites 6 and 7
 
                                 ; every other crab can be a medium one (pacing):
 MCRAB_HITS = 4                  ; big and hard, it takes 4 shoos
-MCRAB_BACK = 12                 ; at each of the first 3 it backs off this far
-MEAT_FRAMES = 100               ; and it eats on the spot: an egg every 2 s
+                                ; at each of the first 3 it tumbles away
+MEAT_FRAMES = 75                ; and it eats on the spot: an egg every 1.5 s
 
 J_NONE  = 0                     ; in the jungle
 J_COME  = 1                     ; walking to a nest
@@ -2000,33 +2015,86 @@ move_kim:
         and #$0F
         sta dirs
         bne @walk
-        lda #0                  ; standing: the first frame
+        lda #0                  ; standing: the first frame, and from slow
+        sta walk                ; again
+        sta run_frames
+        sta kim_sub
+        rts
+@walk:  lda last_dirs           ; turning back (left <-> right, up <-> down):
+        and #%0101              ; from slow again
+        asl
+        sta tmp
+        lda last_dirs
+        and #%1010
+        lsr
+        ora tmp
+        and dirs
+        beq @same
+        lda #0
+        sta run_frames
+@same:  lda dirs
+        sta last_dirs
+        ldx #SPEED_START        ; the speed, by how long she has gone this way
+        lda run_frames
+        cmp #START_FRAMES
+        bcc @sp
+        ldx #SPEED_WALK
+        cmp #RUN_FRAMES
+        bcc @sp
+        ldx #SPEED_RUN
+        bcs @sp1
+@sp:    inc run_frames
+@sp1:   lda pinch_timer         ; pinched: half speed
+        beq @sp2
+        txa
+        lsr
+        tax
+@sp2:   txa                     ; quarters of a pixel: whole pixels now,
+        clc                     ; the rest for the next frame
+        adc kim_sub
+        tax
+        and #3
+        sta kim_sub
+        txa
+        lsr
+        lsr
+        sta kim_steps           ; 0, 1 or 2
+        beq @face0
+        jsr kim_step            ; all of them at once
+        lda walk                ; a step of her legs every 8 pixels
+        clc
+        adc kim_steps
         sta walk
-        rts
-@walk:  lda pinch_timer         ; pinched: half speed
-        and #1
-        beq @move
-        rts
-@move:  jsr kim_on_turtle         ; already on one (a turtle crawled under
+@face0: jmp kim_face
+
+; Kim's walk this frame: kim_steps pixels (1 or 2) the way the stick says.
+kim_step:
+        jsr kim_on_turtle         ; already on one (a turtle crawled under
         lda #0                  ; her feet): she may walk off any way
         rol
         sta was_on
         lda kim_y               ; up or down, then left or right: a move that
         sta old_y               ; puts her feet on a shell is taken back, so
         lda dirs                ; she slides around the turtle
-        and #$01                ; up
+        and #$01                ; up: kim_steps pixels, not above Y_MIN
         beq @nu
         lda kim_y
+        sec
+        sbc kim_steps
         cmp #Y_MIN
-        beq @nu
-        dec kim_y
+        bcs @u
+        lda #Y_MIN
+@u:     sta kim_y
 @nu:    lda dirs
-        and #$02                ; down
+        and #$02                ; down, not below Y_MAX
         beq @nd
         lda kim_y
-        cmp #Y_MAX
-        beq @nd
-        inc kim_y
+        clc
+        adc kim_steps
+        cmp #Y_MAX+1
+        bcc @d
+        lda #Y_MAX
+@d:     sta kim_y
 @nd:    jsr blocked
         bcc @yok
         lda old_y
@@ -2036,34 +2104,48 @@ move_kim:
         lda kim_x+1
         sta old_x+1
         lda dirs
-        and #$04                ; left
+        and #$04                ; left, not past 0
         beq @nl
         lda kim_x
-        ora kim_x+1
-        beq @nl
-        lda kim_x
-        bne @dl
-        dec kim_x+1
-@dl:    dec kim_x
-@nl:    lda dirs
-        and #$08                ; right
-        beq @nr
-        lda kim_x
-        cmp x_max
-        bne @ir
+        sec
+        sbc kim_steps
+        tax
         lda kim_x+1
-        cmp x_max+1
+        sbc #0
+        bcs @l
+        lda #0
+        tax
+@l:     stx kim_x
+        sta kim_x+1
+@nl:    lda dirs
+        and #$08                ; right, not past x_max
         beq @nr
-@ir:    inc kim_x
-        bne @nr
+        lda kim_x
+        clc
+        adc kim_steps
+        sta kim_x
+        bcc @r0
         inc kim_x+1
+@r0:    lda x_max
+        cmp kim_x
+        lda x_max+1
+        sbc kim_x+1
+        bcs @nr
+        lda x_max
+        sta kim_x
+        lda x_max+1
+        sta kim_x+1
 @nr:    jsr blocked
         bcc @xok
         lda old_x
         sta kim_x
         lda old_x+1
         sta kim_x+1
-@xok:   ldx #F_LEFT             ; which way she faces
+@xok:   rts
+
+; Which way she faces, by the stick.
+kim_face:
+        ldx #F_LEFT
         lda dirs
         and #$04
         bne @face
@@ -2077,7 +2159,6 @@ move_kim:
         bne @face
         ldx #F_DOWN
 @face:  stx facing
-        inc walk                ; a step every 8 frames
         rts
 
 ; Kim pushed 2 pixels left (push_dir 0) or right, inside the beach.
@@ -2278,7 +2359,14 @@ update_sprites:
         clc
         adc #FR_MCRAB - FR_CRAB
         sta tmp
-@small: lda tmp
+@small: lda c_kick,x            ; tumbling: upside down
+        beq @up2
+        lda #FR_FLIP - FR_CRAB
+        ldy c_big,x
+        beq @f2
+        lda #FR_FLIP + 1 - FR_CRAB
+@f2:    sta tmp
+@up2:   lda tmp
         clc
         adc #SPRBASE + FR_CRAB
         sta SPRPTR+2,x
@@ -3092,6 +3180,17 @@ spawn_crab:
         bpl @cnt
         cpy crab_max
         bcs @done
+        cpy #0                  ; pre-dawn, the beach free of crabs: two at
+        bne spawn_one           ; once, to two nests, from two sides
+        lda step
+        cmp #1
+        bne spawn_one
+        jsr spawn_one
+        jmp spawn_one           ; the second
+@done:  rts
+
+; One crab more, in a free slot, to a nest with eggs.
+spawn_one:
         ldx #NCRABS-1           ; a free slot
 @slot:  lda c_state,x
         beq @free
@@ -3167,7 +3266,13 @@ update_crabs:
 @c:     lda c_state,x
         bne @on
         jmp @next
-@on:    cmp #C_CARRY            ; from first light, back to the sea (with
+@on:    lda c_kick,x            ; tumbling: 2 pixels a frame away from Kim
+        beq @nk
+        dec c_kick,x
+        jsr crab_tumble
+        jmp @next
+@nk:    lda c_state,x
+        cmp #C_CARRY            ; from first light, back to the sea (with
         bcs @stay               ; the egg, if it has one)
         ldy step
         cpy #CRAB_LAST_STEP+1
@@ -3326,20 +3431,14 @@ shoo_enemies:                   ; (Kim's touch, while they stand still)
         beq @next
         jsr crab_near
         bcc @next
-        lda c_big,x             ; medium: backs off, the 4th time it flees
+        jsr crab_kick           ; it tumbles away from Kim
+        lda c_big,x             ; medium: the 4th time it flees
         beq @sm
         inc c_hits,x
         lda c_hits,x
         cmp #MCRAB_HITS
         bcs @flee
-        lda c_y,x
-        clc
-        adc #MCRAB_BACK
-        cmp #CRAB_GONE_Y
-        bcc @by
-        lda #CRAB_GONE_Y-1
-@by:    sta c_y,x
-        lda #C_GO
+        lda #C_GO               ; (and walks back to its nest)
         sta c_state,x
         bne @next
 @sm:    lda c_state,x
@@ -3436,6 +3535,8 @@ check_pinch:
         beq @next
         cmp #C_FLEE
         beq @next
+        lda c_kick,x            ; tumbling: it pinches no one
+        bne @next
         jsr crab_near
         bcc @next
         lda #SFX_PINCH
@@ -4110,6 +4211,54 @@ jaguar_sprites:
         sta ena
 @r:     rts
 
+; Crab X tumbling: 2 pixels left or right, inside the beach.
+crab_tumble:
+        lda c_kdir,x
+        bne @r
+        lda c_x,x               ; left, not past 0
+        sec
+        sbc #2
+        tay
+        lda c_xh,x
+        sbc #0
+        bcc @r0
+        sta c_xh,x
+        tya
+        sta c_x,x
+@r0:    rts
+@r:     lda c_x,x               ; right, not past x_max
+        clc
+        adc #2
+        sta tmp
+        lda c_xh,x
+        adc #0
+        sta tmp+1
+        lda x_max
+        cmp tmp
+        lda x_max+1
+        sbc tmp+1
+        bcc @r1
+        lda tmp
+        sta c_x,x
+        lda tmp+1
+        sta c_xh,x
+@r1:    rts
+
+; Crab X shooed: it tumbles KICK_FRAMES frames away from Kim, right if her
+; middle is left of its middle, else left (update_crabs moves it).
+crab_kick:
+        lda #KICK_FRAMES
+        sta c_kick,x
+        lda kim_x
+        cmp c_x,x
+        lda kim_x+1
+        sbc c_xh,x
+        lda #0                  ; C = 0: Kim on its left, it goes right
+        rol
+        eor #1
+        sta c_kdir,x            ; 1 right, 0 left
+        rts
+
 ; C = 1 if crab X is within reach_x of Kim in x and within reach_y in y,
 ; comparing kim_y + dy_off with the crab's y.
 crab_near:
@@ -4165,9 +4314,13 @@ obj_near:
 pick_nest:
         lda nests
         beq @none
-        jsr rand
-        and #NESTS_MAX-1
-        tay
+        jsr rand                ; a nest at random, 0 to nests - 1 (not
+        and #NESTS_MAX-1        ; 0-7 then on to the next with eggs: that
+@mod:   cmp nests               ; picked the first nest 7 times in 8
+        bcc @in                 ; with 2 nests)
+        sbc nests
+        bcs @mod
+@in:    tay
         lda #NESTS_MAX
         sta tmp
 @nest:  cpy nests
@@ -4547,11 +4700,11 @@ PF_JAGUAR = 2
 PACE_SIZE = 10
 NPACE = 5
 pacing:     ;      width lanes mask turtle  crabs at night  at pre-dawn  vultures  flags
-            .byte  40,    8,   7,  100,    250, 1,         200, 2,      75,       0
-            .byte  60,   12,  15,   88,    225, 1,         175, 2,      69,       PF_MEDIUM
-            .byte  80,   16,  15,   75,    200, 2,         150, 2,      63,       PF_MEDIUM | PF_JAGUAR
-            .byte 100,   20,  31,   75,    175, 2,         125, 2,      56,       PF_MEDIUM | PF_JAGUAR
-            .byte 120,   24,  31,   62,    150, 2,         100, 2,      50,       PF_MEDIUM | PF_JAGUAR
+            .byte  40,    8,   7,  100,    175, 1,         125, 2,      55,       0
+            .byte  60,   12,  15,   88,    150, 2,         110, 2,      50,       PF_MEDIUM
+            .byte  80,   16,  15,   75,    140, 2,         100, 2,      45,       PF_MEDIUM | PF_JAGUAR
+            .byte 100,   20,  31,   75,    125, 2,          85, 2,      40,       PF_MEDIUM | PF_JAGUAR
+            .byte 120,   24,  31,   62,    110, 2,          70, 2,      35,       PF_MEDIUM | PF_JAGUAR
 
 ; the rows of the map: MAP + row * MAPW
 map_lo:
@@ -4775,6 +4928,12 @@ v_anim:     .res 1
 v_hits:     .res 1
 c_big:      .res NCRABS         ; 1: a medium crab
 c_hits:     .res NCRABS         ; shoos it has taken
+c_kick:     .res NCRABS         ; frames of tumbling left
+c_kdir:     .res NCRABS         ; 0 left, 1 right
+run_frames: .res 1              ; Kim: frames the same way (up to RUN_FRAMES)
+last_dirs:  .res 1              ; the stick, last frame
+kim_sub:    .res 1              ; quarters of a pixel not walked yet
+kim_steps:  .res 1              ; pixels to walk this frame
 crab_kind:  .res 1              ; the last crab: 0 small, 1 medium
 j_state:    .res 1              ; J_NONE ... J_DONE
 j_x:        .res 2              ; world coordinates of its left sprite
