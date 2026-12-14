@@ -53,7 +53,7 @@ At 50 frames per second (PAL):
 
 | Enemy | At a nest | Time | How to stop it |
 |---|---|---|---|
-| Small crab | steals an egg and runs to the sea | 0.7 s to grab it | catch it before the water: the egg goes back |
+| Small crab | steals an egg and runs to the sea | 0.6 s to grab it | catch it before the water: the egg goes back |
 | Medium crab | eats on the spot | 1.5 s per egg | four shoos: it is big and hard |
 | Vulture | its shadow first, then it dives; eats until shooed | 1.2 s per egg | one shoo; it comes back later |
 | Jaguar | digs out the whole nest | 4 s for the nest | two shoos, from a little way off: too close, it knocks Kim down |
@@ -172,7 +172,8 @@ the enemies come more often: section [3.18](#318-pace-and-balance).
   the jaguar's eyes in the jungle before it comes, a nest under attack
   blinking, on the beach and on the radar.
 - **Step 17: lighter (this version).** The same game in less time: the
-  worst frame from 71 % of the CPU to 54 %.
+  worst frame from 71 % of the CPU to 54 %. Harder again: crabs more
+  often and in pairs.
 
 Controls:
 
@@ -724,14 +725,14 @@ Everything that makes a night harder is in one table, `pacing` in
 
 | Night | Beach | A turtle every | Crabs at night | Crabs at pre-dawn | A vulture at dawn every | Medium crabs | Jaguar |
 |---|---|---|---|---|---|---|---|
-| 1 | 40 columns | 8 s | every 3.5 s, 1 at most | every 2.5 s, 2 at most | 4.4 s | | |
-| 2 | 60 | 7 s | 3 s, 2 | 2.2 s, 2 | 4 s | every other | |
-| 3 | 80 | 6 s | 2.8 s, 2 | 2 s, 2 | 3.6 s | every other | at pre-dawn |
-| 4 | 100 | 6 s | 2.5 s, 2 | 1.7 s, 2 | 3.2 s | every other | at pre-dawn |
-| 5 | 120 | 5 s | 2.2 s, 2 | 1.4 s, 2 | 2.8 s | every other | at pre-dawn |
+| 1 | 40 columns | 8 s | every 3 s, 1 at most | every 2.2 s, 2 at most | 4 s | | |
+| 2 | 60 | 7 s | 2.6 s, 2 | 1.9 s, 2 | 3.6 s | every other | |
+| 3 | 80 | 6 s | 2.3 s, 2 | 1.7 s, 2 | 3.2 s | every other | at pre-dawn |
+| 4 | 100 | 6 s | 2 s, 2 | 1.5 s, 2 | 2.9 s | every other | at pre-dawn |
+| 5 | 120 | 5 s | 1.6 s, 2 | 1.1 s, 2 | 2.2 s | every other | at pre-dawn |
 
-At pre-dawn, when the beach has no crab, two come at once, each to a nest
-of its own choosing: Kim cannot be in both places.
+When the beach has no crab and two may be on it, two come at once, each
+to a nest of its own choosing: Kim cannot be in both places.
 
 What the light steps do is in the code: turtles come up only at night and
 pre-dawn (`spawn_turtle`); crabs too (`spawn_crab`, `CRAB_LAST_STEP`), and
@@ -749,7 +750,7 @@ night of every game. It counts, night by night and step by step, the eggs
 laid, the eggs lost and to whom, the eggs taken back, the nests lost, and
 the eggs saved at dawn.
 
-![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 95 % saved on night 1, 78 % on night 2, 72 % on night 3, 74 % on night 4, 62 % on night 5.](images/turtles-balance.svg)
+![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 89 % saved on night 1, 71 % on night 2, 64 % on night 3, 59 % on night 4, 62 % on night 5.](images/turtles-balance.svg)
 
 Before this table the bot saved 85, 58, 34, 50 and 49 % of the eggs: night
 3 tripled the beach and brought the jaguar at once. With the table, 93,
@@ -759,6 +760,9 @@ a vulture eats an egg in 1.2 s, a medium crab in 1.5 s, the run at 1.25
 pixels a frame, the numbers above), 90, 74, 72, 64 and 59 %; with the
 animals noticing each other (step 15), 94, 77, 69, 62 and 60 %; with the
 warnings (step 16: a crab now comes out a second later), 95, 78, 72, 74
-and 62 %. The bot is not a
+and 62 %: easy again; with crabs more often, in pairs whenever two may
+come, grabbing in 0.6 s (the numbers above), 89, 71, 64, 59 and 62 %.
+From night 5 on the game gets no harder: two crabs at most is the limit
+that counts there. The bot is not a
 player: it never misses a small crab, and it sees the whole beach; its
 numbers are for comparing two versions of `pacing`, not a verdict.

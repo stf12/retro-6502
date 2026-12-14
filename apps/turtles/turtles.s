@@ -296,7 +296,7 @@ C_GRAB  = 2                     ; taking an egg
 C_CARRY = 3                     ; carrying it to the sea
 C_FLEE  = 4                     ; shooed: running to the sea
 ; (the crabs' pace, night by night and light step by light step: pacing)
-GRAB_FRAMES = 35                ; 0.7 s to take an egg
+GRAB_FRAMES = 30                ; 0.6 s to take an egg
 CRAB_Y0 = 154                   ; it comes out of the foam
 CRAB_GONE_Y = 158               ; ... and goes back into it
 CRAB_LAST_STEP = 1              ; crabs come up to pre-dawn; from first light
@@ -3299,11 +3299,11 @@ spawn_crab:
         bpl @cnt
         cpy crab_max
         bcs @done
-        cpy #0                  ; pre-dawn, the beach free of crabs: two at
-        bne spawn_one           ; once, to two nests, from two sides
-        lda step
-        cmp #1
-        bne spawn_one
+        cpy #0                  ; the beach free of crabs, and room for two:
+        bne spawn_one           ; two at once, to two nests, from two sides
+        lda crab_max
+        cmp #2
+        bcc spawn_one
         jsr spawn_one
         jmp spawn_one           ; the second
 @done:  rts
@@ -5246,11 +5246,11 @@ PF_JAGUAR = 2
 PACE_SIZE = 10
 NPACE = 5
 pacing:     ;      width lanes mask turtle  crabs at night  at pre-dawn  vultures  flags
-            .byte  40,    8,   7,  100,    175, 1,         125, 2,      55,       0
-            .byte  60,   12,  15,   88,    150, 2,         110, 2,      50,       PF_MEDIUM
-            .byte  80,   16,  15,   75,    140, 2,         100, 2,      45,       PF_MEDIUM | PF_JAGUAR
-            .byte 100,   20,  31,   75,    125, 2,          85, 2,      40,       PF_MEDIUM | PF_JAGUAR
-            .byte 120,   24,  31,   62,    110, 2,          70, 2,      35,       PF_MEDIUM | PF_JAGUAR
+            .byte  40,    8,   7,  100,    150, 1,         110, 2,      50,       0
+            .byte  60,   12,  15,   88,    130, 2,          95, 2,      45,       PF_MEDIUM
+            .byte  80,   16,  15,   75,    115, 2,          85, 2,      40,       PF_MEDIUM | PF_JAGUAR
+            .byte 100,   20,  31,   75,    100, 2,          75, 2,      36,       PF_MEDIUM | PF_JAGUAR
+            .byte 120,   24,  31,   62,     80, 2,          55, 2,      28,       PF_MEDIUM | PF_JAGUAR
 
 ; the rows of the map: MAP + row * MAPW
 map_lo:
