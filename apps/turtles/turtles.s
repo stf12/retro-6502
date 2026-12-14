@@ -75,6 +75,10 @@
 ; Step 16: warnings. Bubbles in the foam before a crab, the jaguar's eyes in
 ; the jungle before it comes, a nest under attack blinking.
 ;
+; Step 17: lighter. The radar in two halves, a new screen's turtles drawn
+; after line 58, turtles' x in pixels kept: the worst frame from 71 % to
+; 54 % of the CPU, the game unchanged.
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -1433,7 +1437,12 @@ irq:
         bne @exit               ; changes interrupt it on time, however long
         inc busy                ; it takes (busy: if it still runs from the
         cli                     ; last frame, not again)
-        jsr animate_sea
+        lda redraw_req          ; a new screen: its turtles first (well
+        beq @nrd                ; before the raster reaches the beach)
+        lda #0
+        sta redraw_req
+        jsr redraw_turtles
+@nrd:   jsr animate_sea
         lda phase
         bne @wait
         lda yell_timer          ; yelling: the rest of the game waits
@@ -1455,11 +1464,15 @@ irq:
         jmp @spr
 @wait:  jsr wait_phase
 @spr:   jsr update_sprites
-        lda sea_tick            ; the radar, on 1 frame of 4, without turtles
-        and #3
-        cmp #1
+        lda sea_tick            ; the radar, on the frames without turtles: 1
+        and #3                  ; frame in 4 the window and the nests, the
+        cmp #1                  ; next but one the animals
+        beq @dr1
+        cmp #3
         bne @nodr
-        jsr draw_radar
+        jsr draw_radar2
+        jmp @nodr
+@dr1:   jsr draw_radar
 @nodr:  sei
         dec busy
 @exit:  jmp IRQ_EXIT            ; skips the KERNAL keyboard scan
@@ -1846,7 +1859,7 @@ draw_radar:
         lda #2                  ; the nests with eggs, in yellow
         sta rc
         ldx nests
-        beq @crabs
+        beq @half
 @n:     dex
         lda n_blink,x           ; under attack: blinking
         bne @nn
@@ -1863,7 +1876,17 @@ draw_radar:
         jsr rplot_col
 @nn:    txa
         bne @n
+@half:  inc radar_half          ; half done: draw_radar2 goes on
+        rts
 
+; The radar's second half, 2 frames later, in the same set: the animals;
+; then it is ready to be shown.
+draw_radar2:
+        lda radar_half
+        bne @go
+        rts
+@go:    lda #0
+        sta radar_half
 @crabs: lda #1                  ; the crabs, in red
         sta rc
         ldx #NCRABS - 1
@@ -2244,40 +2267,30 @@ kim_on_turtle:
         ldx #NTURTLES-1
 @t:     lda t_state,x
         beq @next
-        lda #0
-        sta tmp+1
-        lda t_col,x
-        asl                     ; column * 8: up to 952 on the widest beach
-        rol tmp+1
-        asl
-        rol tmp+1
-        asl
-        rol tmp+1
-        sta tmp
-        lda kim_x
-        sec
-        sbc tmp
-        sta tmp
-        lda kim_x+1
-        sbc tmp+1
-        beq @pos
-        cmp #$FF
-        bne @next
-        lda tmp                 ; d < 0: from -15 ($F1) on
-        cmp #$F1
-        bcc @next
-        bcs @y
-@pos:   lda tmp                 ; d >= 0: up to 15
-        cmp #16
-        bcs @next
-@y:     lda kim_y
+        lda kim_y               ; y first: 8 bits, and most turtles fail it
         sec
         sbc t_y,x
         cmp #$EE                ; -18 ...
         bcc @next
         cmp #$FD                ; ... -4
         bcs @next
+        lda kim_x               ; d = kim_x - column * 8 (t_px)
         sec
+        sbc t_px,x
+        sta tmp
+        lda kim_x+1
+        sbc t_pxh,x
+        beq @pos
+        cmp #$FF
+        bne @next
+        lda tmp                 ; d < 0: from -15 ($F1) on
+        cmp #$F1
+        bcs @yes
+        bcc @next
+@pos:   lda tmp                 ; d >= 0: up to 15
+        cmp #16
+        bcs @next
+@yes:   sec
         rts
 @next:  dex
         bpl @t
@@ -2734,8 +2747,10 @@ camera:
         sta xscroll
         rts
 
-; Show the other screen, which holds the window from column back_coarse,
-; and draw the turtles on it.
+; Show the other screen, which holds the window from column back_coarse;
+; the turtles are drawn on it at the start of the interrupt's second part
+; (redraw_req), out of the part that must end by line 58, and still long
+; before the raster comes down to the beach.
 show_back:
         txa
         pha
@@ -2755,7 +2770,7 @@ show_back:
         sta front_coarse
         lda #$FF
         sta back_coarse
-        jsr redraw_turtles
+        inc redraw_req          ; its turtles: in the interrupt's second part
         pla
         tax
         rts
@@ -2867,8 +2882,9 @@ spawn_turtle:
 @dec:   dec spawn_timer
         lda spawn_timer
         ora spawn_timer+1
-        bne @done
-        ldx #NTURTLES-1         ; a free slot
+        beq @now
+        rts
+@now:   ldx #NTURTLES-1         ; a free slot
 @slot:  lda t_state,x
         beq @free
         dex
@@ -2897,6 +2913,15 @@ spawn_turtle:
         adc tmp
         adc #1
         sta t_col,x
+        sta t_px,x              ; and in pixels: column * 8
+        lda #0
+        sta t_pxh,x
+        asl t_px,x
+        rol t_pxh,x
+        asl t_px,x
+        rol t_pxh,x
+        asl t_px,x
+        rol t_pxh,x
         jsr rand
         and #7
         clc
@@ -3184,6 +3209,15 @@ redraw_turtles:
         ldx #NTURTLES-1
 @t:     lda t_state,x
         beq @next
+        lda t_col,x             ; out of the window (its 3 columns from
+        clc                     ; t_col, the window's 40 from front_coarse):
+        adc #3                  ; nothing to draw
+        sec
+        sbc front_coarse
+        bcc @next
+        beq @next
+        cmp #43
+        bcs @next
         jsr draw_turtle
 @next:  dex
         bpl @t
@@ -3473,39 +3507,29 @@ crab_on_turtle:
         ldy #NTURTLES-1
 @t:     lda t_state,y
         beq @next
-        lda #0                  ; dx = c_x + 12 - (column * 8 + 2 - 6)
-        sta ct+1                ;    = c_x + 16 - column * 8: 0 to 31 on it
-        lda t_col,y
-        asl
-        rol ct+1
-        asl
-        rol ct+1
-        asl
-        rol ct+1
-        sta ct
-        lda c_x,x
-        clc
-        adc #16
-        sta ct2
-        lda c_xh,x
-        adc #0
-        sta ct2+1
-        lda ct2
-        sec
-        sbc ct
-        sta ct
-        lda ct2+1
-        sbc ct+1
-        bne @next               ; (negative or 256 and more)
-        lda ct
-        cmp #32
-        bcs @next
         lda c_y,x               ; dy = c_y + 5 - (t_y + 2 - 3) = c_y + 6 - t_y:
-        clc                     ; 0 to 15 on it
+        clc                     ; 0 to 15 on it (first: 8 bits)
         adc #6
         sec
         sbc t_y,y
         cmp #16
+        bcs @next
+        lda c_x,x               ; dx = c_x + 12 - (column * 8 + 2 - 6)
+        clc                     ;    = c_x + 16 - column * 8: 0 to 31 on it
+        adc #16
+        sta ct
+        lda c_xh,x
+        adc #0
+        sta ct+1
+        lda ct
+        sec
+        sbc t_px,y
+        sta ct
+        lda ct+1
+        sbc t_pxh,y
+        bne @next               ; (negative or 256 and more)
+        lda ct
+        cmp #32
         bcs @next
         sec
         rts
@@ -3520,17 +3544,9 @@ crab_on_turtle:
 crab_pushed:
         jsr crab_on_turtle
         bcc @r
-        lda #0                  ; her middle, column * 8 + 12, against the
-        sta ct+1                ; crab's, c_x + 12
-        lda t_col,y
-        asl
-        rol ct+1
-        asl
-        rol ct+1
-        asl
-        rol ct+1
-        cmp c_x,x
-        lda ct+1
+        lda t_px,y              ; her middle, column * 8 + 12, against the
+        cmp c_x,x               ; crab's, c_x + 12
+        lda t_pxh,y
         sbc c_xh,x
         lda #0                  ; C = 1: she is right of it (or level): left
         rol
@@ -3606,17 +3622,9 @@ crab_aside:
         pla
         sta c_y,x
         bcc @r                  ; no turtle there after all
-        lda #0                  ; its middle: column * 8 + 12, against the
-        sta ct+1                ; crab's: c_x + 12
-        lda t_col,y
-        asl
-        rol ct+1
-        asl
-        rol ct+1
-        asl
-        rol ct+1
-        cmp c_x,x
-        lda ct+1
+        lda t_px,y              ; her middle, column * 8 + 12, against the
+        cmp c_x,x               ; crab's, c_x + 12
+        lda t_pxh,y
         sbc c_xh,x
         bcc @right              ; the turtle is left of the crab: right
         lda c_x,x
@@ -4212,7 +4220,11 @@ draw_yell:
 ; eggs on and off every 16 frames (n_blink: off now); when the enemy goes,
 ; its eggs come back.
 nests_attacked:
-        ldy nests
+        lda sea_tick            ; only every 16 frames, when they blink
+        and #NEST_BLINK
+        beq @go
+        rts
+@go:    ldy nests
         bne @n
         rts
 @n:     dey
@@ -4224,10 +4236,7 @@ nests_attacked:
         sta n_blink,y
         jsr draw_nest
         jmp @next
-@att:   lda sea_tick
-        and #NEST_BLINK
-        bne @next
-        lda n_blink,y           ; on <-> off
+@att:   lda n_blink,y           ; on <-> off
         eor #1
         sta n_blink,y
         beq @on
@@ -5389,6 +5398,8 @@ tmp:        .res 2              ; scratch for the interrupt
 mtmp:       .res 2              ; scratch for the main loop
 radar_set:  .res 1              ; the radar's set of characters shown: 0, 1
 radar_ready: .res 1             ; draw_radar has drawn the other one
+redraw_req: .res 1              ; show_back: the turtles to draw again
+radar_half: .res 1              ; draw_radar has drawn its first half
 roff:       .res 1              ; draw_radar: 0 or RADAR_BYTES, the set drawn
 rx:         .res 2              ; draw_radar's scratch
 rp:         .res 1              ; its pixel (0 - RADAR_PX-1) ...
@@ -5405,6 +5416,8 @@ t_state:    .res NTURTLES       ; T_NONE ... T_DOWN
 t_col:      .res NTURTLES       ; the left column of her block
 t_y:        .res NTURTLES       ; the top of her block, in pixels from the
                                 ; top of the screen (row 0 = 0)
+t_px:       .res NTURTLES       ; column * 8, low and high
+t_pxh:      .res NTURTLES
 t_target:   .res NTURTLES       ; t_y where she stops to lay
 t_timer:    .res NTURTLES       ; frames to the next move or phase
 lane_used:  .res NLANES

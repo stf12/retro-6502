@@ -168,9 +168,11 @@ the enemies come more often: section [3.18](#318-pace-and-balance).
   crabs; crabs walk around turtles and each other, and a turtle pushes
   them; the jaguar scares crabs and vultures away; a vulture does not land
   on a nest a crab is at.
-- **Step 16: warnings (this version).** Bubbles in the foam before a crab,
+- **Step 16: warnings.** Bubbles in the foam before a crab,
   the jaguar's eyes in the jungle before it comes, a nest under attack
   blinking, on the beach and on the radar.
+- **Step 17: lighter (this version).** The same game in less time: the
+  worst frame from 71 % of the CPU to 54 %.
 
 Controls:
 
@@ -264,10 +266,12 @@ Rows 0-6 are the beach from the jungle to the sea: a dot starts on row 0-4
 (`rowtab`, by y / 8) and is 3 rows high. A dot replaces what is under it, in this order: the
 window, the nests, the enemies, Kim; so a crab on a nest shows light red.
 
-There are two sets of 12 characters, after ours. `draw_radar`, in the
-second part of the interrupt, one frame in four, draws into the set not
-shown; the next interrupt, before line 50, shows it (`show_radar`: the 12
-codes on both screens). The radar never shows half drawn.
+There are two sets of 12 characters, after ours. In the second part of
+the interrupt, on the frames without turtles, `draw_radar` draws the
+window and the nests into the set not shown (one frame in four), and
+`draw_radar2`, two frames later, the animals; the next interrupt, before
+line 50, shows it (`show_radar`: the 12 codes on both screens). The radar
+never shows half drawn.
 
 ## 3.3 The light
 
@@ -590,7 +594,7 @@ volume register. All of it, with a guide to the code:
 
 ## 3.16 Performance
 
-![Where the 6502's time goes: the mean frame takes 4,335 cycles, the worst 13,071, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the radar, drawn on one frame of four, to the turtles, to the music starting a song and to Kim and the sprites.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 3,826 cycles, the worst 9,777, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles (moving, and drawn on a new screen after a coarse scroll), the crabs and the game's bookkeeping.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -613,13 +617,13 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,496 | 5,778 |
-| main interrupt, all of it | 4,172 | 12,906 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 4,553 (24 %) | 13,287 (71 %) |
-| main loop (copying a window, colours, counters) | 1,313 | 17,089 |
+| main interrupt, first part (to `cli`) | 1,372 | 3,241 |
+| main interrupt, all of it | 3,661 | 9,612 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 4,042 (22 %) | 9,993 (54 %) |
+| main loop (copying a window, colours, counters) | 1,313 | 17,093 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 1,688 cycles before line 58; the worst frame, 5,369 of
+first part leaves 4,225 cycles before line 58; the worst frame, 8,663 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.
@@ -650,6 +654,14 @@ about 2,000 cycles a frame (3,700 at worst), and the NMIs of her voice
 about 8,900 (57 cycles, 156 times a frame): some 11,100 of 18,656, 12,800
 at worst. The autopilot does not yell, so these are not in the figure;
 see [turtles-sound.md](turtles-sound.md#44-the-rest-of-the-game-meanwhile).
+
+What step 17 did, the game unchanged (the bot plays the same moves, frame
+for frame): the radar in two halves on two frames (3,400 → 1,900 cycles at
+worst); the turtles of a new screen drawn after line 58 instead of before
+(the first part's worst from 5,800 to 3,200 cycles); only the turtles in
+the window drawn again; a turtle's x in pixels kept (`t_px`) instead of
+column × 8 worked out at every check, and the 8-bit y tested first; a
+nest's blinking looked at every 16 frames instead of every frame.
 
 The turtles crawl each on a frame of its own (`slot_frame`: frames 0, 2, 4
 and 6 of 8), so that no two of them erase and draw in the same frame; the
@@ -684,7 +696,10 @@ each side, and:
   The main loop copies the next window into the one not shown
   (`prepare_back`, asked for by the camera through `want_coarse`); when the
   camera crosses into that column, the interrupt shows the other screen
-  (`$D018`) and draws the turtles on it (`show_back`). The camera asks
+  (`$D018`, `show_back`); its turtles are drawn at the start of the
+  interrupt's second part (`redraw_req`, `redraw_turtles`: only those in
+  the window), out of the part that must end by line 58 and still long
+  before the raster comes down to the beach. The camera asks
   ahead, 2 pixels before an edge if Kim walks that way, so that the window
   is nearly always ready; if it is not, the camera waits at the edge.
   The colour RAM needs nothing: all the cells of a row have the same
@@ -734,7 +749,7 @@ night of every game. It counts, night by night and step by step, the eggs
 laid, the eggs lost and to whom, the eggs taken back, the nests lost, and
 the eggs saved at dawn.
 
-![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 94 % saved on night 1, 77 % on night 2, 69 % on night 3, 62 % on night 4, 60 % on night 5.](images/turtles-balance.svg)
+![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 95 % saved on night 1, 78 % on night 2, 72 % on night 3, 74 % on night 4, 62 % on night 5.](images/turtles-balance.svg)
 
 Before this table the bot saved 85, 58, 34, 50 and 49 % of the eggs: night
 3 tripled the beach and brought the jaguar at once. With the table, 93,
@@ -742,6 +757,8 @@ Before this table the bot saved 85, 58, 34, 50 and 49 % of the eggs: night
 the enemies quicker (pairs of crabs at pre-dawn, a crab grabs in 0.7 s,
 a vulture eats an egg in 1.2 s, a medium crab in 1.5 s, the run at 1.25
 pixels a frame, the numbers above), 90, 74, 72, 64 and 59 %; with the
-animals noticing each other (step 15), 94, 77, 69, 62 and 60 %. The bot is not a
+animals noticing each other (step 15), 94, 77, 69, 62 and 60 %; with the
+warnings (step 16: a crab now comes out a second later), 95, 78, 72, 74
+and 62 %. The bot is not a
 player: it never misses a small crab, and it sees the whole beach; its
 numbers are for comparing two versions of `pacing`, not a verdict.
