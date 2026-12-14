@@ -5,7 +5,8 @@
 #   make turtles-profile    where the CPU time goes (py65, about 15 seconds)
 #   make turtles-music      redraw apps/turtles/songs.s from tools/turtles_music.py,
 #                           and WAV previews of the songs and effects in build/music
-#   make turtles-balance    the bot plays 6 games of 5 nights: eggs saved and lost,
+#   make turtles-figures    the figures of docs/turtles.md (docs/images/turtles-*.svg)
+#   make turtles-balance    the bot plays 8 games of 5 nights: eggs saved and lost,
 #                           night by night (docs/images/turtles-balance.svg)
 #   make turtles-voice      redo apps/turtles/voice.s (Kim's yell) from
 #                           apps/turtles/kim_voice.m4a (needs ffmpeg and numpy)
@@ -59,5 +60,10 @@ turtles-balance: build/turtles.prg $(PY)
 		--nights 5 --json docs/images/turtles-balance.json \
 		--svg docs/images/turtles-balance.svg
 
+# The figures of docs/turtles.md, from the art and the numbers of the game.
+# Only the Python standard library is needed.
+turtles-figures: build/turtles.prg
+	python3 tools/turtles_figures.py apps/turtles/turtles.s -o docs/images --map build/turtles.map
+
 .PHONY: turtles turtles-run turtles-gfx turtles-profile turtles-music turtles-voice \
-	turtles-balance
+	turtles-balance turtles-figures

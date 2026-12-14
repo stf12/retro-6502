@@ -83,6 +83,10 @@
 ; on the beach, the jaguar's bass, a rush at the end of dawn, a chord after
 ; Kim's yell (layers: see sound.s).
 ;
+; Step 20: the radar shows the nests in danger, not the enemies: red while
+; an enemy is on its way to a nest, blinking while it eats there or a crab
+; carries one of its eggs off.
+;
 ; Step 19: dawn's reward. The hatchlings run from the nests saved to the
 ; sea; then the night's points, line by line: eggs saved x 10, eggs taken
 ; back x 5, 100 without a nest lost; the best score at game over.
@@ -343,6 +347,9 @@ RUN_FRAMES = 25
 BUBBLE_FRAMES = 50              ; bubbles in the foam 1 s before a crab
 JAG_EYES_FRAMES = 100           ; the jaguar's eyes in the jungle 2 s before it
 J_EYES  = 6                     ; (its state meanwhile: not on the beach yet)
+D_SAFE  = 0                     ; a nest on the radar: yellow
+D_WANTED = 1                    ; an enemy on its way to it: red
+D_EATEN = 2                     ; being eaten, or an egg carried off: blinking
 NEST_BLINK = 15                 ; a nest under attack: its eggs on and off,
                                 ; every 16 frames
 TENSE_COUNT = 2                 ; enemies on the beach (a crab, the vulture
@@ -2022,9 +2029,12 @@ radar_scale:
 
 ; Draw the radar into the set not shown, then ask the interrupt to show it.
 ; Row 7: the window, what the screen shows, in white; above it, at their
-; place on the beach (rows 0-6: rowtab, 3 rows high), the nests with
-; eggs in yellow, the crabs and the vulture in light red (2 pixels wide),
-; Kim in white.
+; place on the beach (rows 0-6: rowtab, 3 rows high), the nests and Kim
+; (white). The enemies are not drawn: the nests they want are. A nest is
+; yellow; red while an enemy is on its way to it (from the crab's bubbles,
+; the vulture's shadow, the jaguar's eyes); blinking red while it is being
+; eaten, or while a crab carries one of its eggs to the sea (an empty nest
+; then too: the egg can still come back). nest_danger says which.
 ; Called from the interrupt's second part, with no zero page.
 draw_radar:
         lda radar_ready         ; the last one is not shown yet
@@ -2100,17 +2110,25 @@ draw_radar:
         bcc @wc
         beq @wc
 
-        lda #2                  ; the nests with eggs, in yellow
-        sta rc
+        jsr nest_danger
         ldx nests
         beq @half
 @n:     dex
-        lda n_blink,x           ; under attack: blinking
-        bne @nn
-        lda n_eggs,x
-        beq @nn
         lda n_lost,x
         bne @nn
+        lda n_danger,x
+        beq @yel                ; safe: yellow, if it has eggs
+        cmp #D_EATEN
+        bcc @red
+        lda sea_tick            ; eaten: red and yellow by turns, as its
+        and #NEST_BLINK+1       ; eggs blink on the beach
+        bne @red
+@yel:   lda n_eggs,x
+        beq @nn
+        lda #2
+        bne @col
+@red:   lda #1
+@col:   sta rc
         lda n_row,x
         asl
         asl
@@ -2123,73 +2141,15 @@ draw_radar:
 @half:  inc radar_half          ; half done: draw_radar2 goes on
         rts
 
-; The radar's second half, 2 frames later, in the same set: the animals;
-; then it is ready to be shown.
+; The radar's second half, 2 frames later, in the same set: Kim; then it
+; is ready to be shown.
 draw_radar2:
         lda radar_half
         bne @go
         rts
 @go:    lda #0
         sta radar_half
-@crabs: lda #1                  ; the crabs, in red
-        sta rc
-        ldx #NCRABS - 1
-@cr:    lda c_state,x
-        beq @cn
-        lda c_y,x
-        clc
-        adc #10
-        jsr rrow_of
-        lda c_x,x
-        ldy c_xh,x
-        jsr rplot_wide
-@cn:    dex
-        bpl @cr
-
-        lda v_state             ; the vulture: its shadow while it glides
-        beq @kim                ; and dives, the bird on the nest
-        cmp #V_FLEE
-        beq @kim
-        cmp #V_EAT
-        bcs @vb
-        lda s_y
-        jsr rrow_of
-        lda s_x
-        ldy s_x+1
-        jsr rplot_wide
-        jmp @kim
-@vb:    lda v_y
-        clc
-        adc #16
-        jsr rrow_of
-        lda v_x
-        ldy v_x+1
-        jsr rplot_wide
-
-@kim:   lda j_state             ; the jaguar, in red, 2 pixels wide (its
-        beq @kim0               ; eyes: blinking)
-        cmp #J_DONE
-        beq @kim0
-        cmp #J_EYES
-        bne @jon
-        lda j_anim
-        and #16
-        bne @kim0
-@jon:
-        lda j_y
-        clc
-        adc #10
-        jsr rrow_of
-        lda j_x
-        clc
-        adc #12
-        pha
-        lda j_x+1
-        adc #0
-        tay
-        pla
-        jsr rplot_wide
-@kim0:  lda #3                  ; Kim, in white, last
+        lda #3                  ; Kim, in white
         sta rc
         lda kim_y
         clc
@@ -2200,6 +2160,76 @@ draw_radar2:
         jsr rplot_x
         inc radar_ready
         rts
+
+; n_danger for every nest: D_SAFE, D_WANTED (an enemy on its way to it),
+; D_EATEN (being eaten, or a crab carrying one of its eggs). The highest
+; wins when two enemies want the same nest. A passing vulture wants none.
+; X, Y not kept.
+nest_danger:
+        ldx nests
+        beq @crabs
+        lda #D_SAFE
+@clr:   dex
+        sta n_danger,x
+        bne @clr
+@crabs: ldx #NCRABS-1
+@c:     lda c_state,x
+        bne @con
+        lda c_wait,x            ; the bubbles: it has chosen its nest
+        beq @cn
+        lda #D_WANTED
+        bne @cmark
+@con:   cmp #C_FLEE
+        beq @cn
+        cmp #C_GO
+        beq @cgo
+        lda #D_EATEN            ; C_GRAB, C_CARRY
+        bne @cmark
+@cgo:   lda #D_WANTED
+@cmark: ldy c_nest,x
+        jsr mark_danger
+@cn:    dex
+        bpl @c
+        lda v_state             ; the vulture
+        cmp #V_SHADOW
+        bne @v1
+        lda v_pass              ; only passing
+        bne @jag
+        lda #D_WANTED
+        bne @vmark
+@v1:    cmp #V_DIVE
+        beq @vw
+        cmp #V_EAT
+        beq @ve
+        cmp #V_HOP
+        bne @jag
+@ve:    lda #D_EATEN
+        bne @vmark
+@vw:    lda #D_WANTED
+@vmark: ldy v_nest
+        jsr mark_danger
+@jag:   lda j_state             ; the jaguar
+        cmp #J_DIG
+        beq @jd
+        cmp #J_EYES
+        beq @jw
+        cmp #J_COME
+        beq @jw
+        cmp #J_BACK
+        bne @none
+@jw:    lda #D_WANTED
+        bne @jmark
+@jd:    lda #D_EATEN
+@jmark: ldy j_nest
+        jmp mark_danger
+@none:  rts
+
+; n_danger of nest Y = A, if higher. X kept.
+mark_danger:
+        cmp n_danger,y
+        bcc @r
+        sta n_danger,y
+@r:     rts
 
 ; rrow = the radar's row (0-4) of the world's y in A, by y / 8 (rowtab); a
 ; dot there covers that row and the next two
@@ -2276,15 +2306,6 @@ rplot_px:
         ora rpat,x
         sta RADAR_CHARS+2,y
 @one:   ldx rx
-        rts
-
-; The enemies are 2 pixels wide: the next one too, if there is one.
-rplot_wide:
-        jsr rplot_x
-        inc rp
-        lda rp
-        cmp #RADAR_PX
-        bcc rplot_px
         rts
 
 ; --- Kim --------------------------------------------------------------------------
@@ -5974,6 +5995,7 @@ c_hits:     .res NCRABS         ; shoos it has taken
 c_kick:     .res NCRABS         ; frames of tumbling left
 c_wait:     .res NCRABS         ; frames of bubbles before it comes out
 n_blink:    .res NESTS_MAX      ; 1: a nest under attack, its eggs off now
+n_danger:   .res NESTS_MAX      ; for the radar: D_SAFE, D_WANTED, D_EATEN
 c_kdir:     .res NCRABS         ; 0 left, 1 right
 run_frames: .res 1              ; Kim: frames the same way (up to RUN_FRAMES)
 last_dirs:  .res 1              ; the stick, last frame
