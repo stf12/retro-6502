@@ -60,6 +60,10 @@
 ; shoos send it back, but too close it knocks Kim down for 3 s. The vulture
 ; pecks Kim from in front and pushes her when it lands next to her.
 ;
+; Step 13: the pace. Each light step has a character (night: build-up,
+; pre-dawn: the peak, first light: a breath, dawn: the vultures' finale),
+; each night a row of numbers in pacing.
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -276,13 +280,12 @@ C_GO    = 1                     ; running to a nest
 C_GRAB  = 2                     ; taking an egg
 C_CARRY = 3                     ; carrying it to the sea
 C_FLEE  = 4                     ; shooed: running to the sea
-CRAB_FRAMES = 250               ; a new crab every 5 s in the first night,
-CRAB_FASTER = 25                ; 0.5 s less every night,
-CRAB_MIN = 100                  ; down to 2 s
+; (the crabs' pace, night by night and light step by light step: pacing)
 GRAB_FRAMES = 50                ; 1 s to take an egg
 CRAB_Y0 = 154                   ; it comes out of the foam
 CRAB_GONE_Y = 158               ; ... and goes back into it
-CRAB_LAST_STEP = 2              ; crabs come up to first light
+CRAB_LAST_STEP = 1              ; crabs come up to pre-dawn; from first light
+                                ; those on the beach go back to the sea
 SHOO_FRAMES = 12                ; Kim's arms stay up
 SHOO_REACH = 20                 ; pixels between Kim and a crab or the vulture,
                                 ; in x and in y
@@ -307,7 +310,9 @@ V_HOP   = 5                     ; shooed once on the nest: hops off, comes back
 HOP_FRAMES = 60                 ; the hop: 12 frames up, a pause, 12 down
 HOP_UP  = 12                    ; pixels
 VULT_FIRST_STEP = 2             ; from first light
-VULT_FRAMES = 300               ; 6 s between two vultures
+VULT_FRAMES = 300               ; first light: 6 s between two vultures,
+VULT_PASS_FRAMES = 150          ; 3 s between two passing shadows (the first
+VULT_PASS_CLOCK = 3             ; 15 s: clock+1 below 3, 768 frames)
 VULT_SHADOW_FROM = 96           ; the shadow starts this far from the nest
 VULT_DIVE = 64                  ; it dives from this high
 EAT_FRAMES = 75                 ; 1.5 s an egg
@@ -317,7 +322,7 @@ VULT_BIT = %00010000            ; sprite 4
 SHADOW_BIT = %00100000          ; sprite 5
 JAG_BITS = %11000000            ; sprites 6 and 7
 
-MCRAB_FIRST_NIGHT = 2           ; from night 2, every other crab is a medium one:
+                                ; every other crab can be a medium one (pacing):
 MCRAB_HITS = 4                  ; big and hard, it takes 4 shoos
 MCRAB_BACK = 12                 ; at each of the first 3 it backs off this far
 MEAT_FRAMES = 100               ; and it eats on the spot: an egg every 2 s
@@ -328,9 +333,8 @@ J_DIG   = 2                     ; digging it out
 J_BACK  = 3                     ; shooed once: backs off, then comes again
 J_FLEE  = 4                     ; shooed twice, or the nest is empty: back
 J_DONE  = 5                     ; into the jungle, for the rest of the night
-JAG_FIRST_NIGHT = 3             ; a jaguar a night from night 3,
-JAG_LAST_STEP = 1               ; at night or pre-dawn
-JAG_WAIT = 400                  ; 8-28 s into the night
+JAG_STEP = 1                    ; a jaguar a night (pacing), at pre-dawn
+JAG_WAIT = 150                  ; 3-13 s into pre-dawn
 JAG_Y0 = 12                     ; it comes out of the jungle
 JAG_DIG_FRAMES = 33             ; an egg every 0.66 s: a nest in 4 s
 JAG_BACK_FRAMES = 40
@@ -606,12 +610,10 @@ start_night:
         lda #1                  ; a yell for the night
         sta yells
         lda #0
-        jsr rand                ; the jaguar: JAG_WAIT + 0-1020 frames
-        sta j_timer
+        jsr rand                ; the jaguar: JAG_WAIT + 0-510 frames into
+        sta j_timer             ; pre-dawn
         lda #0
         sta j_timer+1
-        asl j_timer
-        rol j_timer+1
         asl j_timer
         rol j_timer+1
         lda j_timer
@@ -656,17 +658,11 @@ start_night:
         bcc @n
         lda #NESTS_MAX
 @n:     sta tonight
-        lda #CRAB_FRAMES        ; crabs: CRAB_FASTER quicker every night
-        ldx night
-@p:     dex
-        beq @pd
-        sec
-        sbc #CRAB_FASTER
-        cmp #CRAB_MIN
-        bcs @p
-        lda #CRAB_MIN
-@pd:    sta crab_period
+        lda pace+P_CRAB0        ; crabs: the night's pace (pacing)
+        sta crab_period
         sta crab_timer
+        lda pace+P_CMAX0
+        sta crab_max
         lda #<VULT_FRAMES
         sta vult_timer
         lda #>VULT_FRAMES
@@ -1065,20 +1061,35 @@ copy_window:
         bne @row
         rts
 
-; The width of tonight's beach: 40 columns on the first night, 80 on the
-; second, 120 from the third; and what follows from it: Kim's limit, the
+; Tonight's row of pacing into pace, and the width of the beach (40
+; columns on the first night, up to 120 on the 5th); and what follows from it: Kim's limit, the
 ; lanes, the camera (only when it is wider than the screen: then 38 columns
 ; and the fine scroll), Kim in the middle, the camera on her.
 beach_size:
-        ldx night
-        cpx #3
+        lda night               ; tonight's row of pacing into pace
+        cmp #NPACE+1
         bcc @w
-        ldx #3
-@w:     lda widths-1,x
+        lda #NPACE
+@w:     tax
+        lda #0
+@m:     dex
+        beq @r
+        clc
+        adc #PACE_SIZE
+        bne @m
+@r:     tax
+        ldy #0
+@cp:    lda pacing,x
+        sta pace,y
+        inx
+        iny
+        cpy #PACE_SIZE
+        bne @cp
+        lda pace+P_WIDTH
         sta beach_cols
-        lda lanes-1,x
+        lda pace+P_LANES
         sta nlanes
-        lda lane_masks-1,x
+        lda pace+P_MASK
         sta lane_mask
         lda #0                  ; the width in pixels: cols * 8
         sta mtmp+1
@@ -2633,6 +2644,12 @@ next_step:
         cpx #NSTEPS
         beq night_over
         stx step
+        cpx #1                  ; pre-dawn: its pace for the crabs
+        bne @done
+        lda pace+P_CRAB1
+        sta crab_period
+        lda pace+P_CMAX1
+        sta crab_max
 @done:  rts
 
 night_over:
@@ -2664,9 +2681,14 @@ lose_life:
 ; that has no nest yet, up to tonight's number. She will stop with her
 ; block at a random row between TARGET_ROW and TARGET_ROW+7.
 spawn_turtle:
+        lda step                ; none from first light
+        cmp #2
+        bcs @none
         lda spawned
         cmp tonight
-        beq @done
+        bne @go
+@none:  rts
+@go:
         lda spawn_timer
         bne @dec
         dec spawn_timer+1
@@ -2717,10 +2739,14 @@ spawn_turtle:
         sta t_state,x
         jsr draw_turtle
         inc spawned
-        lda #<SPAWN_FRAMES
+        lda pace+P_TURTLE       ; the next one: tonight's pace * 4 frames
         sta spawn_timer
-        lda #>SPAWN_FRAMES
+        lda #0
         sta spawn_timer+1
+        asl spawn_timer
+        rol spawn_timer+1
+        asl spawn_timer
+        rol spawn_timer+1
 @done:  rts
 
 ; Every turtle on the beach: crawl up, dig, lay, turn, crawl down.
@@ -3057,6 +3083,15 @@ spawn_crab:
         bne @done
         lda crab_period
         sta crab_timer
+        ldy #0                  ; no more than crab_max on the beach
+        ldx #NCRABS-1
+@cnt:   lda c_state,x
+        beq @cn
+        iny
+@cn:    dex
+        bpl @cnt
+        cpy crab_max
+        bcs @done
         ldx #NCRABS-1           ; a free slot
 @slot:  lda c_state,x
         beq @free
@@ -3114,10 +3149,9 @@ spawn_crab:
         lda #0
         sta c_anim,x
         sta c_hits,x
-        lda night               ; from MCRAB_FIRST_NIGHT every other one is
-        cmp #MCRAB_FIRST_NIGHT  ; medium
-        lda #0
-        bcc @kind
+        lda pace+P_FLAGS        ; every other one is medium, from night 2
+        and #PF_MEDIUM
+        beq @kind
         lda crab_kind
         eor #1
         sta crab_kind
@@ -3133,7 +3167,14 @@ update_crabs:
 @c:     lda c_state,x
         bne @on
         jmp @next
-@on:    ldy frozen              ; standing still, unless shooed
+@on:    cmp #C_CARRY            ; from first light, back to the sea (with
+        bcs @stay               ; the egg, if it has one)
+        ldy step
+        cpy #CRAB_LAST_STEP+1
+        bcc @stay
+        lda #C_FLEE
+        sta c_state,x
+@stay:  ldy frozen              ; standing still, unless shooed
         beq @nfz
         cmp #C_FLEE
         beq @nfz
@@ -3699,20 +3740,20 @@ jag_active:
 @no:    sec
         rts
 
-; Once a night from JAG_FIRST_NIGHT, at night or pre-dawn, j_timer frames
-; into it: out of the jungle, towards a nest with eggs. It comes from the
+; Once a night if tonight's pace says so (PF_JAGUAR), at pre-dawn, j_timer
+; frames into it: out of the jungle, towards a nest with eggs. It comes from the
 ; side it faces, so that its head ends over the nest.
 spawn_jaguar:
         lda j_state
         bne @r
         lda jag_force           ; called with J: now
         bne @go
-        lda night
-        cmp #JAG_FIRST_NIGHT
-        bcc @r
+        lda pace+P_FLAGS
+        and #PF_JAGUAR
+        beq @r
         lda step
-        cmp #JAG_LAST_STEP+1
-        bcs @r
+        cmp #JAG_STEP
+        bne @r
         lda j_timer
         bne @d
         lda j_timer+1
@@ -4163,10 +4204,34 @@ spawn_vulture:
         ora vult_timer+1
         beq @spawn
 @no:    rts
-@spawn: lda #<VULT_FRAMES
+@spawn: lda #0                  ; the next one: first light, a pass
+        sta v_pass              ; every VULT_PASS_FRAMES in the first 15 s,
+        lda step                ; then VULT_FRAMES; dawn: tonight's pace
+        cmp #3
+        bcs @dawn
+        lda clock+1
+        cmp #VULT_PASS_CLOCK
+        bcs @land
+        inc v_pass
+        lda #<VULT_PASS_FRAMES
+        sta vult_timer
+        lda #>VULT_PASS_FRAMES
+        sta vult_timer+1
+        jmp @pick
+@land:  lda #<VULT_FRAMES
         sta vult_timer
         lda #>VULT_FRAMES
         sta vult_timer+1
+        jmp @pick
+@dawn:  lda pace+P_VULT3
+        sta vult_timer
+        lda #0
+        sta vult_timer+1
+        asl vult_timer
+        rol vult_timer+1
+        asl vult_timer
+        rol vult_timer+1
+@pick:
         jsr pick_nest
         bcs @pk
         rts
@@ -4289,7 +4354,7 @@ update_vulture:
         bne @move
         lda s_x+1
         cmp v_tx+1
-        beq @dive0
+        beq @over
 @move:  lda s_x
         cmp v_tx
         lda s_x+1
@@ -4304,6 +4369,19 @@ update_vulture:
         bne @r2
         inc s_x+1
 @r2:    rts
+@over:  lda v_pass               ; only passing: it flies on, away
+        beq @dive0
+        lda #0
+        sta v_pass
+        lda s_x
+        sta v_x
+        lda s_x+1
+        sta v_x+1
+        lda #20
+        sta v_y
+        lda #V_FLEE
+        sta v_state
+        rts
 @dive0: lda v_tx                ; over the nest: the bird comes down
         sta v_x
         lda v_tx+1
@@ -4446,11 +4524,34 @@ jag_from_h: .byte >48, >-48
 crab_bit:
         .byte %00000100, %00001000
 
-; the beach, night 1, 2, 3 and after: columns, lanes, the mask for a
-; random lane
-widths:     .byte 40, 80, 120
-lanes:      .byte 8, 16, 24
-lane_masks: .byte 7, 15, 31
+; The pace of the game: a row per night (after the 5th, as the 5th), copied
+; into pace by beach_size. A night has four light steps of 30 s, each with
+; a character of its own:
+;   night        the turtles come up; a few small crabs
+;   pre-dawn     the peak: more crabs, medium ones, the jaguar
+;   first light  a breath: no more turtles or crabs (those on the beach go
+;                back to the sea), vultures' shadows pass, then one lands
+;   dawn         the finale: the vultures
+P_WIDTH  = 0                    ; the beach, in columns (at most MAPW - 1)
+P_LANES  = 1                    ; turtles' lanes: width / 5
+P_MASK   = 2                    ; the next power of 2, - 1 (for rand)
+P_TURTLE = 3                    ; a turtle every n * 4 frames
+P_CRAB0  = 4                    ; night: a crab every n frames, ...
+P_CMAX0  = 5                    ; ... at most n on the beach
+P_CRAB1  = 6                    ; pre-dawn: the same
+P_CMAX1  = 7
+P_VULT3  = 8                    ; dawn: a vulture every n * 4 frames
+P_FLAGS  = 9                    ; PF_MEDIUM: every other crab is medium,
+PF_MEDIUM = 1                   ; PF_JAGUAR: a jaguar at pre-dawn
+PF_JAGUAR = 2
+PACE_SIZE = 10
+NPACE = 5
+pacing:     ;      width lanes mask turtle  crabs at night  at pre-dawn  vultures  flags
+            .byte  40,    8,   7,  100,    250, 1,         200, 2,      75,       0
+            .byte  60,   12,  15,   88,    225, 1,         175, 2,      69,       PF_MEDIUM
+            .byte  80,   16,  15,   75,    200, 2,         150, 2,      63,       PF_MEDIUM | PF_JAGUAR
+            .byte 100,   20,  31,   75,    175, 2,         125, 2,      56,       PF_MEDIUM | PF_JAGUAR
+            .byte 120,   24,  31,   62,    150, 2,         100, 2,      50,       PF_MEDIUM | PF_JAGUAR
 
 ; the rows of the map: MAP + row * MAPW
 map_lo:
@@ -4541,7 +4642,7 @@ kim_y:      .res 1
 cam_x:      .res 2              ; the camera: world x of the window's left edge
 cam_max:    .res 2              ; its largest value tonight
 x_max:      .res 2              ; Kim's largest x tonight
-beach_cols: .res 1              ; the beach's width tonight: 40, 80, 120
+beach_cols: .res 1              ; the beach's width tonight: 40 to 120
 nlanes:     .res 1              ; lanes tonight: 8, 16, 24
 lane_mask:  .res 1
 spr_off:    .res 1              ; sprite x of the window's left edge: 24, 31
@@ -4685,6 +4786,9 @@ j_timer:    .res 2              ; frames to its coming; then to the next egg
 j_hits:     .res 1
 j_face:     .res 1              ; 0 right, 1 left
 j_anim:     .res 1
+pace:       .res PACE_SIZE      ; tonight's row of pacing
+crab_max:   .res 1              ; crabs on the beach at most, now
+v_pass:     .res 1              ; 1: this vulture only passes
 jag_force:  .res 1              ; J pressed: the jaguar now
 jprev:      .res 1              ; J's last state
 down_timer: .res 1              ; frames on the sand: knocked down

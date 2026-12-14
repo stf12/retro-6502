@@ -62,16 +62,19 @@ A nest under attack blinks; each lost egg disappears.
 
 ## 1.4 From night to dawn
 
-A level is one night. The light changes in four steps, a quarter of the
-night each; the sky is the clock. Crabs and the jaguar come at night, the
-vultures at dawn (they fly by day).
+A level is one night. The light changes in four steps of 30 s; the sky is
+the clock. Each step has a character of its own: the tension builds,
+peaks, takes a breath, and ends with a finale.
 
-| Step | Sand | Sea | Jungle | |
+| Step | What happens | Sand | Sea | Jungle |
 |---|---|---|---|---|
-| Night | light grey (moonlight), grey tracks | blue, light blue waves | green, brown leaves, pink flowers | |
-| Pre-dawn | light grey, grey tracks | blue, light blue waves | green, brown leaves, pink flowers | |
-| First light | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers | the first vultures |
-| Dawn | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers | vultures are the main threat |
+| Night | the build-up: the turtles come up, a few small crabs | light grey (moonlight), grey tracks | blue, light blue waves | green, brown leaves, pink flowers |
+| Pre-dawn | the peak: more crabs, medium ones, the jaguar | light grey, grey tracks | blue, light blue waves | green, brown leaves, pink flowers |
+| First light | a breath: no more turtles or crabs (those on the beach go back to the sea), vultures' shadows pass for 15 s, then one lands | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers |
+| Dawn | the finale: the vultures, more often every night | golden, orange tracks | cyan, white foam | green, light green leaves, yellow flowers |
+
+From night to night the beach grows (40, 60, 80, 100, 120 columns) and
+the enemies come more often: section [3.17](#317-pace-and-balance).
 
 ## 1.5 Later
 
@@ -150,11 +153,13 @@ vultures at dawn (they fly by day).
   nest, it digs it out in 4 s; two shoos send it back, but too close it
   knocks Kim down for 3 s. Also: the vulture pecks Kim from in front, and
   pushes her away when it lands next to her; a crab's pinch lasts 2 s.
-- **Step 12: Kim's yell (this version).** Fire held, the stick left,
+- **Step 12: Kim's yell.** Fire held, the stick left,
   right, left, right: Kim stops and yells "non si fa!" (a real voice, a
   4-bit sample), the beach flashes, and then every enemy stands still for
   10 s; touched, they go. One a night, and one more for every 3 eggs taken
   back from crabs.
+- **Step 13: the pace (this version).** Every light step has its character, every night
+  its row of numbers (`pacing`), and a bot measures the eggs saved.
 
 Controls:
 
@@ -603,8 +608,10 @@ edge is the camera, `cam_x`.
 | Night | Beach | Lanes for the turtles | |
 |---|---|---|---|
 | 1 | 40 columns | 8 | one screen: no camera, 40 columns, no fine scroll |
-| 2 | 80 columns | 16 | |
-| 3 and after | 120 columns | 24 | |
+| 2 | 60 columns | 12 | |
+| 3 | 80 columns | 16 | |
+| 4 | 100 columns | 20 | |
+| 5 and after | 120 columns | 24 | (`pacing`, section 3.17) |
 
 On a wide beach the screen is in 38 column mode, which hides a column at
 each side, and:
@@ -637,3 +644,40 @@ Out of the window, turtles are not drawn (their cells are checked one by
 one: a block may be half in), and crabs, the vulture and its shadow are
 sprites switched off. The status line and the sprite pointers are written
 to both screens.
+
+## 3.17 Pace and balance
+
+Everything that makes a night harder is in one table, `pacing` in
+`turtles.s`: a row per night (after the 5th, as the 5th), copied into
+`pace` by `beach_size` at the start of the night.
+
+| Night | Beach | A turtle every | Crabs at night | Crabs at pre-dawn | A vulture at dawn every | Medium crabs | Jaguar |
+|---|---|---|---|---|---|---|---|
+| 1 | 40 columns | 8 s | every 5 s, 1 at most | every 4 s, 2 at most | 6 s | | |
+| 2 | 60 | 7 s | 4.5 s, 1 | 3.5 s, 2 | 5.5 s | every other | |
+| 3 | 80 | 6 s | 4 s, 2 | 3 s, 2 | 5 s | every other | at pre-dawn |
+| 4 | 100 | 6 s | 3.5 s, 2 | 2.5 s, 2 | 4.5 s | every other | at pre-dawn |
+| 5 | 120 | 5 s | 3 s, 2 | 2 s, 2 | 4 s | every other | at pre-dawn |
+
+What the light steps do is in the code: turtles come up only at night and
+pre-dawn (`spawn_turtle`); crabs too (`spawn_crab`, `CRAB_LAST_STEP`), and
+from first light the crabs on the beach turn back to the sea (`update_crabs`;
+one carrying an egg takes it along); the jaguar comes 3-13 s into pre-dawn
+(`spawn_jaguar`, `JAG_STEP`); at first light a vulture's shadow only passes
+(`v_pass`: it flies on when it reaches the nest) every 3 s for 15 s, then
+they land, every 6 s; at dawn, every `P_VULT3` × 4 frames.
+
+**The bot.** `make turtles-balance` (`tools/turtles_balance.py`) plays 6
+games of 5 nights in py65, with a bot a little better than the profiler's
+autopilot (it shoos the jaguar from 26 pixels, comes to an eating vulture
+from behind, never yells), lives topped up, a different random seed every
+night of every game. It counts, night by night and step by step, the eggs
+laid, the eggs lost and to whom, the eggs taken back, the nests lost, and
+the eggs saved at dawn.
+
+![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the medium crabs, the vultures and the jaguar: 93 % saved on night 1, 76 % on night 2, 66 % on night 3, 70 % on night 4, 63 % on night 5.](images/turtles-balance.svg)
+
+Before this table the bot saved 85, 58, 34, 50 and 49 % of the eggs: night
+3 tripled the beach and brought the jaguar at once. The bot is not a
+player: it never misses a small crab, and it sees the whole beach; its
+numbers are for comparing two versions of `pacing`, not a verdict.

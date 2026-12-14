@@ -21,8 +21,9 @@ tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for t
              chip), Apple I converters and simulator, flappy_figures.py,
              flappy_profile.py and flappy_memory.py (figures, performance and
              memory of Flappy), turtles_gfx.py, turtles_music.py,
-             turtles_voice.py and turtles_profile.py (graphics, music, Kim's
-             voice and performance of Defend the Turtles)
+             turtles_voice.py, turtles_profile.py and turtles_balance.py
+             (graphics, music, Kim's voice, performance and balance of
+             Defend the Turtles)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -342,7 +343,9 @@ picture of the moon or the sun), the missing enemies (step 11: the medium
 crab, which eats on the spot and takes 4 shoos, and the jaguar, which digs
 a nest out and knocks Kim down if she gets too close), Kim's yell (step 12:
 fire held and the stick left-right-left-right, "non si fa!" in her own
-voice, a 4-bit sample played by NMI, and every enemy stands still for 10 s).
+voice, a 4-bit sample played by NMI, and every enemy stands still for 10 s),
+the pace (step 13: a character for each light step, a row of numbers for
+each night, and a bot that measures the eggs saved).
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -351,6 +354,7 @@ voice, a 4-bit sample played by NMI, and every enemy stands still for 10 s).
 | | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
 | Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
 | | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
+| | `make turtles-balance` | a bot plays 6 games of 5 nights: eggs saved and lost, night by night (`docs/images/turtles-balance.svg`) |
 | | `make turtles-voice` | writes `apps/turtles/voice.s` (Kim's yell) from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (needs ffmpeg and numpy) |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D`, shoo with fire or
