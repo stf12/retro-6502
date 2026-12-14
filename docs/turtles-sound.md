@@ -255,5 +255,5 @@ Record it (a phone is fine), put it in `apps/turtles/kim_voice.m4a`, and
 `make turtles-voice`; listen to `build/voice.wav`. If the phrase starts or
 ends elsewhere, `--start` and `--length` (seconds) in the makefile. A
 longer phrase costs memory: 7.8 KB a second, and `HIDATA` must end below
-the map at `$C000` (now `$BC1B`: 900 bytes are left; the sprites' bank,
-`$6400`-`$7FFF`, has 7 KB more).
+the map at `$C000` (now `$BF6C`: 148 bytes are left). A longer voice would
+go after the variables, in `$6B00`-`$7FFF` (5 KB).

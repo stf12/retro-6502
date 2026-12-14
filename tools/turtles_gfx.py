@@ -683,6 +683,38 @@ EYES = [
 ]
 
 
+# The hatchlings: at dawn, from every nest saved, a little group runs down
+# to the sea: one sprite a nest, 1 to 6 hatchlings in it (as many as the
+# eggs), 2 frames of flippers. A hatchling, head down (towards the sea):
+# shell in the sprite's own colour (o, brown), flippers and head black (h).
+HATCHLING = [
+    ["h.h",             # flippers forward
+     ".o.",
+     "hoh",
+     ".h."],
+    [".o.",             # flippers back
+     "hoh",
+     ".o.",
+     "h.h"],
+]
+HATCH_SPOTS = [(1, 1), (6, 2), (3, 7), (8, 8), (0, 12), (5, 14)]   # (column, row)
+
+
+def hatch_frames():
+    """For 1 to 6 hatchlings, 2 frames each."""
+    out = []
+    for n in range(1, 7):
+        for f in HATCHLING:
+            grid = [["."] * 12 for _ in range(21)]
+            for c, r in HATCH_SPOTS[:n]:
+                for dy, row in enumerate(f):
+                    for dx, ch in enumerate(row):
+                        if ch != ".":
+                            grid[r + dy][c + dx] = ch
+            out.append(["".join(g) for g in grid])
+    return out
+
+
 def warning_frames():
     return [b + ["." * 12] * (21 - len(b)) for b in BUBBLES] + \
         [EYES + ["." * 12] * (21 - len(EYES))]
@@ -813,7 +845,9 @@ def main():
     lines.append("FR_BUBBLE   = %d          ; bubbles in the foam: 2 frames"
                  % (2 * nframes + 35))
     lines.append("FR_EYES     = %d          ; the jaguar's eyes" % (2 * nframes + 37))
-    lines.append("NFRAMES     = %d" % (2 * nframes + 38))
+    lines.append("FR_HATCH    = %d          ; hatchlings: (n - 1) * 2 + 0/1 for 1-6"
+                 % (2 * nframes + 38))
+    lines.append("NFRAMES     = %d" % (2 * nframes + 50))
     lines.append("")
 
     lines.append("our_chars:")
@@ -900,11 +934,16 @@ def main():
         lines.append("        ; %s" % ("the jaguar's eyes" if i == 2 else "bubbles %d" % i))
         for k in range(0, 64, 16):
             lines.append(hexrow(bs[k:k + 16]))
+    for i, rows in enumerate(hatch_frames()):
+        bs = sprite_bytes(rows, False, CRAB_BITS)
+        lines.append("        ; %d hatchlings, frame %d" % (i // 2 + 1, i % 2))
+        for k in range(0, 64, 16):
+            lines.append(hexrow(bs[k:k + 16]))
     lines.append("")
 
     with open(args.output, "w") as f:
         f.write("\n".join(lines))
-    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 38))
+    print("Wrote %s: %d characters, %d sprite frames" % (args.output, code - 64, nframes * 2 + 50))
     assert code <= 256, "too many characters"
 
 

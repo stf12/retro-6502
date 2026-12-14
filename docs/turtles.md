@@ -174,9 +174,12 @@ the enemies come more often: section [3.18](#318-pace-and-balance).
 - **Step 17: lighter.** The same game in less time: the
   worst frame from 71 % of the CPU to 54 %. Harder again: crabs more
   often and in pairs.
-- **Step 18: the music follows the game (this version).** Drums when the
+- **Step 18: the music follows the game.** Drums when the
   beach gets dangerous, a dark bass while the jaguar is out, a rush in
   the last seconds of dawn, a chord after Kim's yell.
+- **Step 19: dawn's reward (this version).** The hatchlings run from the
+  nests saved to the sea; then the night's points, line by line; the best
+  score at game over.
 
 Controls:
 
@@ -337,12 +340,13 @@ checks against the turtles once).
 
 | Address | | |
 |---|---|---|
-| `$0801`-`$3FFF` | the program: code and small tables | 9.2 KB now: up to `$2C98` |
+| `$0801`-`$3FFF` | the program: code and small tables | 11.7 KB now: up to `$36D1` |
 | `$4000`-`$43E7` | the first screen, its sprite pointers at `$43F8` | VIC-II bank 1 |
 | `$4400`-`$47E7` | the second screen, its sprite pointers at `$47F8` | |
 | `$4800`-`$4FFF` | the charset: 64 letters of the ROM, then ours, then the radar's 2 × 12 | |
-| `$5000`- | the sprite frames (81 now), copied at start | up to `$7FFF`: 192 frames |
-| `$8000`- | HIDATA: graphics, music and Kim's voice (14.6 KB), then the variables | copied here at start: up to `$BC1B` |
+| `$5000`-`$68FF` | the sprite frames (98 now), copied at start | room for 100 |
+| `$6900`-`$7FFF` | the variables (BSS, 0.5 KB now) | cleared at start |
+| `$8000`-`$BFFF` | HIDATA: graphics, music and Kim's voice (16 KB) | copied here at start: up to `$BF6C`, 148 bytes left |
 | `$C000`-`$CC7F` | the map of the beach: 25 rows of 128 columns | the CPU only |
 
 The VIC-II sees 16 KB at a time, chosen with bits 0-1 of `$DD00`. In bank 0,
@@ -356,9 +360,11 @@ music. So the big read-only data is in a segment of its own, `HIDATA`
 right after the program, and may reach into `$4000`-`$7FFF`; `start` first
 copies it to `$8000`, where it runs, before anything is written into the
 VIC's bank. BASIC's ROM is switched off while the game runs (`$01` = `$36`),
-so that all of `$8000`-`$BFFF` is RAM; the variables follow `HIDATA` there,
-and are all set to 0 right after the copy: the RAM there holds anything at
-power on.
+so that all of `$8000`-`$BFFF` is RAM. The variables are in the VIC's bank
+after the sprite frames (the VIC-II only reads the screens, the charset and
+the frames there), and are all set to 0 right after the copy: the RAM holds
+anything at power on. `HIDATA` is now almost full: the next big table goes
+after the variables, in `$6B00`-`$7FFF`.
 
 ## 3.6 The map
 
@@ -561,14 +567,15 @@ give it back, if she has none. A new night gives one.
 
 ## 3.14 The game
 
-The game is in one of five phases (`phase`):
+The game is in one of six phases (`phase`):
 
 | Phase | | Then |
 |---|---|---|
 | `P_INTRO` | "night n, get ready" | after 3 s or fire: `P_PLAY` |
-| `P_PLAY` | the game runs | end of dawn: `P_NIGHTEND`; no turtles left: `P_OVER` |
-| `P_NIGHTEND` | "the sun is up", eggs saved, score | after 5 s or fire: the next night |
-| `P_OVER` | "game over", score | fire: a new game |
+| `P_PLAY` | the game runs | end of dawn: `P_HATCH`; no turtles left: `P_OVER` |
+| `P_HATCH` | the hatchlings run to the sea | after 5 s or fire: `P_NIGHTEND` |
+| `P_NIGHTEND` | the night's points, a line at a time | after 5 s or fire: the next night |
+| `P_OVER` | "game over", score, best | fire: a new game |
 | `P_FROZEN` | nothing moves | the main loop sets the next phase |
 
 The interrupt only moves turtles, crabs and Kim in `P_PLAY`. Everything that
@@ -579,11 +586,31 @@ next phase, last, when everything is ready. Fire ends a message only after
 0.5 s, so that a shoo does not skip it by mistake.
 
 Messages are hires characters in white (colour RAM below 8) over the sand,
-on rows 6-10. The text has codes for the numbers: the night, the eggs saved
-(× 10) and the score (× 10), printed without leading zeros. At the end of
+on rows 6-12. The text has codes for the numbers ($F0-$F8: the night, the
+eggs saved and their points, the eggs taken back and theirs, the night's
+points, the score, the best), printed without leading zeros. At the end of
 "get ready" the rows go back from the map.
 
-The score is the eggs saved, night after night. A nest is lost when a crab
+**Dawn's reward** (step 19). When the night is over (`end_night`), the
+enemies are gone and, from every nest with eggs in the window (up to 6),
+a group of hatchlings runs down to the sea (`start_hatch`,
+`update_hatch`, `hatch_sprites`): one sprite a group (2-7), its frame
+showing as many hatchlings as the nest has eggs (1-6, `FR_HATCH`), brown
+shells and black flippers, one group setting off every 12 frames with a
+blip, its nest emptied. Then the night's points, a line every 20 frames
+with a little bell (`start_tally`, `tally_tick`):
+
+| Line | Points |
+|---|---|
+| hatchlings | 10 an egg saved |
+| eggs back | 5 an egg taken back from a small crab (`night_back`) |
+| no nest lost | 100, only if none was (`clean`) |
+| night, score | the night's points (`npts`) and the score |
+
+The score is these points, night after night; the best (`best`) stays
+until the program is left, and "game over" shows it. While the points or "game over" are
+on the screen, Kim is hidden (`update_sprites`), so that she does not
+cover them. A nest is lost when a crab
 carries its last egg into the sea (`n_lost`), once: if a shooed crab brings
 an egg back to a lost nest, the turtle stays lost.
 

@@ -83,6 +83,10 @@
 ; on the beach, the jaguar's bass, a rush at the end of dawn, a chord after
 ; Kim's yell (layers: see sound.s).
 ;
+; Step 19: dawn's reward. The hatchlings run from the nests saved to the
+; sea; then the night's points, line by line: eggs saved x 10, eggs taken
+; back x 5, 100 without a nest lost; the best score at game over.
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -300,6 +304,22 @@ C_GRAB  = 2                     ; taking an egg
 C_CARRY = 3                     ; carrying it to the sea
 C_FLEE  = 4                     ; shooed: running to the sea
 ; (the crabs' pace, night by night and light step by light step: pacing)
+
+; pacing's columns (the table is with the other tables, below)
+P_WIDTH  = 0                    ; the beach, in columns (at most MAPW - 1)
+P_LANES  = 1                    ; turtles' lanes: width / 5
+P_MASK   = 2                    ; the next power of 2, - 1 (for rand)
+P_TURTLE = 3                    ; a turtle every n * 4 frames
+P_CRAB0  = 4                    ; night: a crab every n frames, ...
+P_CMAX0  = 5                    ; ... at most n on the beach
+P_CRAB1  = 6                    ; pre-dawn: the same
+P_CMAX1  = 7
+P_VULT3  = 8                    ; dawn: a vulture every n * 4 frames
+P_FLAGS  = 9                    ; PF_MEDIUM: every other crab is medium,
+PF_MEDIUM = 1                   ; PF_JAGUAR: a jaguar at pre-dawn
+PF_JAGUAR = 2
+PACE_SIZE = 10
+NPACE = 5
 GRAB_FRAMES = 30                ; 0.6 s to take an egg
 CRAB_Y0 = 154                   ; it comes out of the foam
 CRAB_GONE_Y = 158               ; ... and goes back into it
@@ -422,7 +442,24 @@ MSG_EOL = $FE                   ; in a message: end of a line,
 MSG_END = $FF                   ; end of the message,
 F_NIGHT = $F0                   ; the night,
 F_SAVED = $F1                   ; the eggs saved x 10,
-F_SCORE = $F2                   ; the score x 10
+F_SCORE = $F2                   ; the score
+F_EGGS  = $F3                   ; the eggs saved tonight
+F_EGGPTS = $F4                  ; ... x 10: their points
+F_BACK  = $F5                   ; the eggs taken back from crabs tonight
+F_BACKPTS = $F6                 ; ... x 5
+F_NPTS  = $F7                   ; tonight's points
+F_BEST  = $F8                   ; the best score
+
+P_HATCH = 5                     ; phase: the hatchlings run to the sea
+HATCH_FRAMES = 250              ; ... 5 s (fire goes on sooner)
+TALLY_FRAMES = 250              ; the night's points, line by line, 5 s
+TALLY_GAP = 20                  ; frames between two lines
+NHATCH = 6                      ; groups of hatchlings: sprites 2-7
+HATCH_GAP = 12                  ; frames between two groups setting off
+HATCH_SEA = 160                 ; where they reach the water (y)
+PTS_EGG = 10                    ; an egg saved
+PTS_BACK = 5                    ; an egg taken back from a crab
+PTS_CLEAN = 100                 ; a night without a nest lost
 
 ; --- program ---------------------------------------------------------------------
 
@@ -498,28 +535,12 @@ start:
         inc mptr+1
         dex
         bne @copy
-        .assert SPRDATA + NFRAMES*64 <= VIC_BANK + $4000, error, "the sprites leave the VIC's bank"
+        .assert SPRDATA + NFRAMES*64 <= $6900, error, "the sprites run into the variables (turtles.cfg)"
 
         ; Kim: sprite 1 the body (multicolour), sprite 0 the shoes (hires, on
         ; top: a lower sprite number wins). The crabs: sprites 2 and 3,
         ; multicolour, behind Kim.
-        lda #%11011110          ; the vulture and the jaguar too; the
-        sta SPR_MC              ; vulture's shadow is hires
-        lda #C_YELLOW           ; the jaguar's coat
-        sta SPR6_COL
-        sta SPR7_COL
-        lda #C_ORANGE
-        sta SPR2_COL
-        sta SPR3_COL
-        lda #C_BROWN            ; the vulture's feathers
-        sta SPR4_COL
-        lda #C_DKGREY           ; its shadow
-        sta SPR5_COL
-        lda #JAG_BITS           ; the jaguar: behind the jungle's leaves (it
-        sta SPR_PRIO            ; comes out of them), twice as high
-        sta SPR_YEXP
-        lda #0
-        sta SPR_XEXP
+        jsr sprites_play
         lda #C_LTRED            ; skin and shorts
         sta SPR_MC0
         lda #C_BLACK            ; hair, belt
@@ -575,7 +596,11 @@ main:
         bne @event
         lda #SONG_DAY
         sta song_req
-@event: lda event
+@event: lda phase               ; the night's points, line by line
+        cmp #P_NIGHTEND
+        bne @ev
+        jsr tally_tick
+@ev:    lda event
         beq @adv
         ldx #0
         stx event
@@ -597,7 +622,11 @@ main:
         lda #P_PLAY
         sta phase
         jmp main
-@a2:    cmp #P_NIGHTEND
+@a2:    cmp #P_HATCH
+        bne @a2b
+        jsr start_tally         ; the hatchlings are in the sea: the points
+        jmp main
+@a2b:   cmp #P_NIGHTEND
         bne @a3
         jsr start_night
         jmp main
@@ -605,6 +634,28 @@ main:
         jmp main
 
 ; --- the game ---------------------------------------------------------------------
+
+; The enemies' sprites as the game wants them (at start, and every night:
+; the hatchlings change them).
+sprites_play:
+        lda #%11011110          ; the vulture and the jaguar too; the
+        sta SPR_MC              ; vulture's shadow is hires
+        lda #C_YELLOW           ; the jaguar's coat
+        sta SPR6_COL
+        sta SPR7_COL
+        lda #C_ORANGE
+        sta SPR2_COL
+        sta SPR3_COL
+        lda #C_BROWN            ; the vulture's feathers
+        sta SPR4_COL
+        lda #C_DKGREY           ; its shadow
+        sta SPR5_COL
+        lda #JAG_BITS           ; the jaguar: behind the jungle's leaves (it
+        sta SPR_PRIO            ; comes out of them), twice as high
+        sta SPR_YEXP
+        lda #0
+        sta SPR_XEXP
+        rts
 
 ; A new game: 3 turtles, score 0, then the first night.
 new_game:
@@ -623,6 +674,7 @@ new_game:
 ; Then "night n, get ready". The interrupt only moves things in P_PLAY, so
 ; nothing moves until the message is gone.
 start_night:
+        jsr sprites_play
         lda #P_FROZEN
         sta phase
         inc night
@@ -643,6 +695,8 @@ start_night:
         sta crab_kind
         sta j_state             ; (J_NONE = 0)
         sta jag_force
+        sta night_back
+        sta h_count
         sta rescued
         sta g_count
         sta g_last
@@ -736,14 +790,47 @@ start_night:
 ; The night is over (the interrupt has frozen the game): the eggs in the
 ; nests go to the score, every BONUS_EGGS saved give a turtle back.
 end_night:
-        lda score
+        lda #0                  ; tonight's points: eggs saved x 10 ...
+        sta npts+1
+        lda eggs
+        sta npts
+        jsr npts_x10
+        lda night_back          ; ... + eggs taken back x 5 ...
+        sta mtmp
+        asl
+        asl
         clc
-        adc eggs
+        adc mtmp
+        clc
+        adc npts
+        sta npts
+        bcc @nl
+        inc npts+1
+@nl:    lda #0                  ; ... + 100 with no nest lost
+        sta clean
+        ldx nests
+        beq @cl
+@lost:  dex
+        lda n_lost,x
+        bne @dirty
+        txa
+        bne @lost
+@cl:    inc clean
+        lda npts
+        clc
+        adc #PTS_CLEAN
+        sta npts
+        bcc @dirty
+        inc npts+1
+@dirty: lda score               ; into the score, and the best
+        clc
+        adc npts
         sta score
         lda score+1
-        adc #0
+        adc npts+1
         sta score+1
-        lda bank
+        jsr keep_best
+        lda bank                ; every BONUS_EGGS eggs saved, a turtle back
         clc
         adc eggs
         sta bank
@@ -758,12 +845,124 @@ end_night:
         inc lives
         jmp @b
 @nb:    jsr print_counts
+        ldx #NCRABS-1           ; the beach is the hatchlings' now
+        lda #0
+@ce:    sta c_state,x
+        sta c_wait,x
+        dex
+        bpl @ce
+        sta v_state
+        sta j_state
         lda #SONG_SUNUP
         sta song_req
-        lda #<msg_dawn
-        ldy #>msg_dawn
-        jsr print_msg
-        lda #NIGHTEND_FRAMES
+        jsr start_hatch
+        lda #HATCH_FRAMES
+        sta phase_timer
+        lda #LOCK_FRAMES
+        sta lock
+        lda #P_HATCH
+        sta phase
+        rts
+
+; A = a field (F_SCORE ... F_BEST): its value in A (low), X (high).
+field_value:
+        cmp #F_SCORE
+        bne @1
+        lda score
+        ldx score+1
+        rts
+@1:     cmp #F_EGGS
+        bne @2
+        lda eggs
+        ldx #0
+        rts
+@2:     cmp #F_EGGPTS
+        bne @3
+        lda npts                ; (x 10 through npts, kept)
+        pha
+        lda npts+1
+        pha
+        lda eggs
+        sta npts
+        lda #0
+        sta npts+1
+        jsr npts_x10
+        lda npts
+        sta num
+        lda npts+1
+        sta num+1
+        pla
+        sta npts+1
+        pla
+        sta npts
+        lda num
+        ldx num+1
+        rts
+@3:     cmp #F_BACK
+        bne @4
+        lda night_back
+        ldx #0
+        rts
+@4:     cmp #F_BACKPTS
+        bne @5
+        lda night_back          ; x 5
+        asl
+        asl
+        clc
+        adc night_back
+        ldx #0
+        rts
+@5:     cmp #F_NPTS
+        bne @6
+        lda npts
+        ldx npts+1
+        rts
+@6:     lda best                ; F_BEST
+        ldx best+1
+        rts
+
+; npts = npts x 10 (x 8 + x 2)
+npts_x10:
+        asl npts
+        rol npts+1
+        lda npts
+        sta mtmp
+        lda npts+1
+        sta mtmp+1
+        asl npts
+        rol npts+1
+        asl npts
+        rol npts+1
+        lda npts
+        clc
+        adc mtmp
+        sta npts
+        lda npts+1
+        adc mtmp+1
+        sta npts+1
+        rts
+
+; best = score, if it is more
+keep_best:
+        lda best
+        cmp score
+        lda best+1
+        sbc score+1
+        bcs @r
+        lda score
+        sta best
+        lda score+1
+        sta best+1
+@r:     rts
+
+; After the hatchlings: the night's points, a line every TALLY_GAP frames
+; (tally_tick, from the main loop), then the next night.
+start_tally:
+        lda #0
+        sta tally_line
+        lda #1
+        sta tally_timer
+        lda #<TALLY_FRAMES
         sta phase_timer
         lda #LOCK_FRAMES
         sta lock
@@ -771,8 +970,29 @@ end_night:
         sta phase
         rts
 
+tally_tick:
+        lda tally_timer
+        bne @r
+        ldx tally_line
+        cpx #NTALLY
+        bcs @r
+        inc tally_line
+        lda #TALLY_GAP
+        sta tally_timer
+        cpx #3                  ; "no nest lost": only if none was
+        bne @p
+        lda clean
+        beq @r
+@p:     lda tally_lo,x
+        ldy tally_hi,x
+        jsr print_msg
+        lda #SFX_LAY            ; a little bell a line
+        jmp sound_fx
+@r:     rts
+
 ; No turtles left: "game over" until fire.
 game_over:
+        jsr keep_best
         jsr print_counts
         lda #SONG_OVER
         sta song_req
@@ -842,9 +1062,8 @@ print_msg:
         ldx #0
         jsr put_num10
         jmp @ch
-@f2:    lda score               ; F_SCORE
-        ldx score+1
-        jsr put_num10
+@f2:    jsr field_value         ; F_SCORE ... F_BEST
+        jsr put_num
         jmp @ch
 @eol:   ldy sy
         jmp @line
@@ -1480,7 +1699,14 @@ irq:
         jsr music_mood
         jsr check_pinch
         jmp @spr
-@wait:  jsr wait_phase
+@wait:  lda phase               ; at dawn: the hatchlings, the points
+        cmp #P_HATCH
+        bne @wt
+        jsr update_hatch
+@wt:    lda tally_timer
+        beq @wt2
+        dec tally_timer
+@wt2:   jsr wait_phase
 @spr:   jsr update_sprites
         lda sea_tick            ; the radar, on the frames without turtles: 1
         and #3                  ; frame in 4 the window and the nests, the
@@ -2418,8 +2644,15 @@ update_sprites:
         adc #50
         sta SPR0_Y
         sta SPR1_Y
+        lda phase               ; the night's points or "game over" written
+        cmp #P_NIGHTEND         ; over the beach: Kim steps aside (hidden),
+        beq @hide               ; so as not to cover them
+        cmp #P_OVER
+        beq @hide
         lda #%00000011
-        sta ena
+        bne @kim
+@hide:  lda #0
+@kim:   sta ena
 
         ; the crabs: sprite 2 + X, frame: walking or carrying, legs every
         ; 4 frames
@@ -2623,6 +2856,7 @@ update_sprites:
         ora #SHADOW_BIT
         sta ena
 @vdone: jsr jaguar_sprites
+        jsr hatch_sprites
         lda msb
         sta SPR_XMSB
         lda ena
@@ -4209,6 +4443,7 @@ freeze_tick:
 
 ; A small crab's egg taken back: YELL_EGGS of them give the yell back.
 egg_rescued:
+        inc night_back          ; (for the night's points)
         lda yells
         bne @r
         inc rescued
@@ -4233,6 +4468,177 @@ draw_yell:
 @s:     sta SCREEN+YELL_COL
         sta SCREEN2+YELL_COL
         rts
+
+; --- the hatchlings ---------------------------------------------------------------
+
+; At dawn: from every nest with eggs in the window (up to NHATCH of them),
+; a group of hatchlings, one sprite (2-7), as many as its eggs, sets off for
+; the sea, one group every HATCH_GAP frames.
+start_hatch:
+        lda #%11111110          ; sprites 2-7: multicolour, not expanded, in
+        sta SPR_MC              ; front of everything
+        lda #0
+        sta SPR_PRIO
+        sta SPR_XEXP
+        sta SPR_YEXP
+        sta h_count
+        ldx #NHATCH-1           ; their shells: brown
+        lda #C_BROWN
+@c:     sta SPR2_COL,x
+        dex
+        bpl @c
+        ldy #0
+@n:     cpy nests
+        bcs @done
+        lda n_eggs,y
+        beq @next
+        lda n_lost,y
+        bne @next
+        lda n_col,y             ; in the window: column - front_coarse 0-38
+        sec
+        sbc front_coarse
+        cmp #39
+        bcs @next
+        ldx h_count
+        tya
+        sta h_nest,x
+        lda n_eggs,y
+        sta h_n,x
+        lda #0                  ; x = column * 8 - 4
+        sta h_xh,x
+        lda n_col,y
+        asl
+        rol h_xh,x
+        asl
+        rol h_xh,x
+        asl
+        rol h_xh,x
+        sec
+        sbc #4
+        sta h_x,x
+        bcs @nb
+        dec h_xh,x
+@nb:    lda n_row,y             ; y = row * 8 - 4
+        asl
+        asl
+        asl
+        sec
+        sbc #4
+        sta h_y,x
+        txa                     ; it sets off after (its number + 1) * HATCH_GAP
+        clc
+        adc #1
+        sta mtmp
+        lda #0
+@g:     clc
+        adc #HATCH_GAP
+        dec mtmp
+        bne @g
+        sta h_wait,x
+        lda #0
+        sta h_anim,x
+        inc h_count
+        lda h_count
+        cmp #NHATCH
+        bcs @done
+@next:  iny
+        bne @n
+@done:  rts
+
+; Every frame of P_HATCH: each group waits for its turn (then its nest is
+; empty, and a blip), then runs down a pixel a frame until the water.
+update_hatch:
+        ldx h_count
+        bne @g
+        rts
+@g:     dex
+        lda h_n,x
+        beq @next               ; in the sea already
+        lda h_wait,x
+        beq @run
+        dec h_wait,x
+        bne @next
+        ldy h_nest,x            ; off: the nest is empty
+        lda #0
+        sta n_eggs,y
+        jsr draw_nest
+        lda #SFX_BACK
+        jsr sound_fx
+        jmp @next
+@run:   inc h_anim,x
+        inc h_y,x
+        lda h_y,x
+        cmp #HATCH_SEA
+        bcc @next
+        lda #0                  ; in the water
+        sta h_n,x
+@next:  txa
+        bne @g
+        rts
+
+; In update_sprites, in P_HATCH: the running groups, sprite 2 + their
+; number, the frame for their size, flippers every 8 frames.
+hatch_sprites:
+        lda phase
+        cmp #P_HATCH
+        bne @r
+        ldx h_count
+        bne @g
+@r:     rts
+@g:     dex
+        stx hx
+        lda h_n,x
+        beq @next
+        lda h_wait,x
+        bne @next
+        lda h_n,x               ; frame: (n - 1) * 2 + flippers
+        sec
+        sbc #1
+        asl
+        sta tmp
+        lda h_anim,x
+        lsr
+        lsr
+        lsr
+        and #1
+        ora tmp
+        clc
+        adc #SPRBASE + FR_HATCH
+        sta SPRPTR+2,x
+        sta SPRPTR2+2,x
+        lda h_x,x
+        pha
+        lda h_xh,x
+        tax
+        pla
+        jsr sprite_x
+        ldx hx
+        cpy #0
+        bne @next               ; out of the window
+        pha
+        txa
+        asl
+        tay                     ; its registers from SPR0_X + 4
+        pla
+        sta SPR0_X+4,y
+        lda h_y,x
+        clc
+        adc #50
+        sta SPR0_Y+4,y
+        lda ena
+        ora hatch_bit,x
+        sta ena
+        lda sxh
+        beq @next
+        lda msb
+        ora hatch_bit,x
+        sta msb
+@next:  ldx hx
+        txa
+        bne @g
+        rts
+
+hatch_bit:  .byte %00000100, %00001000, %00010000, %00100000, %01000000, %10000000
 
 ; --- the music's mood -----------------------------------------------------------
 
@@ -5298,20 +5704,6 @@ crab_bit:
 ;   first light  a breath: no more turtles or crabs (those on the beach go
 ;                back to the sea), vultures' shadows pass, then one lands
 ;   dawn         the finale: the vultures
-P_WIDTH  = 0                    ; the beach, in columns (at most MAPW - 1)
-P_LANES  = 1                    ; turtles' lanes: width / 5
-P_MASK   = 2                    ; the next power of 2, - 1 (for rand)
-P_TURTLE = 3                    ; a turtle every n * 4 frames
-P_CRAB0  = 4                    ; night: a crab every n frames, ...
-P_CMAX0  = 5                    ; ... at most n on the beach
-P_CRAB1  = 6                    ; pre-dawn: the same
-P_CMAX1  = 7
-P_VULT3  = 8                    ; dawn: a vulture every n * 4 frames
-P_FLAGS  = 9                    ; PF_MEDIUM: every other crab is medium,
-PF_MEDIUM = 1                   ; PF_JAGUAR: a jaguar at pre-dawn
-PF_JAGUAR = 2
-PACE_SIZE = 10
-NPACE = 5
 pacing:     ;      width lanes mask turtle  crabs at night  at pre-dawn  vultures  flags
             .byte  40,    8,   7,  100,    150, 1,         110, 2,      50,       0
             .byte  60,   12,  15,   88,    130, 2,          95, 2,      45,       PF_MEDIUM
@@ -5372,15 +5764,30 @@ msg_intro:
         .byte 9, 15
         scrcode "get ready"
         .byte MSG_EOL, MSG_END
-msg_dawn:
-        .byte 6, 13
+; the night's points, a line at a time (tally_tick)
+NTALLY = 5
+tally_lo:   .byte <tally0, <tally1, <tally2, <tally3, <tally4
+tally_hi:   .byte >tally0, >tally1, >tally2, >tally3, >tally4
+tally0: .byte 6, 13
         scrcode "the sun is up"
-        .byte MSG_EOL
-        .byte 8, 13
-        scrcode "eggs saved "
-        .byte F_SAVED, MSG_EOL
-        .byte 10, 15
-        scrcode "score "
+        .byte MSG_EOL, MSG_END
+tally1: .byte 8, 10
+        scrcode "hatchlings "
+        .byte F_EGGS
+        scrcode " = "
+        .byte F_EGGPTS, MSG_EOL, MSG_END
+tally2: .byte 9, 10
+        scrcode "eggs back "
+        .byte F_BACK
+        scrcode " = "
+        .byte F_BACKPTS, MSG_EOL, MSG_END
+tally3: .byte 10, 10
+        scrcode "no nest lost = 100"
+        .byte MSG_EOL, MSG_END
+tally4: .byte 12, 10
+        scrcode "night "
+        .byte F_NPTS
+        scrcode "  score "
         .byte F_SCORE, MSG_EOL, MSG_END
 msg_over:
         .byte 6, 15
@@ -5389,7 +5796,10 @@ msg_over:
         .byte 8, 15
         scrcode "score "
         .byte F_SCORE, MSG_EOL
-        .byte 10, 11
+        .byte 9, 15
+        scrcode "best "
+        .byte F_BEST, MSG_EOL
+        .byte 11, 11
         scrcode "fire to play again"
         .byte MSG_EOL, MSG_END
 
@@ -5467,7 +5877,22 @@ radar_set:  .res 1              ; the radar's set of characters shown: 0, 1
 radar_ready: .res 1             ; draw_radar has drawn the other one
 redraw_req: .res 1              ; show_back: the turtles to draw again
 radar_half: .res 1
-mus_surprise: .res 1            ; the yell is over: the surprise chord              ; draw_radar has drawn its first half
+mus_surprise: .res 1            ; the yell is over: the surprise chord
+night_back: .res 1              ; eggs taken back from crabs tonight
+npts:       .res 2              ; tonight's points
+best:       .res 2              ; the best score (since the program started)
+clean:      .res 1              ; 1: no nest lost tonight
+tally_line: .res 1              ; the next line of the night's points
+tally_timer: .res 1             ; frames to it
+h_count:    .res 1              ; groups of hatchlings
+h_nest:     .res NHATCH         ; ... from which nest
+h_n:        .res NHATCH         ; ... how many (0: in the sea)
+h_x:        .res NHATCH         ; ... where
+h_xh:       .res NHATCH
+h_y:        .res NHATCH
+h_wait:     .res NHATCH         ; ... frames before it sets off
+h_anim:     .res NHATCH
+hx:         .res 1              ; hatch_sprites: the group              ; draw_radar has drawn its first half
 roff:       .res 1              ; draw_radar: 0 or RADAR_BYTES, the set drawn
 rx:         .res 2              ; draw_radar's scratch
 rp:         .res 1              ; its pixel (0 - RADAR_PX-1) ...
@@ -5606,7 +6031,7 @@ lives:      .res 1
 night:      .res 1              ; 1, 2, ...
 tonight:    .res 1              ; turtles (nests) this night
 crab_period: .res 1             ; frames between two crabs this night
-score:      .res 2              ; eggs saved (shown x 10)
+score:      .res 2              ; points
 bank:       .res 1              ; eggs saved towards the next turtle
 num:        .res 2              ; put_num
 lead:       .res 1
@@ -5615,4 +6040,4 @@ sy:         .res 1
 sy2:        .res 1
 bss_end:
         .assert __RODATA_RUN__ + __RODATA_SIZE__ <= VIC_BANK, lderror, "the program runs into the VIC's bank"
-        .assert bss_end <= MAP, lderror, "the variables run into the map"
+        .assert bss_end <= VIC_BANK + $4000, lderror, "the variables leave the VIC's bank"
