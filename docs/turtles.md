@@ -171,9 +171,12 @@ the enemies come more often: section [3.18](#318-pace-and-balance).
 - **Step 16: warnings.** Bubbles in the foam before a crab,
   the jaguar's eyes in the jungle before it comes, a nest under attack
   blinking, on the beach and on the radar.
-- **Step 17: lighter (this version).** The same game in less time: the
+- **Step 17: lighter.** The same game in less time: the
   worst frame from 71 % of the CPU to 54 %. Harder again: crabs more
   often and in pairs.
+- **Step 18: the music follows the game (this version).** Drums when the
+  beach gets dangerous, a dark bass while the jaguar is out, a rush in
+  the last seconds of dawn, a chord after Kim's yell.
 
 Controls:
 
@@ -588,14 +591,14 @@ an egg back to a lost nest, the turtle stays lost.
 
 Flappy's player plays five songs (a calm night in A minor, a calypso from
 first light, and the short ones for "get ready", "the sun is up" and "game
-over"), written as text in `tools/turtles_music.py`; nine effects take
-voice 3 for a few frames; Kim's yell is a recording played through the
+over"), written as text in `tools/turtles_music.py`, which change with
+the danger on the beach; ten effects take voice 3 for a few frames; Kim's yell is a recording played through the
 volume register. All of it, with a guide to the code:
 [turtles-sound.md](turtles-sound.md).
 
 ## 3.16 Performance
 
-![Where the 6502's time goes: the mean frame takes 3,826 cycles, the worst 9,777, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles (moving, and drawn on a new screen after a coarse scroll), the crabs and the game's bookkeeping.](images/turtles-profile.svg)
+![Where the 6502's time goes: the mean frame takes 3,996 cycles, the worst 10,195, against 7,520 for the first part of the main interrupt and 18,656 in a whole frame. In the worst frame most of the time goes to the turtles (moving, and drawn on a new screen after a coarse scroll), the crabs and the game's bookkeeping.](images/turtles-profile.svg)
 
 `make turtles-profile` runs the game in py65, a 6502 emulator in Python
 (`tools/turtles_profile.py`): `start` up to the main loop, then, frame
@@ -618,13 +621,13 @@ interrupt it on time, and it only has to end before line 250 comes again.
 
 | (5 nights, 30,000 frames of play) | Mean | Worst |
 |---|---|---|
-| main interrupt, first part (to `cli`) | 1,372 | 3,241 |
-| main interrupt, all of it | 3,661 | 9,612 |
-| all four, with the KERNAL's entry and exit (54 cycles each) | 4,042 (22 %) | 9,993 (54 %) |
-| main loop (copying a window, colours, counters) | 1,313 | 17,093 |
+| main interrupt, first part (to `cli`) | 1,374 | 3,374 |
+| main interrupt, all of it | 3,832 | 10,030 |
+| all four, with the KERNAL's entry and exit (54 cycles each) | 4,213 (23 %) | 10,411 (56 %) |
+| main loop (copying a window, colours, counters) | 1,191 | 17,061 |
 
 A PAL frame has 19,656 cycles, 18,656 without the bad lines. The worst
-first part leaves 4,225 cycles before line 58; the worst frame, 8,663 of
+first part leaves 4,092 cycles before line 58; the worst frame, 8,245 of
 the whole frame. The main loop's worst is the start of a night or a light
 step coming with a window to copy: then the next window is ready two frames
 later instead of one, which the camera's asking ahead covers.

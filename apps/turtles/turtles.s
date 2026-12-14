@@ -79,6 +79,10 @@
 ; after line 58, turtles' x in pixels kept: the worst frame from 71 % to
 ; 54 % of the CPU, the game unchanged.
 ;
+; Step 18: the music follows the game. Drums when two enemies or more are
+; on the beach, the jaguar's bass, a rush at the end of dawn, a chord after
+; Kim's yell (layers: see sound.s).
+;
 ; Step 12: Kim's yell. Fire held, the stick left-right-left-right: she
 ; stops and yells "non si fa!" (a 4-bit sample through $D418, one an NMI of
 ; CIA 2), the beach flashes, then the enemies stand still for 10 s.
@@ -321,6 +325,11 @@ JAG_EYES_FRAMES = 100           ; the jaguar's eyes in the jungle 2 s before it
 J_EYES  = 6                     ; (its state meanwhile: not on the beach yet)
 NEST_BLINK = 15                 ; a nest under attack: its eggs on and off,
                                 ; every 16 frames
+TENSE_COUNT = 2                 ; enemies on the beach (a crab, the vulture
+                                ; coming down or eating, the jaguar) for the
+                                ; tense drums
+RUSH_CLOCK = STEP_FRAMES - 500  ; the last 10 s of dawn: the music quicker
+MUS_SURPRISE = 20               ; after the yell: the chord, then the song
 FEAR_X = 56                     ; the jaguar this close (middles) scares the
 FEAR_Y = 40                     ; crabs back to the sea, and the vulture away
 CRAB_GAP = 12                   ; two crabs no closer than this in x (when
@@ -1408,6 +1417,14 @@ irq:
         stx song_req
         sta cur_song
         jsr play_song
+        lda mus_surprise        ; after Kim's yell: a chord, then the song
+        beq @ns
+        lda #0
+        sta mus_surprise
+        lda #SFX_SURPRISE
+        jsr sound_fx
+        lda #MUS_SURPRISE
+        jsr hold_music
 @ns:    lda yell_timer          ; (her voice has the SID's volume)
         bne @nsnd
         jsr sfx_tick
@@ -1460,6 +1477,7 @@ irq:
         jsr update_vulture
         jsr update_jaguar
         jsr nests_attacked
+        jsr music_mood
         jsr check_pinch
         jmp @spr
 @wait:  jsr wait_phase
@@ -4172,6 +4190,8 @@ yell_tick:
         beq @r
         lda cur_song
         sta song_req
+        lda #1
+        sta mus_surprise
 @r:     rts
 
 ; In the second part of the interrupt, P_PLAY: frozen = 1 while the enemies
@@ -4212,6 +4232,53 @@ draw_yell:
         lda #CH_YELL
 @s:     sta SCREEN+YELL_COL
         sta SCREEN2+YELL_COL
+        rts
+
+; --- the music's mood -----------------------------------------------------------
+
+; Every frame of play: what the music should do (sound.s applies it at the
+; next bar): the tense drums with TENSE_COUNT enemies on the beach or more,
+; the jaguar's bass while it is out, quicker in the last 10 s of dawn.
+music_mood:
+        ldy #0                  ; the enemies
+        ldx #NCRABS-1
+@c:     lda c_state,x
+        beq @cn
+        cmp #C_FLEE
+        beq @cn
+        iny
+@cn:    dex
+        bpl @c
+        lda v_state
+        cmp #V_DIVE
+        bcc @nv
+        cmp #V_FLEE
+        beq @nv
+        iny
+@nv:    lda #0
+        sta mus_want_jag
+        jsr jag_active
+        bcs @nj
+        iny
+        inc mus_want_jag
+@nj:    lda #0
+        cpy #TENSE_COUNT
+        bcc @t
+        lda #1
+@t:     sta mus_want_tense
+        lda #0                  ; the rush: dawn, its last 10 s
+        ldx step
+        cpx #3
+        bne @r
+        ldx clock+1
+        cpx #>RUSH_CLOCK
+        bcc @r
+        bne @rush
+        ldx clock
+        cpx #<RUSH_CLOCK
+        bcc @r
+@rush:  lda #1
+@r:     sta mus_rush
         rts
 
 ; --- warnings ------------------------------------------------------------------
@@ -5399,7 +5466,8 @@ mtmp:       .res 2              ; scratch for the main loop
 radar_set:  .res 1              ; the radar's set of characters shown: 0, 1
 radar_ready: .res 1             ; draw_radar has drawn the other one
 redraw_req: .res 1              ; show_back: the turtles to draw again
-radar_half: .res 1              ; draw_radar has drawn its first half
+radar_half: .res 1
+mus_surprise: .res 1            ; the yell is over: the surprise chord              ; draw_radar has drawn its first half
 roff:       .res 1              ; draw_radar: 0 or RADAR_BYTES, the set drawn
 rx:         .res 2              ; draw_radar's scratch
 rp:         .res 1              ; its pixel (0 - RADAR_PX-1) ...

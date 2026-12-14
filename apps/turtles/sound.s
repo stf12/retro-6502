@@ -12,6 +12,13 @@
 ; while it plays (the music's voice 3 notes are skipped meanwhile), so the
 ; melody and the bass never stop for an effect.
 ;
+; Layers (songs.s, from tools/turtles_music.py): while the game sets
+; mus_want_tense, voice 3 plays layer_tense_night or layer_tense_day (by
+; cur_song) instead of the pattern's cells; while it sets mus_want_jag,
+; voice 1 plays layer_jag_bass. A change waits for the next pattern
+; (start_pattern), so that it falls on a bar. mus_rush plays the rows a
+; frame quicker.
+;
 ; Both run once per frame from the raster IRQ: sfx_tick, then music_tick.
 ; Needs: SID (= $D400). Entry points: sound_init, play_song, stop_music,
 ; hold_music, music_tick, play_sfx, sfx_tick; music_on switches the songs on
@@ -30,7 +37,12 @@ V3      = SID + 14              ; voice 3 registers
 ; Start song A (SONG_*) from its first pattern; nothing if the music is off.
 play_song:
         ldx #0
-        stx mus_hold            ; a new song is never held
+        stx mus_hold            ; a new song is never held, and has no layers
+        stx mus_want_tense      ; (the game asks for them again, in play)
+        stx mus_want_jag
+        stx mus_tense
+        stx mus_jag
+        stx mus_rush
         ldx music_on
         beq stop_music
         tax
@@ -83,6 +95,10 @@ start_pattern:
         lda (songptr),y
 @pattern:
         tax
+        lda mus_want_tense      ; the layers asked for: from this bar
+        sta mus_tense
+        lda mus_want_jag
+        sta mus_jag
         lda pattern_lo,x
         sta patptr
         lda pattern_hi,x
@@ -122,7 +138,9 @@ music_tick:
         rts
 @run:   dec mus_tick
         bne @done
-        lda mus_speed
+        lda mus_speed           ; (a frame quicker in a rush)
+        sec
+        sbc mus_rush
         sta mus_tick
         jsr play_row
         lda patptr              ; next row: 6 bytes further
@@ -151,7 +169,7 @@ play_row:
         bne @cell
         lda sfx_active          ; voice 3 belongs to a sound effect now
         bne @next
-@cell:  lda (patptr),y
+@cell:  jsr get_cell            ; the pattern's, or a layer's
         beq @next               ; empty: the voice goes on
         cmp #$FF
         beq @off
@@ -159,11 +177,7 @@ play_row:
         lda vctrl,x             ; gate off first, so the envelope restarts
         ldy voice_off,x
         sta SID+4,y
-        txa
-        asl
-        tay
-        iny
-        lda (patptr),y          ; its instrument, 1-8
+        lda cell_inst           ; its instrument, 1-8
         sec
         sbc #1
         and #7
@@ -179,6 +193,46 @@ play_row:
 @next:  inx
         cpx #3
         bne @voice
+        rts
+
+; Voice X's cell of this row: A = its note (flags set by it), cell_inst its
+; instrument. From the pattern (Y = X * 2: the cell's offset in the row), or
+; from a layer: voice 1 the jaguar's bass, voice 3 the tense drums. Keeps X.
+get_cell:
+        cpx #0
+        bne @v3
+        lda mus_jag
+        beq @pat
+        lda mus_row
+        asl
+        tay
+        lda layer_jag_bass+1,y
+        sta cell_inst
+        lda layer_jag_bass,y
+        rts
+@v3:    cpx #2
+        bne @pat
+        lda mus_tense
+        beq @pat
+        lda mus_row
+        asl
+        tay
+        lda cur_song
+        cmp #SONG_DAY
+        beq @day
+        lda layer_tense_night+1,y
+        sta cell_inst
+        lda layer_tense_night,y
+        rts
+@day:   lda layer_tense_day+1,y
+        sta cell_inst
+        lda layer_tense_day,y
+        rts
+@pat:   iny
+        lda (patptr),y
+        sta cell_inst
+        dey
+        lda (patptr),y
         rts
 
 ; Instrument A (0-7) on voice X: waveform, envelope, pulse width. Keeps X.
@@ -363,6 +417,12 @@ lv_voice:   .res 1              ; load_voice, play_note
 lv_tmp:     .res 1
 freq:       .res 2
 sfx_active: .res 1              ; an effect has voice 3
+cell_inst:  .res 1              ; get_cell: the cell's instrument
+mus_want_tense: .res 1          ; the game: 1 = the tense drums, please
+mus_want_jag: .res 1            ; the game: 1 = the jaguar's bass, please
+mus_tense:  .res 1              ; ... as they play, from the bar's start
+mus_jag:    .res 1
+mus_rush:   .res 1              ; 1: a frame a row quicker
 sfx_pos:    .res 1              ; offset of its next frame
 sfx_ctrl:   .res 1              ; its last control register value
 

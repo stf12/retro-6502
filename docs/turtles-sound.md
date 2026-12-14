@@ -52,6 +52,28 @@ envelope times: an approximation, to listen before VICE.
 The main loop asks for a song (`song_req`) and the interrupt starts it, so
 that the player is never changed halfway through a row.
 
+### The music follows the game
+
+The night's and the day's songs change with what happens on the beach
+(step 18). Every frame of play `music_mood` (turtles.s) says what the
+music should do; the player applies it at the next bar, when a pattern
+starts (`start_pattern`), so that nothing changes in the middle of one.
+
+| When | What changes | How |
+|---|---|---|
+| 2 enemies or more on the beach (crabs walking, eating or carrying; the vulture coming down, eating or hopping; the jaguar) | voice 3: drums instead of the marimba at night, busier drums by day | `mus_want_tense` → `mus_tense`: `get_cell` takes voice 3's cells from `layer_tense_night` or `layer_tense_day` instead of the pattern |
+| the jaguar out of the jungle | voice 1: a dark, insistent bass (A, with a B flat rubbing against it) | `mus_want_jag` → `mus_jag`: voice 1's cells from `layer_jag_bass` |
+| the last 10 s of dawn | a row a frame quicker: the calypso from 6 frames a row to 5, a rush to the sunrise | `mus_rush` |
+| the end of Kim's yell | a chord climbing (`SFX_SURPRISE`), 20 frames held, then the song from its start | `mus_surprise`, `hold_music` |
+
+A layer is 16 cells of one voice (`LAYERS` in `tools/turtles_music.py`),
+played with whatever pattern the other voices are in: the melody and the
+harmony go on, only the colour changes. They cost 96 bytes, against 96 a
+pattern; `make turtles-music` writes WAV previews of the night tense
+(`song_night_tense.wav`), the day tense and the night with the jaguar.
+`play_song` starts every song without layers: the short songs never have
+them.
+
 ## 3. The effects
 
 They play on voice 3 (the arpeggios or the drums give way meanwhile, the
@@ -69,6 +91,7 @@ bass and the melody go on), one frame of register values after the other
 | `SFX_LOST` | a nest lost |
 | `SFX_BUBBLE` | bubbles in the foam: a crab is coming out |
 | `SFX_GROWL` | the jaguar's eyes in the jungle |
+| `SFX_SURPRISE` | the end of Kim's yell, before the music comes back |
 
 `sound_fx` keeps X and Y, so that the crabs' and the turtles' loops can
 call it.

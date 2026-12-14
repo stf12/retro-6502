@@ -18,6 +18,9 @@ Here a pattern is written as three lines of 16 tokens, one per voice:
     C#5/7   a note with instrument 7
 (sharps only: C C# D D# E F F# G G# A A# B).
 
+LAYERS replace one voice of the night's or the day's song when the beach
+gets dangerous, or the jaguar is out (sound.s, mus_tense and mus_jag).
+
 --wav DIR renders every song and effect with a small SID-like synthesizer
 (the waveforms, the SID's ADSR times, 50 frames a second, as the player
 plays them): an approximation, for listening on the Mac before VICE.
@@ -155,6 +158,20 @@ SONGS = [
     ("OVER", 9, ["over1", "over2"], None),
 ]
 
+# --- layers ---------------------------------------------------------------------------
+# One voice's 16 cells, played instead of the pattern's when the game asks
+# (sound.s: mus_tense, mus_jag), from the start of the next pattern:
+#   tense_night  voice 3 of the night: drums instead of the marimba, when two
+#                or more enemies are on the beach or a nest is being eaten
+#   tense_day    voice 3 of the day: the same drums, busier
+#   jag_bass     voice 1: a dark, insistent bass while the jaguar is out
+# (name, instrument, the 16 cells)
+LAYERS = [
+    ("tense_night", 6, "C2/4 . C7/6 . D4/5 . C7/6 C7/6 C2/4 . C7/6 C2/4 D4/5 . C7/6 D4/5"),
+    ("tense_day", 6, "C2/4 C7 C7 C7 D4/5 C7 C2/4 C7 C2/4 C7 C2/4 C7 D4/5 C7 D4/5 D4/5"),
+    ("jag_bass", 1, "A1 . A1 A1 . . A1 . A#1 . A1 . . . E1 ."),
+]
+
 # --- sound effects -----------------------------------------------------------------------
 # (name, attack/decay, sustain/release, pulse width, frames of (control, freq high))
 SFX = [
@@ -182,6 +199,9 @@ SFX = [
       (0x41, 0x06), (0x81, 0x05), (0x41, 0x05), (0x81, 0x04),
       (0x41, 0x04), (0x81, 0x03), (0x41, 0x04), (0x81, 0x03),
       (0x41, 0x03), (0x81, 0x03), (0x41, 0x03), (0x81, 0x02)]),
+    ("SURPRISE", 0x05, 0x00, 0x08,      # after Kim's yell: a quick chord climbing,
+     [(0x41, 0x22), (0x41, 0x2B), (0x41, 0x33), (0x41, 0x44),   # A, C#, E, A
+      (0x41, 0x44), (0x40, 0x44)]),
 ]
 
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -249,6 +269,16 @@ def asm(out):
         L.append("pat_%s:" % p[0])
         for row in pattern_rows(p):
             L.append("        .byte " + ", ".join("$%02X,%d" % c for c in row))
+    L.append("")
+    L.append("; Layers: 16 cells of one voice, played instead of the pattern's (see")
+    L.append("; LAYERS in tools/turtles_music.py)")
+    for name, inst, line in LAYERS:
+        toks = line.split()
+        assert len(toks) == 16, name
+        L.append("layer_%s:" % name)
+        cells = [parse(t, inst) for t in toks]
+        for k in range(0, 16, 8):
+            L.append("        .byte " + ", ".join("$%02X,%d" % c for c in cells[k:k + 8]))
     L.append("")
     L.append("; Sound effects on voice 3: attack/decay, sustain/release, pulse width,")
     L.append("; then frames of (control register, frequency high byte), then 0")
@@ -338,11 +368,17 @@ def render(frames_fn, nframes):
     return out
 
 
-def song_events(song):
+def song_events(song, layers=()):
+    """layers: (voice, layer name) played instead of the patterns' cells."""
     name, speed, pats, loop = song
     rows = []
     for p in pats:
         rows += pattern_rows(next(x for x in PATTERNS if x[0] == p))
+    for voice, lname in layers:
+        _, inst, line = next(x for x in LAYERS if x[0] == lname)
+        cells = [parse(t, inst) for t in line.split()]
+        rows = [[cells[r % 16] if v == voice else c for v, c in enumerate(row)]
+                for r, row in enumerate(rows)]
     if loop is not None:
         rows = rows + rows[loop * 16:] * 1     # once more round the loop
     insts = INSTRUMENTS
@@ -406,6 +442,12 @@ def main():
         for s in SONGS:
             fn, n = song_events(s)
             write_wav(os.path.join(args.wav, "song_%s.wav" % s[0].lower()), render(fn, n))
+        for sname, layers, out in (("NIGHT", [(2, "tense_night")], "night_tense"),
+                                   ("DAY", [(2, "tense_day")], "day_tense"),
+                                   ("NIGHT", [(0, "jag_bass"), (2, "tense_night")],
+                                    "night_jaguar")):
+            fn, n = song_events(next(x for x in SONGS if x[0] == sname), layers)
+            write_wav(os.path.join(args.wav, "song_%s.wav" % out), render(fn, n))
         allfx = []
         for s in SFX:
             fn, n = sfx_events(s)

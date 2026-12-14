@@ -489,6 +489,18 @@ pat_over2:
         .byte $00,0, $00,0, $00,0
         .byte $00,0, $00,0, $00,0
 
+; Layers: 16 cells of one voice, played instead of the pattern's (see
+; LAYERS in tools/turtles_music.py)
+layer_tense_night:
+        .byte $19,4, $00,0, $55,6, $00,0, $33,5, $00,0, $55,6, $55,6
+        .byte $19,4, $00,0, $55,6, $19,4, $33,5, $00,0, $55,6, $33,5
+layer_tense_day:
+        .byte $19,4, $55,6, $55,6, $55,6, $33,5, $55,6, $19,4, $55,6
+        .byte $19,4, $55,6, $19,4, $55,6, $33,5, $55,6, $33,5, $33,5
+layer_jag_bass:
+        .byte $16,1, $00,0, $16,1, $16,1, $00,0, $00,0, $16,1, $00,0
+        .byte $17,1, $00,0, $16,1, $00,0, $00,0, $00,0, $11,1, $00,0
+
 ; Sound effects on voice 3: attack/decay, sustain/release, pulse width,
 ; then frames of (control register, frequency high byte), then 0
 SFX_SHOO   = 0
@@ -500,8 +512,9 @@ SFX_PINCH  = 5
 SFX_LOST   = 6
 SFX_BUBBLE = 7
 SFX_GROWL  = 8
-sfx_lo: .byte <sfx_shoo, <sfx_steal, <sfx_back, <sfx_lay, <sfx_caw, <sfx_pinch, <sfx_lost, <sfx_bubble, <sfx_growl
-sfx_hi: .byte >sfx_shoo, >sfx_steal, >sfx_back, >sfx_lay, >sfx_caw, >sfx_pinch, >sfx_lost, >sfx_bubble, >sfx_growl
+SFX_SURPRISE = 9
+sfx_lo: .byte <sfx_shoo, <sfx_steal, <sfx_back, <sfx_lay, <sfx_caw, <sfx_pinch, <sfx_lost, <sfx_bubble, <sfx_growl, <sfx_surprise
+sfx_hi: .byte >sfx_shoo, >sfx_steal, >sfx_back, >sfx_lay, >sfx_caw, >sfx_pinch, >sfx_lost, >sfx_bubble, >sfx_growl, >sfx_surprise
 sfx_shoo:
         .byte $03, $00, $08
         .byte $81, $30,  $81, $28,  $81, $20,  $81, $18,  $81, $12,  $81, $0C
@@ -541,4 +554,8 @@ sfx_growl:
         .byte $0A, $00, $08
         .byte $41, $05,  $81, $04,  $41, $05,  $81, $04,  $41, $06,  $81, $05,  $41, $05,  $81, $04
         .byte $41, $04,  $81, $03,  $41, $04,  $81, $03,  $41, $03,  $81, $03,  $41, $03,  $81, $02
+        .byte 0
+sfx_surprise:
+        .byte $05, $00, $08
+        .byte $41, $22,  $41, $2B,  $41, $33,  $41, $44,  $41, $44,  $40, $44
         .byte 0
