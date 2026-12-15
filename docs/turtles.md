@@ -20,7 +20,7 @@ The steps, one line each (the order in which the game grew):
 6. The vulture: its shadow, its dive, two shoos on the nest.
 7. Brighter: three bands of colour, the moving sea.
 8. Music and sound effects.
-9. A beach up to three screens wide, scrolling with Kim.
+9. A beach several screens wide, scrolling with Kim.
 10. The radar in the status line.
 11. The medium crab and the jaguar; the vulture pecks and pushes.
 12. Kim's yell, "non si fa!", in her own voice.
@@ -32,7 +32,9 @@ The steps, one line each (the order in which the game grew):
 18. The music follows the danger.
 19. Dawn's reward: the hatchlings and the night's points.
 20. The radar shows the nests in danger, no longer the enemies.
-21. An intro, the poster and two pages of instructions, and a disk (this version).
+21. An intro, the poster and two pages of instructions, and a disk.
+22. The yell's charge as a battery in the status line.
+23. The 5th night's beach four screens wide; turtles back harder to earn (this version).
 
 On the real machine, or in VICE, the game comes on a disk:
 `make turtles-d64` writes `build/turtles.d64`, and `make turtles-d64-run`
@@ -60,7 +62,7 @@ voice have a document of their own: [turtles-sound.md](turtles-sound.md).
 
 **The goal.** Turtles come out of the sea, dig, lay 6 eggs and go back.
 Keep the eggs in the nests until dawn. A nest emptied costs one of the
-turtles in the status line (3 at the start, up to 5: every 20 eggs saved
+turtles in the status line (3 at the start, up to 5: every 60 eggs saved
 give one back); none left, game over.
 
 **Kim cannot be hurt, only slowed.** A crab's pinch: half speed for 2 s. A
@@ -86,14 +88,16 @@ blink on the beach.
 **Kim's yell.** Once a night (and again for every 3 eggs taken back from
 crabs), fire held and the stick left-right-left-right: Kim stops and yells
 "non si fa!", the beach flashes, and every enemy stands still for 10 s;
-touched, they run.
+touched, they run. The battery in the status line shows the charge: full
+and green, the yell is ready; empty once used, a bar for every egg taken
+back.
 
 ![A night: four light steps of 30 s. Night, the build-up: turtles come up, small crabs, in pairs. Pre-dawn, the peak: medium crabs too, more often, and the jaguar, its eyes first. First light, a breath: the crabs go back, vultures' shadows pass, then one lands. Dawn, the finale: vultures more and more often. The music: the night's song, then a calypso from first light, a rush at the end.](images/turtles-night.svg)
 
 **The night** has four light steps of 30 s, each with a character of its
 own, and the sky in the status line shows which: the moon, the setting
 moon, the rising sun, the sun. From night to night the beach grows (40,
-60, 80, 100, 120 columns: up to three screens) and the enemies come more
+60, 80, 100, 160 columns: up to four screens) and the enemies come more
 often.
 
 **Dawn.** From every nest saved, the hatchlings run to the sea; then the
@@ -103,8 +107,7 @@ without a nest lost.
 **The status line**: the eggs (× 10), the nests, the turtles left (smiling
 faces), the radar (the whole beach: the nests, yellow, red when an enemy
 wants them, blinking red when it is at them; Kim and the part of the beach
-on the screen white), a bubble when the yell is ready,
-the sky.
+on the screen white), the yell's battery, the sky.
 
 ## How it works
 
@@ -146,7 +149,7 @@ message only after 0.5 s (`lock`), so that a shoo does not skip it.
 
 ### The screen
 
-![The 40 by 25 character screen: row 0 the status line, rows 1-4 the jungle, rows 5-20 the beach, rows 21-24 the shore and the sea; the colour changes on lines 59, 91 and 219. Below, the status line's columns: eggs, nests, lives, the radar (12 characters), the yell's bubble, the sky.](images/turtles-screen.svg)
+![The 40 by 25 character screen: row 0 the status line, rows 1-4 the jungle, rows 5-20 the beach, rows 21-24 the shore and the sea; the colour changes on lines 59, 91 and 219. Below, the status line's columns: eggs, nests, lives, the radar (12 characters), the yell's battery, the sky.](images/turtles-screen.svg)
 
 Multicolour characters: a pixel has 4 values, but only one colour belongs
 to the cell (the colour RAM, and only colours 0-7); the other three are
@@ -179,7 +182,7 @@ is carried off.
 
 ### Scrolling
 
-![The map at $C000: 25 rows of 128 columns, the beach up to 120. The screen is a window of 40 columns from cam_x / 8. Two screens: the one shown, with the turtles drawn on it, and the one not shown, into which prepare_back copies the next window; show_back swaps them when the camera crosses a column.](images/turtles-scroll.svg)
+![The map at $C000: 25 rows of 163 columns, the beach up to 160. The screen is a window of 40 columns from cam_x / 8. Two screens: the one shown, with the turtles drawn on it, and the one not shown, into which prepare_back copies the next window; show_back swaps them when the camera crosses a column.](images/turtles-scroll.svg)
 
 The beach is drawn into a **map** in RAM (`$C000`, outside the VIC-II's
 bank) without the turtles; the screen is a window on it. Anything that
@@ -331,18 +334,23 @@ from first light).
 | 2 | 60 | 7 s | 2.6 s, 2 | 1.9 s, 2 | 3.6 s | every other | |
 | 3 | 80 | 6 s | 2.3 s, 2 | 1.7 s, 2 | 3.2 s | every other | yes |
 | 4 | 100 | 6 s | 2 s, 2 | 1.5 s, 2 | 2.9 s | every other | yes |
-| 5 | 120 | 5 s | 1.6 s, 2 | 1.1 s, 2 | 2.2 s | every other | yes |
+| 5 | 160 | 5 s | 1.6 s, 2 | 1.1 s, 2 | 2.2 s | every other | yes |
 
 When the beach has no crab and two may come, two come at once, to two
 nests: Kim cannot be in both places.
 
-![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the small crabs, the medium crabs, the vultures and the jaguar: 89 % saved on night 1, 71 % on night 2, 64 % on night 3, 59 % on night 4, 62 % on night 5.](images/turtles-balance.svg)
+![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the small crabs, the medium crabs, the vultures and the jaguar: 89 % saved on night 1, 71 % on night 2, 66 % on night 3, 60 % on night 4, 48 % on night 5.](images/turtles-balance.svg)
 
 `make turtles-balance` measures it: a bot plays 8 games of 5 nights in an
 emulator and counts the eggs saved and lost, and to whom. The bot is not
 a player (it never misses a small crab, it sees the whole beach, it never
-yells): its numbers compare two versions of the table. From night 5 the
-game gets no harder: two crabs at a time is the limit there.
+yells, and it never runs out of turtles): its numbers compare two versions
+of the table. The 5th night, on a beach of four screens, is the hardest
+(48 % saved, 65 % on three screens); from there the game gets no harder.
+
+**Turtles back.** Every 60 eggs saved give a turtle back (up to 5). The bot
+saves 21 to 25 eggs a night: a turtle every two or three nights, where at
+20 eggs it was one a night, and the losses never mattered much.
 
 ### Dawn
 

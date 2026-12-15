@@ -146,8 +146,8 @@ def play(prg, labels, nights, seed):
         m.joy = bot(m) if phase == 0 else (0xEF if frames % 50 == 49 else 0xFF)
         m.frame_fast()
         frames += 1
-        if phase != 0 and m.get("phase") == phase:
-            continue
+        if m.get("phase") != 0:     # only the game: at dawn the hatchlings
+            continue                # take the eggs, the night's points follow
         st = stats.setdefault(n, {}).setdefault(min(m.get("step"), 3),
                                                   collections.Counter())
         nn = m.get("nests")

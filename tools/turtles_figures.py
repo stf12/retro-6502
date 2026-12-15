@@ -353,12 +353,12 @@ def fig_scroll(n, out):
     svg = Svg(740, 300, "Scrolling")
     svg.text(30, 30, "The beach on a map, the screen a window on it", 15, INK, weight=500)
     x0, w, y = 30, 680, 60
-    mapw = 128
-    beach = 120
+    mapw = n.get("MAPW", 163)
+    beach = 160
     svg.rect(x0, y, w, 40, GREY_BG, TEXT, 0.5)
     svg.rect(x0, y, w * beach / mapw, 40, "#F1E3B8", TEXT, 0.5)
-    svg.text(x0 + 8, y + 62, "the map at $C000: 25 rows of 128 columns, the beach up to 120 "
-             "(night 5)", 11.5, INK)
+    svg.text(x0 + 8, y + 62, "the map at $C000: 25 rows of %d columns, the beach up to %d "
+             "(night 5)" % (mapw, beach), 11.5, INK)
     cam = 46
     svg.rect(x0 + w * cam / mapw, y - 6, w * 40 / mapw, 52, "none", RED, 1.6, 4)
     svg.text(x0 + w * (cam + 20) / mapw, y - 12, "the window: 40 columns from cam_x / 8",
@@ -442,10 +442,15 @@ def fig_screen(n, out):
     # status line detail
     y = y0 + 25 * ch + 30
     fields = [(1, 9, "eggs ×10"), (10, 17, "nests"), (18, 23, "lives"), (24, 36, "radar"),
-              (36, 37, "!"), (37, 39, "sky")]
+              (36, 37, ""), (37, 39, "sky")]
     for a, b, name in fields:
         svg.rect(x0 + a * cw, y, (b - a) * cw, 20, GREY_BG, TEXT, 0.5)
         svg.text(x0 + (a + b) * cw / 2, y + 14, name, 9.5, INK, "middle")
+    bx = x0 + 36 * cw + 3                                   # the yell's battery
+    svg.rect(bx + 2, y + 3, 2, 2, INK)
+    svg.rect(bx, y + 5, 6, 12, "none", INK, 1)
+    for k in range(3):
+        svg.rect(bx + 1.5, y + 7 + k * 3.4, 3, 2, "#BA7517")
     svg.text(x0, y + 38, "the status line's columns: hires letters, the radar in multicolour "
              "(12 characters, 48 × 8 pixels)", 10.5, TEXT)
     svg.text(x0 + 40 * cw + 16, y0 + ch / 2 + 4, "line 51", 10, RED)

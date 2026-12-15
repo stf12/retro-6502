@@ -142,18 +142,31 @@ SKY = [
     ],
 ]
 
-# Kim's yell, ready: a speech bubble with "!" in the status line (hires,
-# white); a space once she has used it.
-YELL = [
-    ".######.",
-    "#..##..#",
-    "#..##..#",
-    "#..##..#",
-    "#......#",
-    "#..##..#",
-    ".######.",
-    ".#......",
+# Kim's yell in the status line: a battery charging, multicolour (4 wide
+# pixels): "w" its outline (the colour RAM: white, green when full), "y" the
+# bars (yellow, the radar's $D023). Full (3 bars): the yell is ready. Empty
+# once she has used it; every egg taken back from a small crab, a bar.
+BATTERY = [
+    ".ww.",
+    "wwww",
+    "w%sw",
+    "w..w",
+    "w%sw",
+    "w..w",
+    "w%sw",
+    "wwww",
 ]
+
+
+def battery(level):
+    bars = ["yy" if n < level else ".." for n in (2, 1, 0)]
+    rows = list(BATTERY)
+    for i, r in zip((2, 4, 6), bars):
+        rows[i] = BATTERY[i] % r
+    return rows
+
+
+BATTERY_BITS = {".": 0, "r": 1, "y": 2, "w": 3}
 
 # --- nests --------------------------------------------------------------------------
 # Two characters side by side: a ring of dug sand and up to 6 eggs, 3 in each
@@ -819,8 +832,8 @@ def main():
     code += len(tchars)
     lines.append("CH_SKY      = %d          ; hires: the light step * 2, + 0/1 (left, right)" % code)
     code += 2 * len(SKY)
-    lines.append("CH_YELL     = %d          ; hires: the yell is ready" % code)
-    code += 1
+    lines.append("CH_BATTERY  = %d          ; + bars 0-3 (multicolour): the yell's charge" % code)
+    code += 4
     lines.append("NOURCHARS   = %d" % (code - 64))
     lines.append("")
     for i, (name, _) in enumerate(FACINGS):
@@ -867,8 +880,11 @@ def main():
             lines.append(hexrow([int(r[half:half + 8].replace("#", "1").replace(".", "0"), 2)
                                  for r in icon]) + "   ; sky %d %s (hires)"
                          % (i, "left" if half == 0 else "right"))
-    lines.append(hexrow([int(r.replace("#", "1").replace(".", "0"), 2) for r in YELL])
-                 + "   ; the yell is ready (hires)")
+    for level in range(4):
+        rows = battery(level)
+        lines.append(hexrow([sum(BATTERY_BITS[ch] << (6 - 2 * i) for i, ch in enumerate(r))
+                             for r in rows])
+                     + "   ; the yell's battery, %d bar%s (multicolour)" % (level, "" if level == 1 else "s"))
     lines.append("")
 
     lines.append("; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,")

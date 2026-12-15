@@ -20,7 +20,7 @@
 ; Step 4: the rules. Instead of lives, 3 turtles in the status line (up to
 ; 5): a nest emptied by the crabs costs one, and the game is over when none
 ; is left. A night ends at the end of dawn: the eggs still in the nests go to
-; the score, every 20 eggs saved give a turtle back, and the next night has
+; the score, every BONUS_EGGS eggs saved give a turtle back, and the next night has
 ; one nest more and quicker crabs. A crab's pinch slows Kim down for 1 s.
 ; Step 5: Kim redrawn. 21 rows, a face, black shorts; 4 walking frames in
 ; every direction (her ponytail swings with them, seen from the back and the
@@ -82,6 +82,12 @@
 ; Step 18: the music follows the game. Drums when two enemies or more are
 ; on the beach, the jaguar's bass, a rush at the end of dawn, a chord after
 ; Kim's yell (layers: see sound.s).
+;
+; Step 23: the 5th night's beach 160 columns wide (four screens: the map
+; 163 columns, up to $CFEB), and a turtle back only every 60 eggs saved.
+;
+; Step 22: the yell's charge as a battery in the status line (multicolour,
+; 3 bars: an egg taken back from a small crab each; full and green: ready).
 ;
 ; Step 20: the radar shows the nests in danger, not the enemies: red while
 ; an enemy is on its way to a nest, blinking while it eats there or a crab
@@ -231,8 +237,10 @@ SPRDATA = $5000                 ; the sprite frames, copied here at start
 SPRBASE = (SPRDATA - VIC_BANK) / 64 ; pointer of the first frame
 CHARSET = $4800                 ; our charset: 64 ROM characters, then ours
 MAP     = $C000                 ; the beach without the turtles: 25 rows of
-                                ; MAPW (3200 bytes; the CPU only)
-MAPW    = 128                   ; the map's row: up to 128 columns
+                                ; MAPW (4075 bytes; the CPU only)
+MAPW    = 163                   ; the map's row: the beach's columns + 1, and
+                                ; 25 rows must end before the I/O at $D000
+        .assert MAP + 25 * MAPW <= $D000, error, "the map runs into the I/O"
 NROMCHARS = 64
 MEMSETUP = (((SCREEN - VIC_BANK) / $400) << 4) | (((CHARSET - VIC_BANK) / $800) << 1)
 MEMSETUP2 = (((SCREEN2 - VIC_BANK) / $400) << 4) | (((CHARSET - VIC_BANK) / $800) << 1)
@@ -257,7 +265,7 @@ NESTS_COL = 16                  ; the nests, 1 digit
 LIVES_COL = 18                  ; the turtles left, up to LIVES_MAX
 RADAR_COL = 24                  ; the radar: RADAR_W characters
 SKY_COL = 37                    ; the light step: 2 characters (CH_SKY)
-YELL_COL = 36                   ; Kim's yell is ready: CH_YELL
+YELL_COL = 36                   ; Kim's yell: a battery charging (CH_BATTERY)
 
 ; The radar: the whole beach in RADAR_W multicolour characters of the status
 ; line, RADAR_PX pixels wide and 8 high. Two sets of characters after ours:
@@ -283,7 +291,7 @@ NSTEPS  = 4                     ; night, pre-dawn, first light, dawn
 ; turtles
 NTURTLES = 4                    ; on the beach at the same time, at most
 NESTS_MAX = 8                   ; turtles (and nests) in a night, at most
-NLANES  = 24                    ; columns where a turtle can come up: 8 a
+NLANES  = 32                    ; columns where a turtle can come up: 8 a
                                 ; screen, nlanes of them tonight
 EGGS_NEST = 6
 T_NONE  = 0                     ; in the sea
@@ -431,7 +439,7 @@ VOICE_TIMER = 985248 / VOICE_RATE - 1   ; CIA 2 timer A: PAL cycles a sample
 ; the game
 LIVES0  = 3                     ; turtles in the status line at the start
 LIVES_MAX = 5
-BONUS_EGGS = 20                 ; eggs saved for a turtle more
+BONUS_EGGS = 60                 ; eggs saved for a turtle more
 BORDER_FLASH = 25               ; frames of red border when a nest is lost
 P_PLAY  = 0                     ; phase: the game runs
 P_INTRO = 1                     ; "night 1, get ready"
@@ -1256,17 +1264,19 @@ make_charset:
         pla
         sta CPU_PORT
         cli
-        ldx #0                  ; ours: 3 pages, more than enough
+        ldx #0                  ; ours: 4 pages
 @ours:  lda our_chars,x
         sta CHARSET + NROMCHARS*8,x
         lda our_chars+$100,x
         sta CHARSET + NROMCHARS*8 + $100,x
         lda our_chars+$200,x
         sta CHARSET + NROMCHARS*8 + $200,x
+        lda our_chars+$300,x
+        sta CHARSET + NROMCHARS*8 + $300,x
         inx
         bne @ours
         rts
-        .assert NOURCHARS*8 <= $300, error, "make_charset copies 3 pages"
+        .assert NOURCHARS*8 <= $400, error, "make_charset copies 4 pages"
 
 ; Fill the map, row by row, with the characters of each kind of row (its
 ; first beach_cols + 1 columns): every kind has 4 variants, picked at random
@@ -1334,7 +1344,8 @@ copy_window:
         rts
 
 ; Tonight's row of pacing into pace, and the width of the beach (40
-; columns on the first night, up to 120 on the 5th); and what follows from it: Kim's limit, the
+; columns on the first night, up to 160 on the 5th); and what follows from
+; it: Kim's limit, the
 ; lanes, the camera (only when it is wider than the screen: then 38 columns
 ; and the fine scroll), Kim in the middle, the camera on her.
 beach_size:
@@ -1367,6 +1378,7 @@ beach_size:
         sta mtmp+1
         lda beach_cols
         asl
+        rol mtmp+1
         asl
         rol mtmp+1
         asl
@@ -1624,7 +1636,8 @@ irq:
         ldx #C_RED
 @b:     stx VIC_BORDER
         lda #C_LTRED            ; the radar's colours, until line 58: %01
-        sta VIC_BGCOL1          ; the enemies, %10 the nests
+        sta VIC_BGCOL1          ; nests in danger, %10 the nests and the
+                                ; yell's bars
         lda #C_YELLOW
         sta VIC_BGCOL2
         lda radar_ready         ; a new radar drawn: show it
@@ -2260,7 +2273,7 @@ rplot_x:
         lsr rx+1
         ror
         lsr rx+1
-        ror                     ; the column, < 120
+        ror                     ; the column, < 160
         ; fall through
 ; ... at the beach's column A.
 rplot_col:
@@ -4462,7 +4475,8 @@ freeze_tick:
 @d:     dec freeze_timer
 @r:     rts
 
-; A small crab's egg taken back: YELL_EGGS of them give the yell back.
+; A small crab's egg taken back: a bar of the yell's battery; YELL_EGGS
+; of them give the yell back.
 egg_rescued:
         inc night_back          ; (for the night's points)
         lda yells
@@ -4470,7 +4484,7 @@ egg_rescued:
         inc rescued
         lda rescued
         cmp #YELL_EGGS
-        bcc @r
+        bcc draw_yell
         lda #0
         sta rescued
         lda #1
@@ -4478,15 +4492,20 @@ egg_rescued:
         jmp draw_yell
 @r:     rts
 
-; The yell's sign in the status line, on both screens: a bubble if ready.
+; The yell's battery in the status line, on both screens: full and green
+; when the yell is ready, else as many bars as the eggs taken back, white.
+        .assert YELL_EGGS = 3, error, "the battery has 3 bars"
 draw_yell:
-        lda #C_WHITE
-        sta COLORRAM+YELL_COL
-        lda #32
-        ldx yells
+        ldx #C_WHITE|8          ; (8: a multicolour cell)
+        lda rescued
+        ldy yells
         beq @s
-        lda #CH_YELL
-@s:     sta SCREEN+YELL_COL
+        ldx #C_GREEN|8
+        lda #3
+@s:     stx COLORRAM+YELL_COL
+        clc
+        adc #CH_BATTERY
+        sta SCREEN+YELL_COL
         sta SCREEN2+YELL_COL
         rts
 
@@ -5730,7 +5749,7 @@ pacing:     ;      width lanes mask turtle  crabs at night  at pre-dawn  vulture
             .byte  60,   12,  15,   88,    130, 2,          95, 2,      45,       PF_MEDIUM
             .byte  80,   16,  15,   75,    115, 2,          85, 2,      40,       PF_MEDIUM | PF_JAGUAR
             .byte 100,   20,  31,   75,    100, 2,          75, 2,      36,       PF_MEDIUM | PF_JAGUAR
-            .byte 120,   24,  31,   62,     80, 2,          55, 2,      28,       PF_MEDIUM | PF_JAGUAR
+            .byte 160,   32,  31,   62,     80, 2,          55, 2,      28,       PF_MEDIUM | PF_JAGUAR
 
 ; the rows of the map: MAP + row * MAPW
 map_lo:
@@ -5839,8 +5858,8 @@ kim_y:      .res 1
 cam_x:      .res 2              ; the camera: world x of the window's left edge
 cam_max:    .res 2              ; its largest value tonight
 x_max:      .res 2              ; Kim's largest x tonight
-beach_cols: .res 1              ; the beach's width tonight: 40 to 120
-nlanes:     .res 1              ; lanes tonight: 8, 16, 24
+beach_cols: .res 1              ; the beach's width tonight: 40 to 160
+nlanes:     .res 1              ; lanes tonight: 8 to 32
 lane_mask:  .res 1
 spr_off:    .res 1              ; sprite x of the window's left edge: 24, 31
 d016:       .res 1              ; $D016 of the status line: $18, or $10 when
@@ -5920,7 +5939,7 @@ rp:         .res 1              ; its pixel (0 - RADAR_PX-1) ...
 rp_end:     .res 1
 rrow:       .res 1              ; ... its row (0-7) ...
 rc:         .res 1              ; ... and its colour (1-3)
-col_px:     .res 120            ; radar_scale: the beach's column -> pixel
+col_px:     .res MAPW           ; radar_scale: the beach's column -> pixel
 cam_t:      .res 2              ; camera_target
 tx:         .res 1              ; X saved by the turtle routines
 tcell:      .res 1

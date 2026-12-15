@@ -326,7 +326,7 @@ Commando turned around: Kim does not attack, she defends the sea turtles
 that lay their eggs on a volcanic beach, keeping crabs, vultures and a
 jaguar away from the nests until dawn, when the hatchlings run to the sea.
 In 21 steps so far: four light steps from night to dawn, a beach up to
-three screens wide that scrolls with Kim, three kinds of enemies (each with
+four screens wide that scrolls with Kim, three kinds of enemies (each with
 its warning), a radar that shows the nests in danger, Kim's yell in her own
 voice, music that follows the danger, nights one harder than the other and
 the night's points at dawn, and an intro with a poster and instructions on

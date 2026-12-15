@@ -21,8 +21,8 @@ CH_NEST_L   = 87          ; + eggs 0-3
 CH_NEST_R   = 91          ; + eggs 0-3 (the 4th to 6th)
 CH_TURTLE   = 95          ; 54 characters
 CH_SKY      = 149          ; hires: the light step * 2, + 0/1 (left, right)
-CH_YELL     = 157          ; hires: the yell is ready
-NOURCHARS   = 94
+CH_BATTERY  = 157          ; + bars 0-3 (multicolour): the yell's charge
+NOURCHARS   = 97
 
 F_DOWN      = 0
 F_UP        = 1
@@ -137,7 +137,10 @@ our_chars:
         .byte $80,$84,$08,$C0,$E0,$F3,$F0,$FF   ; sky 2 right (hires)
         .byte $21,$10,$03,$C7,$07,$03,$10,$21   ; sky 3 left (hires)
         .byte $84,$08,$C0,$E3,$E0,$C0,$08,$84   ; sky 3 right (hires)
-        .byte $7E,$99,$99,$99,$81,$99,$7E,$40   ; the yell is ready (hires)
+        .byte $3C,$FF,$C3,$C3,$C3,$C3,$C3,$FF   ; the yell's battery, 0 bars (multicolour)
+        .byte $3C,$FF,$C3,$C3,$C3,$C3,$EB,$FF   ; the yell's battery, 1 bar (multicolour)
+        .byte $3C,$FF,$C3,$C3,$EB,$C3,$EB,$FF   ; the yell's battery, 2 bars (multicolour)
+        .byte $3C,$FF,$EB,$C3,$EB,$C3,$EB,$FF   ; the yell's battery, 3 bars (multicolour)
 
 ; The turtle's 9 characters (3 rows of 3) for every position: up at 0, 2,
 ; 4, 6 pixels down the block, then down; 0 = an empty cell, not drawn

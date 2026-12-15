@@ -651,7 +651,7 @@ page2:
         line  9,  1, C_WHITE,   "right: Kim yells NON SI FA! and every"
         line 10,  1, C_WHITE,   "animal stands still for 10 seconds."
         line 11,  1, C_WHITE,   "One a night, one more for every 3 eggs"
-        line 12,  1, C_WHITE,   "taken back from the crabs."
+        line 12,  1, C_WHITE,   "taken back: see the battery at the top."
         line 14,  1, C_LTBLUE,  "THE NIGHT"
         line 15,  1, C_WHITE,   "Night, pre-dawn, first light, dawn:"
         line 16,  1, C_WHITE,   "crabs and the jaguar in the dark,"
