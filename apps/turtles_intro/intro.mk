@@ -1,7 +1,8 @@
 # --- Defender of the Turtles: the intro and the disk ------------------------------
 #   make turtles-intro      build/turtles_intro.prg: the poster and the instructions
 #   make turtles-poster     redraw apps/turtles_intro/art.s (and the poster's
-#                           preview, docs/images/turtles-poster.png) from
+#                           previews, docs/images/turtles-poster.png and
+#                           turtles.png, for the README) from
 #                           tools/turtles_poster.py
 #   make turtles-d64        build/turtles.d64: the intro, then the game
 #   make turtles-d64-run    open the disk in VICE: the intro starts, and loads
@@ -28,7 +29,7 @@ turtles-intro: build/turtles_intro.prg
 # multicolour bitmap. Only the Python standard library is needed.
 turtles-poster:
 	python3 tools/turtles_poster.py -o apps/turtles_intro/art.s \
-		--png docs/images/turtles-poster.png
+		--png docs/images/turtles-poster.png --screen docs/images/turtles.png
 
 # The disk: the intro first (LOAD"*",8,1 and VICE's autostart take it),
 # then the game. tools/d64.py writes the image: no VICE tools needed.

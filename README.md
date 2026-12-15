@@ -18,14 +18,8 @@ apps/        programs for more than one machine
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
   turtles/   Defender of the Turtles, a game for the C64: turtles.s + turtles.mk
   turtles_intro/  its intro (poster, instructions) and the disk: intro.s + intro.mk
-tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
-             chip), Apple I converters and simulator, flappy_figures.py,
-             flappy_profile.py and flappy_memory.py (figures, performance and
-             memory of Flappy), turtles_gfx.py, turtles_music.py,
-             turtles_voice.py, turtles_profile.py, turtles_balance.py,
-             turtles_figures.py and turtles_poster.py (graphics, music,
-             Kim's voice, performance, balance, figures and poster of
-             Defender of the Turtles), d64.py (1541 disk images)
+tools/       host tools in Python: running, emulating, converting, measuring
+             (see Tools below)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -333,6 +327,8 @@ the night's points at dawn, and an intro with a poster and instructions on
 a disk. The steps, one line each, are at the top of
 [docs/turtles.md](docs/turtles.md).
 
+![Defender of the Turtles: the poster of the intro. Kim in the middle, her stick raised against the vulture, her ponytail flying; a turtle at each side; the jaguar on the left, the crabs on the right; the title above, on the night sea](docs/images/turtles.png)
+
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · turtles: build* | `make turtles` | builds `build/turtles.prg` |
@@ -443,6 +439,38 @@ Integer BASIC cheat sheet:
 
 Integers only (-32767..32767), uppercase only; `#` and `<>` both mean
 "not equal".
+
+## Tools
+
+The scripts in `tools/`, by what they serve. How to run each one is at the
+top of the script; most of them have a make target.
+
+| Script | What it is for |
+|---|---|
+| **Chiplab** | |
+| `chiplab_run.py` | runs a 64 KB memory image on the board, answering its bus cycles |
+| `asm_trace.py` | the bus trace as disassembled 6502 instructions (`--trace-asm`) |
+| `gfx_chip.py` | the GFX chip, emulated on the Mac in a window |
+| `img2gfx.py` | a picture into strips of colour for the GFX chip |
+| `hex_app_only.py` | keeps only the application part of a flash dump of the board's ATmega32U4 |
+| **Apple I** | |
+| `apple1_sim.py` | runs an Apple I program in the terminal, without ROMs or MAME |
+| `bin2woz.py` | a binary as Woz Monitor input, to type into the Apple I |
+| `bin2snp.py` | a binary as a MAME snapshot (`.snp`) |
+| `txt2autoboot.py` | a text file as a MAME `-autoboot_command` |
+| `txt2lua.py` | a text file as a MAME Lua script that types it line by line |
+| **Commodore 64** | |
+| `d64.py` | writes a 1541 disk image (`.d64`) with PRG files |
+| `flappy_figures.py` | the figures of `docs/flappy.md` |
+| `flappy_profile.py` | where Flappy's CPU time goes, routine by routine |
+| `flappy_memory.py` | how much memory Flappy takes, part by part |
+| `turtles_gfx.py` | Defender of the Turtles' characters and sprites, drawn as text |
+| `turtles_music.py` | its music and sound effects, written as text; WAV previews |
+| `turtles_voice.py` | Kim's yell, from a recording to 4-bit samples |
+| `turtles_poster.py` | the intro's poster, a multicolour bitmap |
+| `turtles_profile.py` | where the game's CPU time goes, frame by frame |
+| `turtles_balance.py` | a bot plays the game and counts the eggs saved and lost |
+| `turtles_figures.py` | the figures of `docs/turtles.md` |
 
 ## Notes
 

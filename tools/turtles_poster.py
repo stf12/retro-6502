@@ -505,15 +505,23 @@ def encode(pic, cells):
 
 # --- output ---------------------------------------------------------------------------
 
-def write_png(path, pic, scale=3):
+def write_png(path, pic, scale=3, border=None):
+    """The picture, scale times; with border (a colour), as the C64 shows it:
+    384 x 272, the border around (the size of a VICE screenshot)."""
+    bx, by = (32, 36) if border is not None else (0, 0)
+    edge = bytes(PALETTE[border]) if border is not None else b""
     rows = []
+    for _ in range(by * scale):
+        rows.append(b"\0" + edge * ((320 + 2 * bx) * scale))
     for row in pic:
-        line = bytearray([0])
+        line = bytearray([0]) + edge * (bx * scale)
         for c in row:
             line += bytes(PALETTE[c]) * (2 * scale)
+        line += edge * (bx * scale)
         rows.extend([bytes(line)] * scale)
+    rows.extend(rows[:by * scale])
     raw = b"".join(rows)
-    w, h = 320 * scale, 200 * scale
+    w, h = (320 + 2 * bx) * scale, (200 + 2 * by) * scale
 
     def chunk(t, d):
         c = struct.pack(">I", len(d)) + t + d
@@ -584,12 +592,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("-o", "--out", help="the .s file")
     ap.add_argument("--png", help="a preview, 3 times the C64's size")
+    ap.add_argument("--screen", help="the poster as the C64 shows it, with the border, 384 x 272")
     args = ap.parse_args()
     pic = draw()
     cells, changed = fit_cells(pic)
     print("pixels changed for the VIC-II's 3 colours a cell:", changed)
     if args.png:
         write_png(args.png, pic)
+    if args.screen:
+        write_png(args.screen, pic, 1, BLACK)
     if args.out:
         write_s(args.out, *encode(pic, cells))
 
