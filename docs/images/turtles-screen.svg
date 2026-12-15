@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="470" viewBox="0 0 740 470" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The screen</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="740" height="470" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">The screen: 40 × 25 characters in bands of colour</text>
+<rect x="40" y="50" width="480" height="13" fill="#2C2C2A" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="48" y="60.5" font-size="10.5" fill="#ffffff" text-anchor="start">status line: eggs, nests, lives, radar, yell, the light</text>
+<rect x="40" y="63" width="480" height="52" fill="#3B6D11" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="48" y="93" font-size="10.5" fill="#ffffff" text-anchor="start">jungle (rows 1-4): leaves, flowers; the jaguar's eyes</text>
+<rect x="40" y="115" width="480" height="208" fill="#E9DBB0" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="48" y="223" font-size="10.5" fill="#2C2C2A" text-anchor="start">beach (rows 5-20): sand, tracks, nests, turtles; Kim and the animals are sprites</text>
+<rect x="40" y="323" width="480" height="52" fill="#185FA5" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="48" y="353" font-size="10.5" fill="#ffffff" text-anchor="start">shore and sea (rows 21-24): foam and waves, turning</text>
+<line x1="40" y1="50" x2="40" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="52" y1="50" x2="52" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="64" y1="50" x2="64" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="76" y1="50" x2="76" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="88" y1="50" x2="88" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="100" y1="50" x2="100" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="112" y1="50" x2="112" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="124" y1="50" x2="124" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="136" y1="50" x2="136" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="148" y1="50" x2="148" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="160" y1="50" x2="160" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="172" y1="50" x2="172" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="184" y1="50" x2="184" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="196" y1="50" x2="196" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="208" y1="50" x2="208" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="220" y1="50" x2="220" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="232" y1="50" x2="232" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="244" y1="50" x2="244" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="256" y1="50" x2="256" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="268" y1="50" x2="268" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="280" y1="50" x2="280" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="292" y1="50" x2="292" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="304" y1="50" x2="304" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="316" y1="50" x2="316" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="328" y1="50" x2="328" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="340" y1="50" x2="340" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="352" y1="50" x2="352" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="364" y1="50" x2="364" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="376" y1="50" x2="376" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="388" y1="50" x2="388" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="400" y1="50" x2="400" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="412" y1="50" x2="412" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="424" y1="50" x2="424" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="436" y1="50" x2="436" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="448" y1="50" x2="448" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="460" y1="50" x2="460" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="472" y1="50" x2="472" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="484" y1="50" x2="484" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="496" y1="50" x2="496" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="508" y1="50" x2="508" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<line x1="520" y1="50" x2="520" y2="375" stroke="#ffffff" stroke-width="0.2"/>
+<rect x="52" y="405" width="96" height="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="100" y="419" font-size="9.5" fill="#2C2C2A" text-anchor="middle">eggs ×10</text>
+<rect x="160" y="405" width="84" height="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="202" y="419" font-size="9.5" fill="#2C2C2A" text-anchor="middle">nests</text>
+<rect x="256" y="405" width="60" height="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="286" y="419" font-size="9.5" fill="#2C2C2A" text-anchor="middle">lives</text>
+<rect x="328" y="405" width="144" height="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="400" y="419" font-size="9.5" fill="#2C2C2A" text-anchor="middle">radar</text>
+<rect x="472" y="405" width="12" height="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="478" y="419" font-size="9.5" fill="#2C2C2A" text-anchor="middle"></text>
+<rect x="484" y="405" width="24" height="20" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="496" y="419" font-size="9.5" fill="#2C2C2A" text-anchor="middle">sky</text>
+<rect x="477" y="408" width="2" height="2" fill="#2C2C2A"/>
+<rect x="475" y="410" width="6" height="12" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<rect x="476.5" y="412" width="3" height="2" fill="#BA7517"/>
+<rect x="476.5" y="415.4" width="3" height="2" fill="#BA7517"/>
+<rect x="476.5" y="418.8" width="3" height="2" fill="#BA7517"/>
+<text x="40" y="443" font-size="10.5" fill="#5F5E5A" text-anchor="start">the status line's columns: hires letters, the radar in multicolour (12 characters, 48 × 8 pixels)</text>
+<text x="536" y="60.5" font-size="10" fill="#C0392B" text-anchor="start">line 51</text>
+<text x="536" y="93" font-size="10" fill="#C0392B" text-anchor="start">line 59</text>
+<text x="536" y="119" font-size="10" fill="#C0392B" text-anchor="start">line 91</text>
+<text x="536" y="327" font-size="10" fill="#C0392B" text-anchor="start">line 219</text>
+</svg>

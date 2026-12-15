@@ -16,10 +16,10 @@ apps/        programs for more than one machine
   calc/      16-bit calculator: portable code + calc.mk
   sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
-tools/       host tools: chiplab_run.py, gfx_chip.py, img2gfx.py (pictures for the GFX
-             chip), Apple I converters and simulator, flappy_figures.py,
-             flappy_profile.py and flappy_memory.py (figures, performance and
-             memory of Flappy)
+  turtles/   Defender of the Turtles, a game for the C64: turtles.s + turtles.mk
+  turtles_intro/  its intro (poster, instructions) and the disk: intro.s + intro.mk
+tools/       host tools in Python: running, emulating, converting, measuring
+             (see Tools below)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -313,6 +313,46 @@ cycle by cycle, and the memory byte by byte):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
 `flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
 
+## Defender of the Turtles (C64 game)
+
+A game for the C64 (PAL), written step by step, its dynamics inspired by
+Commando turned around: Kim does not attack, she defends the sea turtles
+that lay their eggs on a volcanic beach, keeping crabs, vultures and a
+jaguar away from the nests until dawn, when the hatchlings run to the sea.
+In 21 steps so far: four light steps from night to dawn, a beach up to
+four screens wide that scrolls with Kim, three kinds of enemies (each with
+its warning), a radar that shows the nests in danger, Kim's yell in her own
+voice, music that follows the danger, nights one harder than the other and
+the night's points at dawn, and an intro with a poster and instructions on
+a disk. The steps, one line each, are at the top of
+[docs/turtles.md](docs/turtles.md).
+
+![Defender of the Turtles: the poster of the intro. Kim in the middle, her stick raised against the vulture, her ponytail flying; a turtle at each side; the jaguar on the left, the crabs on the right; the title above, on the night sea](docs/images/turtles.png)
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · turtles: build* | `make turtles` | builds `build/turtles.prg` |
+| Tasks → *C64 · turtles: run in VICE* | `make turtles-run` | opens it in VICE |
+| | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
+| Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
+| | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
+| | `make turtles-balance` | a bot plays 8 games of 5 nights: eggs saved and lost, night by night (`docs/images/turtles-balance.svg`) |
+| | `make turtles-voice` | writes `apps/turtles/voice.s` (Kim's yell) from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (needs ffmpeg and numpy) |
+| | `make turtles-figures` | draws the figures of `docs/turtles.md` from the game's art and numbers |
+| Tasks → *C64 · turtles: disk in VICE* | `make turtles-d64-run` | builds `build/turtles.d64` (the intro, then the game) and opens it in VICE |
+| | `make turtles-intro` | builds `build/turtles_intro.prg`, the intro alone (it needs the disk to load the game) |
+| | `make turtles-poster` | redraws the poster, `apps/turtles_intro/art.s`, from `tools/turtles_poster.py` |
+
+Walk with a joystick in port 2 or with `W` `A` `S` `D` (hold a direction
+and Kim runs), shoo with fire or `space` (fire also starts a night and goes
+on after a message); fire held and the stick left-right-left-right for
+Kim's yell; `M` switches the music off and on; `N` jumps to the next light
+step and `J` calls the jaguar (both for testing); `run/stop` goes back to
+BASIC.
+
+How to play and how it works, with figures: [docs/turtles.md](docs/turtles.md).
+Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.md).
+
 ## Apple I version
 
 `apple1/hello.s` is the same program for the Apple I (MOS 6502, NMOS).
@@ -399,6 +439,38 @@ Integer BASIC cheat sheet:
 
 Integers only (-32767..32767), uppercase only; `#` and `<>` both mean
 "not equal".
+
+## Tools
+
+The scripts in `tools/`, by what they serve. How to run each one is at the
+top of the script; most of them have a make target.
+
+| Script | What it is for |
+|---|---|
+| **Chiplab** | |
+| `chiplab_run.py` | runs a 64 KB memory image on the board, answering its bus cycles |
+| `asm_trace.py` | the bus trace as disassembled 6502 instructions (`--trace-asm`) |
+| `gfx_chip.py` | the GFX chip, emulated on the Mac in a window |
+| `img2gfx.py` | a picture into strips of colour for the GFX chip |
+| `hex_app_only.py` | keeps only the application part of a flash dump of the board's ATmega32U4 |
+| **Apple I** | |
+| `apple1_sim.py` | runs an Apple I program in the terminal, without ROMs or MAME |
+| `bin2woz.py` | a binary as Woz Monitor input, to type into the Apple I |
+| `bin2snp.py` | a binary as a MAME snapshot (`.snp`) |
+| `txt2autoboot.py` | a text file as a MAME `-autoboot_command` |
+| `txt2lua.py` | a text file as a MAME Lua script that types it line by line |
+| **Commodore 64** | |
+| `d64.py` | writes a 1541 disk image (`.d64`) with PRG files |
+| `flappy_figures.py` | the figures of `docs/flappy.md` |
+| `flappy_profile.py` | where Flappy's CPU time goes, routine by routine |
+| `flappy_memory.py` | how much memory Flappy takes, part by part |
+| `turtles_gfx.py` | Defender of the Turtles' characters and sprites, drawn as text |
+| `turtles_music.py` | its music and sound effects, written as text; WAV previews |
+| `turtles_voice.py` | Kim's yell, from a recording to 4-bit samples |
+| `turtles_poster.py` | the intro's poster, a multicolour bitmap |
+| `turtles_profile.py` | where the game's CPU time goes, frame by frame |
+| `turtles_balance.py` | a bot plays the game and counts the eggs saved and lost |
+| `turtles_figures.py` | the figures of `docs/turtles.md` |
 
 ## Notes
 

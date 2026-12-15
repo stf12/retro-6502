@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="520" viewBox="0 0 720 520" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Program structure</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="720" height="520" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">Program structure: four raster interrupts a frame, the main loop, an NMI</text>
+<rect x="40" y="60" width="120" height="65.3846" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="100" y="96.6923" font-size="10" fill="#2C2C2A" text-anchor="middle">top border</text>
+<rect x="40" y="125.385" width="120" height="10.2564" fill="#D3D1C7" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="100" y="134.513" font-size="10" fill="#2C2C2A" text-anchor="middle">status line</text>
+<rect x="40" y="135.641" width="120" height="41.0256" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="100" y="160.154" font-size="10" fill="#2C2C2A" text-anchor="middle">jungle</text>
+<rect x="40" y="176.667" width="120" height="164.103" fill="#F1E3B8" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="100" y="262.718" font-size="10" fill="#2C2C2A" text-anchor="middle">beach</text>
+<rect x="40" y="340.769" width="120" height="41.0256" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="100" y="365.282" font-size="10" fill="#2C2C2A" text-anchor="middle">sea</text>
+<rect x="40" y="381.795" width="120" height="78.2051" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.4"/>
+<text x="100" y="424.897" font-size="10" fill="#2C2C2A" text-anchor="middle">bottom border</text>
+<line x1="34" y1="380.513" x2="170" y2="380.513" stroke="#C0392B" stroke-width="1.2"/>
+<text x="176" y="384.513" font-size="11" fill="#C0392B" text-anchor="start" font-weight="500">irq (line 250)</text>
+<line x1="34" y1="134.359" x2="170" y2="134.359" stroke="#C0392B" stroke-width="1.2"/>
+<text x="176" y="138.359" font-size="11" fill="#C0392B" text-anchor="start" font-weight="500">irq_hud (58)</text>
+<line x1="34" y1="175.385" x2="170" y2="175.385" stroke="#C0392B" stroke-width="1.2"/>
+<text x="176" y="179.385" font-size="11" fill="#C0392B" text-anchor="start" font-weight="500">irq_beach (90)</text>
+<line x1="34" y1="339.487" x2="170" y2="339.487" stroke="#C0392B" stroke-width="1.2"/>
+<text x="176" y="343.487" font-size="11" fill="#C0392B" text-anchor="start" font-weight="500">irq_sea (218)</text>
+<rect x="290" y="60" width="400" height="250" rx="10" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.6"/>
+<text x="306" y="82" font-size="13" fill="#3C3489" text-anchor="start" font-weight="500">irq: the main interrupt, from line 250</text>
+<text x="310" y="100" font-size="12" fill="#3C3489" text-anchor="start" font-weight="500">first part, interrupts off: by line 58</text>
+<text x="310" y="118" font-size="11.5" fill="#2C2C2A" text-anchor="start">read_controls, yell_tick, music and effects</text>
+<text x="310" y="136" font-size="11.5" fill="#2C2C2A" text-anchor="start">check_gesture, shoo, move_kim, camera / show_back</text>
+<line x1="300" y1="156" x2="680" y2="156" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="4 3"/>
+<text x="310" y="170" font-size="12" fill="#3C3489" text-anchor="start" font-weight="500">then cli: the rest, interrupted by the colour lines</text>
+<text x="310" y="188" font-size="11.5" fill="#2C2C2A" text-anchor="start">turtles redrawn, sea, clock, turtles, crabs, vulture,</text>
+<text x="310" y="206" font-size="11.5" fill="#2C2C2A" text-anchor="start">jaguar, warnings, music_mood, pinches</text>
+<text x="310" y="224" font-size="11.5" fill="#2C2C2A" text-anchor="start">update_sprites, the radar (2 frames in 4)</text>
+<text x="310" y="270" font-size="11" fill="#5F5E5A" text-anchor="start">the colour interrupts: $D021 and $D022/23 for the band</text>
+<text x="310" y="286" font-size="11" fill="#5F5E5A" text-anchor="start">below them, $D016's fine scroll for the beach (58)</text>
+<rect x="290" y="330" width="400" height="90" rx="10" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="306" y="352" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">main loop: the slow work</text>
+<text x="310" y="372" font-size="11.5" fill="#2C2C2A" text-anchor="start">prepare_back: the next window of the map into the</text>
+<text x="310" y="388" font-size="11.5" fill="#2C2C2A" text-anchor="start">screen not shown; new night, messages, points, colours</text>
+<text x="310" y="406" font-size="11" fill="#5F5E5A" text-anchor="start">talks with the interrupt through event, advance, phase</text>
+<rect x="290" y="440" width="400" height="56" rx="10" fill="#FBEAF0" stroke="#993556" stroke-width="0.6"/>
+<text x="306" y="462" font-size="12" fill="#72243E" text-anchor="start" font-weight="500">NMI, CIA 2 timer A, every 126 cycles (only while Kim yells)</text>
+<text x="310" y="480" font-size="11.5" fill="#2C2C2A" text-anchor="start">nmi_voice: the next sample of her voice into $D418</text>
+</svg>

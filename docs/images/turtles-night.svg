@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="370" viewBox="0 0 740 370" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>A night</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="740" height="370" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">A night: four light steps of 30 s, each with a character</text>
+<rect x="150" y="50" width="140" height="36" fill="#3C3489"/>
+<text x="220" y="66" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="500">night</text>
+<text x="220" y="80" font-size="10" fill="#ffffff" text-anchor="middle">build-up</text>
+<rect x="290" y="50" width="140" height="36" fill="#534AB7"/>
+<text x="360" y="66" font-size="12" fill="#ffffff" text-anchor="middle" font-weight="500">pre-dawn</text>
+<text x="360" y="80" font-size="10" fill="#ffffff" text-anchor="middle">the peak</text>
+<rect x="430" y="50" width="140" height="36" fill="#EF9F27"/>
+<text x="500" y="66" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">first light</text>
+<text x="500" y="80" font-size="10" fill="#2C2C2A" text-anchor="middle">a breath</text>
+<rect x="570" y="50" width="140" height="36" fill="#FAC775"/>
+<text x="640" y="66" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">dawn</text>
+<text x="640" y="80" font-size="10" fill="#2C2C2A" text-anchor="middle">the finale</text>
+<text x="30" y="122" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">turtles</text>
+<line x1="150" y1="134" x2="710" y2="134" stroke="#D3D1C7" stroke-width="0.6"/>
+<rect x="150" y="108" width="280" height="22" rx="4" fill="#0F6E56"/>
+<text x="156" y="123" font-size="10.5" fill="#ffffff" text-anchor="start">come up, lay</text>
+<text x="30" y="170" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">crabs</text>
+<line x1="150" y1="182" x2="710" y2="182" stroke="#D3D1C7" stroke-width="0.6"/>
+<rect x="150" y="156" width="140" height="22" rx="4" fill="#D85A30"/>
+<text x="156" y="171" font-size="10.5" fill="#ffffff" text-anchor="start">small; pairs</text>
+<rect x="290" y="156" width="140" height="22" rx="4" fill="#993C1D"/>
+<text x="296" y="171" font-size="10.5" fill="#ffffff" text-anchor="start">+ medium, more often</text>
+<rect x="430" y="156" width="21" height="22" rx="4" fill="#B4B2A9"/>
+<text x="433" y="190" font-size="10" fill="#2C2C2A" text-anchor="start">go back</text>
+<text x="30" y="218" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">jaguar</text>
+<line x1="150" y1="230" x2="710" y2="230" stroke="#D3D1C7" stroke-width="0.6"/>
+<rect x="304" y="204" width="49" height="22" rx="4" fill="#BA7517"/>
+<text x="307" y="238" font-size="10" fill="#2C2C2A" text-anchor="start">eyes, then out</text>
+<text x="30" y="266" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">vultures</text>
+<line x1="150" y1="278" x2="710" y2="278" stroke="#D3D1C7" stroke-width="0.6"/>
+<rect x="430" y="252" width="70" height="22" rx="4" fill="#B4B2A9"/>
+<text x="436" y="267" font-size="10.5" fill="#2C2C2A" text-anchor="start">shadows</text>
+<rect x="500" y="252" width="70" height="22" rx="4" fill="#7F77DD"/>
+<text x="506" y="267" font-size="10.5" fill="#ffffff" text-anchor="start">one lands</text>
+<rect x="570" y="252" width="140" height="22" rx="4" fill="#534AB7"/>
+<text x="576" y="267" font-size="10.5" fill="#ffffff" text-anchor="start">more and more often</text>
+<text x="30" y="314" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">music</text>
+<line x1="150" y1="326" x2="710" y2="326" stroke="#D3D1C7" stroke-width="0.6"/>
+<rect x="150" y="300" width="280" height="22" rx="4" fill="#5DCAA5"/>
+<text x="156" y="315" font-size="10.5" fill="#2C2C2A" text-anchor="start">night (A minor)</text>
+<rect x="430" y="300" width="233.8" height="22" rx="4" fill="#EF9F27"/>
+<text x="436" y="315" font-size="10.5" fill="#2C2C2A" text-anchor="start">calypso</text>
+<rect x="663.8" y="300" width="46.2" height="22" rx="4" fill="#E24B4A"/>
+<text x="669.8" y="315" font-size="10.5" fill="#ffffff" text-anchor="start">rush</text>
+<text x="30" y="355" font-size="11" fill="#5F5E5A" text-anchor="start">Tense drums whenever 2 enemies or more are on the beach; the jaguar's bass while it is out (step 18).</text>
+</svg>
