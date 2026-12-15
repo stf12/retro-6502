@@ -426,12 +426,14 @@ the KERNAL ROM (the VIC-II reads the RAM there, and the CPU's writes go to
 it).
 
 **Loading the game.** The game loads at `$0801`, over the intro. So the
-intro copies a small loader into the cassette buffer (`$0340`) and jumps
+intro copies a small loader to `$C000` (the game's file ends far below) and jumps
 there. The loader gives the machine back to the KERNAL (`IOINIT`,
-`RESTOR`, `CINIT`: the CIAs, the vectors, the screen), loads `TURTLES`
-from the drive the intro came from (`$BA`) and starts it as `RUN` does
-(`$A659`, then `$A7AE`). If the file is not there, it says so and returns
-to BASIC.
+`RESTOR`, `CINIT`: the CIAs, the vectors, the screen), opens `TURTLES`
+on the drive the intro came from (`$BA`) and reads it byte by byte, as
+`LOAD` does, but each byte also into the border: the stripes of the old
+loaders. Then it starts the game as `RUN` does (`$A659`, then `$A7AE`). If
+the file is not there, it says so and returns to BASIC. A standard 1541
+gives some 400 bytes a second: the game's 28 KB take about 70 s.
 
 **The disk.** `tools/d64.py` writes a 1541 image in Python, as the DOS
 would lay the files out; `python3 tools/d64.py build/turtles.d64 --list`

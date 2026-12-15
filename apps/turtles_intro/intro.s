@@ -10,7 +10,7 @@
 ; Memory: the program from $0801; the VIC-II in bank 3: the two screens,
 ; 128 characters copied from the ROM (upper and lower case) and the
 ; sprites at $C000-$CFFF, the bitmap at $E000. The loader runs from the
-; cassette buffer (intro.cfg). The music player and the songs are the
+; screen RAM of the poster, $C000 (intro.cfg). The music player and the songs are the
 ; game's (apps/turtles/sound.s, songs.s).
 ;
 ; Controls: space, or fire on a joystick in port 2: the next page.
@@ -507,7 +507,7 @@ irq:
 ; --- loading the game ---------------------------------------------------------------------
 
 ; The music off, the interrupt back to the KERNAL's; the loader to the
-; cassette buffer, and there.
+; poster's screen RAM ($C000: the game's file never reaches it), and there.
 load_game:
         sei
         lda #0
@@ -524,14 +524,15 @@ load_game:
         inx
         cpx #<__LOADER_SIZE__
         bne @c
-        .assert __LOADER_SIZE__ <= $BC, error, "the loader does not fit the cassette buffer"
+        .assert __LOADER_SIZE__ <= $100, error, "the loader is more than a page"
         jmp loader
 
         .segment "LOADER"
 
-; Runs at $0340: the intro's memory is about to be loaded over. The KERNAL
-; as at power on (its I/O, vectors and screen), then LOAD "TURTLES" from
-; the drive the intro came from, and RUN.
+; Runs at $C000: the intro's memory is about to be loaded over. The KERNAL
+; as at power on (its I/O, vectors and screen), then "TURTLES" from the
+; drive the intro came from, read byte by byte with the border's stripes,
+; and RUN.
 loader:
         lda #$37
         sta $01
@@ -556,23 +557,58 @@ loader:
         cpx #8
         bcs @dev
         ldx #8
-@dev:   lda #1
-        ldy #1                  ; secondary address 1: at the file's address
-        jsr $FFBA               ; SETLFS
-        lda #0                  ; load, not verify
-        jsr $FFD5               ; LOAD
+@dev:   lda #2
+        tay                     ; secondary address 2: a data channel, the
+        jsr $FFBA               ; file's bytes, its address first (SETLFS)
+        jsr $FFC0               ; OPEN
         bcs @error
-        stx $2D                 ; the end of the program: the variables start
-        sty $2E
+        ldx #2
+        jsr $FFC6               ; CHKIN: read from it
+        bcs @error
+        jsr $FFCF               ; CHRIN: the address, $0801
+        sta ptr
+        jsr $FFCF
+        sta ptr+1
+        jsr $FFB7               ; READST: not there, or empty?
+        and #$FF                ; (the flags of A, whatever READST leaves)
+        bne @error
+; The bytes one by one, as LOAD would, but each into the border too: the
+; stripes of the old loaders while the drive works. (A byte is 2.5 ms on a
+; standard 1541: some 8 a frame, so a stripe is a few raster lines.)
+@byte:  jsr $FFCF               ; CHRIN
+        ldy #0
+        sta (ptr),y
+        sta BORDER
+        inc ptr
+        bne @st
+        inc ptr+1
+@st:    jsr $FFB7               ; READST: 0 more to come, $40 the end
+        and #$FF
+        beq @byte
+        cmp #$40
+        bne @error
+        jsr close
+        lda ptr                 ; the end of the program: the variables start
+        sta $2D
+        lda ptr+1
+        sta $2E
         jsr $A659               ; BASIC: from the start, variables cleared
         jmp $A7AE               ; ... and run
-@error: ldx #0
+@error: jsr close
+        ldx #0
 @e:     lda msg_error,x
         beq @basic
         jsr $FFD2
         inx
         bne @e
 @basic: jmp ($A002)             ; BASIC's warm start: READY.
+
+close:  jsr $FFCC               ; CLRCHN: the keyboard and screen again
+        lda #2
+        jsr $FFC3               ; CLOSE
+        lda #C_BLACK
+        sta BORDER
+        rts
 
 msg_loading:
         .byte $05, $93, $0D     ; white, clear the screen
