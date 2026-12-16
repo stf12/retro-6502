@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="392" viewBox="0 0 680 392" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Gap buffer: typing, del and a cursor move in a 16-byte buffer</title>
+<rect width="680" height="392" fill="#ffffff"/>
+<text x="150" y="26" font-size="12" fill="#5F5E5A">BUFBEG</text>
+<text x="630" y="26" font-size="12" fill="#5F5E5A" text-anchor="end">$D000</text>
+<text x="20" y="56" font-size="14" font-weight="500" fill="#2C2C2A">start</text>
+<rect x="151" y="40" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="165.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">H</text>
+<rect x="181" y="40" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="195.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">E</text>
+<rect x="211" y="40" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="225.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="241" y="40" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="255.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="271" y="40" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="285.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">O</text>
+<rect x="301" y="40" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="315.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">␣</text>
+<rect x="331" y="40" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="361" y="40" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="391" y="40" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="421" y="40" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="451" y="40" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="481" y="40" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="495.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">W</text>
+<rect x="511" y="40" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="525.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">O</text>
+<rect x="541" y="40" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="555.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">R</text>
+<rect x="571" y="40" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="585.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">L</text>
+<rect x="601" y="40" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="615.0" y="60" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">D</text>
+<path d="M345.0 86 V74" stroke="#2C2C2A" stroke-width="1"/><path d="M341.0 78 L345.0 73 L349.0 78" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="345.0" y="98" font-size="12" fill="#2C2C2A" text-anchor="middle">gs</text>
+<path d="M495.0 86 V74" stroke="#2C2C2A" stroke-width="1"/><path d="M491.0 78 L495.0 73 L499.0 78" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="495.0" y="98" font-size="12" fill="#2C2C2A" text-anchor="middle">ge</text>
+<text x="20" y="134" font-size="14" font-weight="500" fill="#2C2C2A">type B I G</text>
+<rect x="151" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="165.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">H</text>
+<rect x="181" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="195.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">E</text>
+<rect x="211" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="225.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="241" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="255.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="271" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="285.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">O</text>
+<rect x="301" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="315.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">␣</text>
+<rect x="331" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#EF9F27" stroke-width="2"/>
+<text x="345.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">B</text>
+<rect x="361" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#EF9F27" stroke-width="2"/>
+<text x="375.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">I</text>
+<rect x="391" y="118" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#EF9F27" stroke-width="2"/>
+<text x="405.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">G</text>
+<rect x="421" y="118" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="451" y="118" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="481" y="118" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="495.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">W</text>
+<rect x="511" y="118" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="525.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">O</text>
+<rect x="541" y="118" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="555.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">R</text>
+<rect x="571" y="118" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="585.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">L</text>
+<rect x="601" y="118" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="615.0" y="138" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">D</text>
+<path d="M435.0 164 V152" stroke="#2C2C2A" stroke-width="1"/><path d="M431.0 156 L435.0 151 L439.0 156" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="435.0" y="176" font-size="12" fill="#2C2C2A" text-anchor="middle">gs</text>
+<path d="M495.0 164 V152" stroke="#2C2C2A" stroke-width="1"/><path d="M491.0 156 L495.0 151 L499.0 156" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="495.0" y="176" font-size="12" fill="#2C2C2A" text-anchor="middle">ge</text>
+<text x="20" y="212" font-size="14" font-weight="500" fill="#2C2C2A">del</text>
+<rect x="151" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="165.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">H</text>
+<rect x="181" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="195.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">E</text>
+<rect x="211" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="225.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="241" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="255.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="271" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="285.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">O</text>
+<rect x="301" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="315.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">␣</text>
+<rect x="331" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="345.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">B</text>
+<rect x="361" y="196" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="375.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">I</text>
+<rect x="391" y="196" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="421" y="196" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="451" y="196" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="481" y="196" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="495.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">W</text>
+<rect x="511" y="196" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="525.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">O</text>
+<rect x="541" y="196" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="555.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">R</text>
+<rect x="571" y="196" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="585.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">L</text>
+<rect x="601" y="196" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="615.0" y="216" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">D</text>
+<path d="M405.0 242 V230" stroke="#2C2C2A" stroke-width="1"/><path d="M401.0 234 L405.0 229 L409.0 234" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="405.0" y="254" font-size="12" fill="#2C2C2A" text-anchor="middle">gs</text>
+<path d="M495.0 242 V230" stroke="#2C2C2A" stroke-width="1"/><path d="M491.0 234 L495.0 229 L499.0 234" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="495.0" y="254" font-size="12" fill="#2C2C2A" text-anchor="middle">ge</text>
+<text x="20" y="290" font-size="14" font-weight="500" fill="#2C2C2A">cursor left</text>
+<rect x="151" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="165.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">H</text>
+<rect x="181" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="195.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">E</text>
+<rect x="211" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="225.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="241" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="255.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">L</text>
+<rect x="271" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="285.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">O</text>
+<rect x="301" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="315.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">␣</text>
+<rect x="331" y="274" width="28" height="30" rx="3" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/>
+<text x="345.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#085041" text-anchor="middle">B</text>
+<rect x="361" y="274" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="391" y="274" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="421" y="274" width="28" height="30" rx="3" fill="none" stroke="#888780" stroke-width="0.8" stroke-dasharray="3 2"/>
+<rect x="451" y="274" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#EF9F27" stroke-width="2"/>
+<text x="465.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">I</text>
+<rect x="481" y="274" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="495.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">W</text>
+<rect x="511" y="274" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="525.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">O</text>
+<rect x="541" y="274" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="555.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">R</text>
+<rect x="571" y="274" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="585.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">L</text>
+<rect x="601" y="274" width="28" height="30" rx="3" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/>
+<text x="615.0" y="294" font-size="15" font-family="Menlo, monospace" fill="#3C3489" text-anchor="middle">D</text>
+<path d="M375.0 320 V308" stroke="#2C2C2A" stroke-width="1"/><path d="M371.0 312 L375.0 307 L379.0 312" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="375.0" y="332" font-size="12" fill="#2C2C2A" text-anchor="middle">gs</text>
+<path d="M465.0 320 V308" stroke="#2C2C2A" stroke-width="1"/><path d="M461.0 312 L465.0 307 L469.0 312" fill="none" stroke="#2C2C2A" stroke-width="1"/>
+<text x="465.0" y="332" font-size="12" fill="#2C2C2A" text-anchor="middle">ge</text>
+<rect x="150" y="358" width="12" height="12" rx="2" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/><text x="168" y="368" font-size="12" fill="#5F5E5A">text before the cursor</text>
+<rect x="320" y="358" width="12" height="12" rx="2" fill="none" stroke="#888780" stroke-dasharray="3 2"/><text x="338" y="368" font-size="12" fill="#5F5E5A">gap (free)</text>
+<rect x="430" y="358" width="12" height="12" rx="2" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.8"/><text x="448" y="368" font-size="12" fill="#5F5E5A">text after the cursor</text>
+</svg>

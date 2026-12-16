@@ -151,6 +151,25 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · word64: build",
+      "type": "shell",
+      "command": "make word64",
+      "problemMatcher": {
+        "owner": "ca65",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.*)\\((\\d+)\\):\\s+(Error|Warning):\\s+(.*)$",
+          "file": 1, "line": 2, "severity": 3, "message": 4
+        }
+      }
+    },
+    {
+      "label": "C64 · word64: run in VICE",
+      "type": "shell",
+      "command": "make word64-run",
+      "problemMatcher": []
+    },
+    {
       "label": "C64 · sidpiano: build",
       "type": "shell",
       "command": "make sidpiano",

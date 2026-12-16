@@ -10,6 +10,7 @@ board, the **Commodore 64** and the **Apple I** (in MAME). Built on macOS
 chiplab/     Chiplab board: hello.s, gfxtest.s, window.s, chiplab.cfg (memory map),
              io.s, gfx.s, chiplab.mk
 c64/         Commodore 64:  hello.s, io.s, c64.mk
+  word64/  Word64, a word processor, C64 only: word64.s + word64.mk
 apple1/      Apple I:       hello.s, apple1.cfg, apple1.mk, programs/
 lib/         library interfaces shared by all machines: gfx.inc
 apps/        programs for more than one machine
@@ -352,6 +353,26 @@ BASIC.
 
 How to play and how it works, with figures: [docs/turtles.md](docs/turtles.md).
 Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.md).
+
+## Word64 (C64 word processor)
+
+A word processor for the C64, written step by step. Done so far (step 1):
+the text engine. Type and edit up to about 48 KB of text; the lines wrap
+on whole words at 39 columns and the screen scrolls with the cursor. The
+status line shows the line (paragraph), the column and the free bytes.
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · word64: build* | `make word64` | builds `build/word64.prg` |
+| Tasks → *C64 · word64: run in VICE* | `make word64-run` | opens it in VICE |
+
+Keys: cursor keys to move, `del` / `inst` to delete before / under the
+cursor, `home` / `clr` for the start / end of the line, `f1` / `f7` for a
+page up / down, `f2` / `f8` for the start / end of the text, `run/stop` to
+quit. Next steps: save and load on disk, blocks, search, print.
+
+How to use it and how it is built (the gap buffer, the line layout):
+[docs/word64.md](docs/word64.md).
 
 ## Apple I version
 
