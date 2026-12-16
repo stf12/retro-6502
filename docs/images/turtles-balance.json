@@ -31,7 +31,7 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 0.75,
+   "lost_vulture": 0.875,
    "lost_jaguar": 0.0,
    "lost_other": 0.125,
    "back": 0.25,
@@ -43,7 +43,7 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 1.375,
+   "lost_vulture": 1.25,
    "lost_jaguar": 0.0,
    "lost_other": 0.0,
    "back": 0.0,
@@ -79,11 +79,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 2.0,
+   "lost_vulture": 1.75,
    "lost_jaguar": 0.0,
-   "lost_other": 0.125,
+   "lost_other": 0.375,
    "back": 0.0,
-   "nests_lost": 0.125
+   "nests_lost": 0.375
   },
   {
    "night": 2,
@@ -91,11 +91,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 2.75,
+   "lost_vulture": 1.875,
    "lost_jaguar": 0.0,
-   "lost_other": 0.625,
+   "lost_other": 0.125,
    "back": 0.0,
-   "nests_lost": 0.625
+   "nests_lost": 0.125
   },
   {
    "night": 3,
@@ -113,13 +113,13 @@
    "night": 3,
    "step": "pre-dawn",
    "laid": 17.25,
-   "lost_small": 2.75,
-   "lost_medium": 2.625,
+   "lost_small": 2.875,
+   "lost_medium": 3.0,
    "lost_vulture": 0.0,
-   "lost_jaguar": 2.625,
-   "lost_other": 0.75,
+   "lost_jaguar": 2.0,
+   "lost_other": 0.625,
    "back": 1.125,
-   "nests_lost": 0.75
+   "nests_lost": 0.625
   },
   {
    "night": 3,
@@ -127,11 +127,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 1.5,
+   "lost_vulture": 1.0,
    "lost_jaguar": 0.0,
-   "lost_other": 0.125,
+   "lost_other": 0.375,
    "back": 0.0,
-   "nests_lost": 0.125
+   "nests_lost": 0.375
   },
   {
    "night": 3,
@@ -139,11 +139,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 2.25,
+   "lost_vulture": 2.125,
    "lost_jaguar": 0.0,
-   "lost_other": 0.375,
+   "lost_other": 0.25,
    "back": 0.0,
-   "nests_lost": 0.375
+   "nests_lost": 0.25
   },
   {
    "night": 4,
@@ -161,12 +161,12 @@
    "night": 4,
    "step": "pre-dawn",
    "laid": 23.25,
-   "lost_small": 2.5,
-   "lost_medium": 5.0,
+   "lost_small": 2.625,
+   "lost_medium": 4.125,
    "lost_vulture": 0.0,
-   "lost_jaguar": 2.625,
+   "lost_jaguar": 2.875,
    "lost_other": 1.0,
-   "back": 1.0,
+   "back": 1.25,
    "nests_lost": 1.125
   },
   {
@@ -175,11 +175,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 0.875,
+   "lost_vulture": 1.75,
    "lost_jaguar": 0.0,
-   "lost_other": 0.0,
+   "lost_other": 0.125,
    "back": 0.0,
-   "nests_lost": 0.0
+   "nests_lost": 0.125
   },
   {
    "night": 4,
@@ -187,11 +187,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 3.25,
+   "lost_vulture": 3.875,
    "lost_jaguar": 0.0,
-   "lost_other": 0.625,
+   "lost_other": 0.5,
    "back": 0.0,
-   "nests_lost": 0.625
+   "nests_lost": 0.5
   },
   {
    "night": 5,
@@ -209,13 +209,13 @@
    "night": 5,
    "step": "pre-dawn",
    "laid": 26.25,
-   "lost_small": 3.0,
-   "lost_medium": 7.0,
+   "lost_small": 3.25,
+   "lost_medium": 5.875,
    "lost_vulture": 0.0,
-   "lost_jaguar": 2.25,
-   "lost_other": 1.125,
+   "lost_jaguar": 2.625,
+   "lost_other": 1.375,
    "back": 0.875,
-   "nests_lost": 1.125
+   "nests_lost": 1.375
   },
   {
    "night": 5,
@@ -223,11 +223,11 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 3.625,
+   "lost_vulture": 1.5,
    "lost_jaguar": 0.0,
-   "lost_other": 0.25,
+   "lost_other": 0.375,
    "back": 0.0,
-   "nests_lost": 0.25
+   "nests_lost": 0.375
   },
   {
    "night": 5,
@@ -235,18 +235,18 @@
    "laid": 0.0,
    "lost_small": 0.0,
    "lost_medium": 0.0,
-   "lost_vulture": 4.875,
+   "lost_vulture": 4.75,
    "lost_jaguar": 0.0,
-   "lost_other": 1.25,
+   "lost_other": 1.0,
    "back": 0.0,
-   "nests_lost": 1.25
+   "nests_lost": 1.0
   }
  ],
  "saved": {
   "1": 21.375,
-  "2": 21.375,
-  "3": 23.625,
-  "4": 25.125,
-  "5": 23.25
+  "2": 22.75,
+  "3": 24.375,
+  "4": 24.375,
+  "5": 25.875
  }
 }

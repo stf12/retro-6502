@@ -5,16 +5,16 @@
 <text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">The 64 KB while the game runs</text>
 <rect x="30" y="70" width="21.25" height="60" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.5"/>
 <text x="40.625" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle"></text>
-<rect x="51.2604" y="70" width="124.865" height="60" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
-<text x="113.693" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle">program</text>
+<rect x="51.2604" y="70" width="125.653" height="60" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="114.087" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle">program</text>
 <rect x="200" y="70" width="21.25" height="60" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
 <text x="210.625" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle"></text>
 <rect x="221.25" y="70" width="21.25" height="60" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
 <text x="231.875" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle"></text>
 <rect x="242.5" y="70" width="65.0781" height="60" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
 <text x="275.039" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle">sprites</text>
-<rect x="308.906" y="70" width="6.01807" height="60" fill="#FAEEDA" stroke="#5F5E5A" stroke-width="0.5"/>
-<text x="311.915" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle"></text>
+<rect x="308.906" y="70" width="6.02844" height="60" fill="#FAEEDA" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="311.92" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle"></text>
 <rect x="370" y="70" width="168.713" height="60" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
 <text x="454.357" y="104" font-size="10" fill="#2C2C2A" text-anchor="middle">HIDATA: graphics, music, voice</text>
 <rect x="540" y="70" width="33.2031" height="60" fill="#F1E3B8" stroke="#5F5E5A" stroke-width="0.5"/>
@@ -37,5 +37,5 @@
 <text x="30" y="200" font-size="11.5" fill="#2C2C2A" text-anchor="start">The program runs from $0801; its big data (HIDATA) follows it in the file and is</text>
 <text x="30" y="218" font-size="11.5" fill="#2C2C2A" text-anchor="start">copied to $8000 at start, BASIC's ROM switched off. The variables live after the</text>
 <text x="30" y="236" font-size="11.5" fill="#2C2C2A" text-anchor="start">sprite frames, in the VIC's bank (it only reads screens, charset and frames).</text>
-<text x="30" y="254" font-size="11.5" fill="#5F5E5A" text-anchor="start">free: 2301 bytes below $4000, 5308 after the variables, 124 in HIDATA</text>
+<text x="30" y="254" font-size="11.5" fill="#5F5E5A" text-anchor="start">free: 2225 bytes below $4000, 5307 after the variables, 124 in HIDATA</text>
 </svg>

@@ -83,6 +83,12 @@
 ; on the beach, the jaguar's bass, a rush at the end of dawn, a chord after
 ; Kim's yell (layers: see sound.s).
 ;
+; Step 24: the vulture redrawn (seen from above in flight, with the long
+; fingers of its wings; a landing frame) and its shadow its own outline,
+; smaller when it is high; harder to chase off: VULT_HITS shoos (diving it
+; pulls up), the first egg EAT_FIRST after it lands, and chased off it
+; comes back once to the same nest.
+;
 ; Step 23: the 5th night's beach 160 columns wide (four screens: the map
 ; 163 columns, up to $CFEB), and a turtle back only every 60 eggs saved.
 ;
@@ -386,7 +392,7 @@ V_DIVE  = 2                     ; it dives on the nest
 V_EAT   = 3                     ; on the nest, eating
 V_FLEE  = 4                     ; flying away
 V_HOP   = 5                     ; shooed once on the nest: hops off, comes back
-HOP_FRAMES = 60                 ; the hop: 12 frames up, a pause, 12 down
+HOP_FRAMES = 40                 ; the hop: 12 frames up, a pause, 12 down
 HOP_UP  = 12                    ; pixels
 VULT_FIRST_STEP = 2             ; from first light
 VULT_FRAMES = 250               ; first light: 5 s between two vultures,
@@ -395,8 +401,15 @@ VULT_PASS_CLOCK = 3             ; 15 s: clock+1 below 3, 768 frames)
 VULT_SHADOW_FROM = 96           ; the shadow starts this far from the nest
 VULT_DIVE = 64                  ; it dives from this high
 EAT_FRAMES = 60                 ; 1.2 s an egg
-VULT_HIGH = 32                  ; higher than this above its nest: far (small,
-                                ; with a big shadow)
+EAT_FIRST = 25                  ; the first, 0.5 s after it lands (or hops back)
+VULT_HIGH = 32                  ; higher than this above its nest: its shadow
+                                ; is the small one
+VULT_LAND = 12                  ; the last pixels of the dive: wings up, legs out
+VULT_HITS = 3                   ; shoos to chase it off: diving it pulls up,
+                                ; on the nest it hops off, the 3rd time it goes
+VULT_PULL = 24                  ; diving, shooed: it pulls up this much
+VULT_BACK_FRAMES = 100          ; chased off, it comes back to the same nest
+                                ; 2 s after it is gone (once)
 VULT_BIT = %00010000            ; sprite 4
 SHADOW_BIT = %00100000          ; sprite 5
 JAG_BITS = %11000000            ; sprites 6 and 7
@@ -782,6 +795,8 @@ start_night:
         sta vult_timer
         lda #>VULT_FRAMES
         sta vult_timer+1
+        lda #0
+        sta v_back
 
         jsr draw_scene
         jsr draw_hud
@@ -2783,15 +2798,14 @@ update_sprites:
         jmp @crab
 @cdone:
 
-        ; the vulture (sprite 4) and its shadow (sprite 5). High in the sky
-        ; (gliding in, or more than VULT_HIGH above its nest) the bird is far:
-        ; small, and its shadow big (expanded, 12 pixels to the left and 3 up
-        ; so that it stays centred). Lower down, the bird is near: its flying
-        ; frames, a normal shadow. On the nest: eating, no shadow.
+        ; the vulture (sprite 4) and its shadow (sprite 5), under it on the
+        ; sand. High up (gliding in, or more than VULT_HIGH above its nest) the
+        ; shadow is the small one; lower down, the bird's own size. The bird:
+        ; flying, wings up and out to land, eating on the nest.
         lda v_state
         bne @von
         jmp @vdone
-@von:   ldx #0                  ; vhigh: 1 if far
+@von:   ldx #0                  ; vhigh: 1 if high up
         cmp #V_SHADOW
         beq @hi
         cmp #V_EAT
@@ -2804,25 +2818,29 @@ update_sprites:
         bcs @near
 @hi:    inx
 @near:  stx vhigh
-        lda #0                  ; only the shadow is ever expanded
-        cpx #0
-        beq @exp
-        lda #SHADOW_BIT
-@exp:   sta SPR_XEXP
-        ora #JAG_BITS
+        lda #0                  ; nothing expanded but the jaguar
+        sta SPR_XEXP
+        lda #JAG_BITS
         sta SPR_YEXP
         lda v_state
         cmp #V_EAT
         beq @eat
-        lda v_anim              ; flying: wings every 8 frames
+        cmp #V_DIVE             ; the end of the dive: landing
+        bne @fly
+        lda v_y
+        clc
+        adc #VULT_LAND
+        bcs @land
+        cmp v_ty
+        bcc @fly
+@land:  lda #4
+        bne @vf
+@fly:   lda v_anim              ; flying: wings every 8 frames
         lsr
         lsr
         lsr
         and #1
-        ldx vhigh
-        beq @vf
-        ora #4                  ; far: frames 4 and 5
-        bne @vf
+        bpl @vf
 @eat:   lda v_anim              ; eating: head every 16 frames
         lsr
         lsr
@@ -2859,17 +2877,14 @@ update_sprites:
         cmp #V_DIVE+1
         bcs @vdone              ; landed or flying away: no shadow
         lda #SPRBASE + FR_SHADOW
-        sta SPRPTR+5
+        ldy vhigh
+        beq @sp
+        lda #SPRBASE + FR_VULT + 5
+@sp:    sta SPRPTR+5
         sta SPRPTR2+5
         lda s_x
         ldx s_x+1
-        ldy vhigh
-        beq @sx
-        sec
-        sbc #12
-        bcs @sx
-        dex
-@sx:    jsr sprite_x
+        jsr sprite_x
         cpy #0
         bne @vdone              ; out of the window
         sta SPR0_X+10
@@ -2881,11 +2896,7 @@ update_sprites:
 @sy:    lda s_y
         clc
         adc #50
-        ldy vhigh
-        beq @sy2
-        sec
-        sbc #3
-@sy2:   sta SPR0_Y+10
+        sta SPR0_Y+10
         lda ena
         ora #SHADOW_BIT
         sta ena
@@ -4165,19 +4176,37 @@ shoo_enemies:                   ; (Kim's touch, while they stand still)
         sta dy_off
         jsr obj_near
         bcc @done
-        lda v_state             ; on the nest for the first time: it only
-        cmp #V_EAT              ; hops off; diving, or the second time: it
-        bne @away               ; flies away
+        inc v_hits              ; the VULT_HITS-th shoo: it flies away
         lda v_hits
-        bne @away
-        inc v_hits
-        lda #V_HOP
+        cmp #VULT_HITS
+        bcs @away
+        lda v_state
+        cmp #V_DIVE
+        bne @hop
+        lda v_y                 ; diving: it pulls up, and comes down again
+        sec
+        sbc #VULT_PULL
+        bcc @top
+        cmp #8
+        bcs @py
+@top:   lda #8
+@py:    sta v_y
+        jmp shoo_jaguar
+@hop:   lda #V_HOP              ; on the nest: it hops off, and back
         sta v_state
         lda #HOP_FRAMES
         sta v_timer
         jmp shoo_jaguar
 @away:  lda #V_FLEE
         sta v_state
+        lda v_back              ; chased off the first time: it comes back
+        bne @done               ; to the same nest, soon
+        lda #1
+        sta v_back
+        lda #<VULT_BACK_FRAMES
+        sta vult_timer
+        lda #>VULT_BACK_FRAMES
+        sta vult_timer+1
 @done:  jmp shoo_jaguar
 
 ; A crab at Kim's feet pinches her: half speed for PINCH_FRAMES, and no
@@ -5423,7 +5452,19 @@ spawn_vulture:
         rol vult_timer+1
         asl vult_timer
         rol vult_timer+1
-@pick:
+@pick:  lda v_back              ; back after being chased off: the same nest,
+        cmp #1                  ; if it still has eggs (once: then v_back 2)
+        bne @fresh
+        inc v_back
+        lda #0
+        sta v_pass
+        ldy v_nest
+        lda n_eggs,y
+        beq @fresh
+        lda n_lost,y
+        beq @pk
+@fresh: lda #0
+        sta v_back
         jsr pick_nest
         bcs @pk
         rts
@@ -5522,9 +5563,9 @@ update_vulture:
         bcs @hr
         inc v_y
 @hr:    rts
-@back:  lda #V_EAT              ; on the nest again: eating from the start
+@back:  lda #V_EAT              ; on the nest again: at once
         sta v_state
-        lda #EAT_FRAMES
+        lda #EAT_FIRST
         sta v_timer
         rts
 @flee:  lda v_y                 ; V_FLEE: up and to the right, out of sight
@@ -5611,9 +5652,9 @@ update_vulture:
         lda v_y
         cmp v_ty
         bcc @r3
-        lda #V_EAT              ; landed
+        lda #V_EAT              ; landed: an egg at once
         sta v_state
-        lda #EAT_FRAMES
+        lda #EAT_FIRST
         sta v_timer
         jmp land_push
 @r3:    rts
@@ -6009,6 +6050,8 @@ v_nest:     .res 1
 v_timer:    .res 1              ; frames to the next egg
 v_anim:     .res 1
 v_hits:     .res 1
+v_back:     .res 1              ; 1: chased off, it will come back to its
+                                ; nest; 2: it has (0: a new one)
 c_big:      .res NCRABS         ; 1: a medium crab
 c_hits:     .res NCRABS         ; shoos it has taken
 c_kick:     .res NCRABS         ; frames of tumbling left

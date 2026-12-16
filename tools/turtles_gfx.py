@@ -563,92 +563,105 @@ KIM_DOWN = ["." * 12] * 14 + [
 # --- the vulture -------------------------------------------------------------------
 # One multicolour sprite: brown feathers in its own colour (k), black
 # outlines (h, $D026), the bare head in $D025 (s, light red). Frames: flying
-# 0 and 1 (wings up and down, seen from above), eating 0 and 1 (on the ground,
-# head up and down), far 0 and 1 (small, high in the sky). Its shadow is a
-# hires sprite of its own (#), every other pixel: it looks see-through; high
-# in the sky the game shows it twice as big.
+# 0 and 1 (seen from above, the head up the screen: wings level with the
+# long fingers at their tips, and wings down), eating 0 and 1 (on the
+# ground, from the side: head up and down), landing (wings up, legs out).
+# Its shadow is a hires sprite of its own, every other pixel (it looks
+# see-through): the flying bird's outline when it is low, a smaller one
+# (2/3) when it is high.
 
 VULT_FLY = [
     [".....ss.....",
-     ".....sh.....",
-     "hh...hh...hh",
-     "hkh.hkkh.hkh",
-     ".hkkkkkkkkh.",
-     "..hkkkkkkh..",
-     "...h.kk.h...",
-     ".....kk.....",
-     "....h..h...."],
-    [".....ss.....",
-     ".....sh.....",
+     ".....ss.....",
      ".....hh.....",
-     "...hkkkkh...",
-     "hhhkkkkkkhhh",
+     "h...hkkh...h",
+     "hh.hkkkkh.hh",
+     "hkhkkkkkkhkh",
      "hkkkkkkkkkkh",
-     ".hh.hkkh.hh.",
-     ".....kk.....",
-     "....h..h...."],
+     ".hkkkkkkkkh.",
+     "h.hhkkkkhh.h",
+     ".h..hkkh..h.",
+     "....hkkh....",
+     "...hkkkkh...",
+     "...hkhhkh..."],
+    [".....ss.....",
+     ".....ss.....",
+     ".....hh.....",
+     "....hkkh....",
+     "...hkkkkh...",
+     "..hkkkkkkh..",
+     ".hkkkkkkkkh.",
+     "hkkhkkkkhkkh",
+     "hkh.hkkh.hkh",
+     "h.h.hkkh.h.h",
+     "....hkkh....",
+     "...hkkkkh...",
+     "...hkhhkh..."],
 ]
 VULT_EAT = [
-    ["...ss.......",
-     "..sss.......",
-     "..s.hh......",
-     "....hkkh....",
-     "...hkkkkh...",
-     "..hkkkkkkh..",
-     "..hkkhkkhkh.",
-     "..hkkkhhkkh.",
-     "...hkkkkkh..",
+    ["..hss.......",
+     ".hssss......",
+     "hhshss......",
+     "...ss.......",
+     "...hhhhh....",
+     "..hkkkkkhh..",
+     ".hkkkkkkkkh.",
+     ".hkkhkkkkkkh",
+     ".hkkkhhkkkkh",
+     ".hkkkkkhkkkh",
+     "..hkkkkkkkh.",
+     "...hkkkkkhhh",
      "....hhhhh...",
-     "....s..s....",
+     "....s...s...",
+     "....s...s...",
      "...ss..ss..."],
     ["............",
      "............",
      "............",
-     "....hhhh....",
-     "...hkkkkh...",
-     "..hkkkkkkh..",
-     ".hkkkhkkhkh.",
-     "shkkkkhhkkh.",
-     "ss.hkkkkkh..",
-     "s...hhhhh...",
-     "....s..s....",
+     "....hhhhh...",
+     "...hkkkkkhh.",
+     "..hkkkkkkkkh",
+     ".hkkhkkkkkkh",
+     "hhkkkhhkkkkh",
+     "sshkkkkhkkkh",
+     "hssh.kkkkkh.",
+     "hss.hkkkkhhh",
+     ".s..hhhhh...",
+     "............",
+     "....s...s...",
+     "....s...s...",
      "...ss..ss..."],
 ]
-# far away, high in the sky: small, wings up and down
-VULT_FAR = [
-    ["............",
-     "............",
-     "............",
-     "...h....h...",
+VULT_LAND = [
+    ["h..........h",
+     "hh........hh",
+     "hkh......hkh",
+     ".hkh.ss.hkh.",
+     ".hkkhsshkkh.",
+     "..hkkhhkkh..",
+     "..hkkkkkkh..",
+     "...hkkkkh...",
+     "...hkkkkh...",
      "....hkkh....",
-     ".....hh.....",
-     "............"],
-    ["............",
-     "............",
-     "............",
-     "............",
-     "...hhkkhh...",
-     ".....hh.....",
-     "............"],
+     "....hhhh....",
+     "....s..s....",
+     "...ss..ss..."],
 ]
 VULT_BITS = {".": 0, "s": 1, "k": 2, "h": 3}
-SHADOW = [
-    "..........####..........",
-    "###.....########.....###",
-    ".######################.",
-    "...##################...",
-    "......############......",
-    "........########........",
-    "..........####..........",
-]
+# the shadow: the outline of the first flying frame, its pixels doubled
+SHADOW = ["".join("##" if ch != "." else ".." for ch in r) for r in VULT_FLY[0]]
+# high up: the same outline, 2/3 the size, in the middle of the sprite
+SHADOW_SMALL = ["...." + "".join(SHADOW[(y * 2 + 1) * len(SHADOW) // 18][(x * 2 + 1) * 3 // 4]
+                                 for x in range(16)) + "...." for y in range(9)]
 
 
 def vulture_frames():
-    return [f + ["." * 12] * (21 - len(f)) for f in VULT_FLY + VULT_EAT + VULT_FAR]
+    """Flying 0, 1, eating 0, 1, landing: 21 rows each."""
+    return [f + ["." * 12] * (21 - len(f)) for f in VULT_FLY + VULT_EAT + VULT_LAND]
 
 
-def shadow_bytes():
-    rows = SHADOW + ["." * 24] * (21 - len(SHADOW))
+def shadow_bytes(shape=None):
+    rows = (shape or SHADOW) + ["." * 24] * (21 - len(shape or SHADOW))
     out = []
     for y, r in enumerate(rows):
         r = "".join(c if (x + y) % 2 == 0 else "." for x, c in enumerate(r))
@@ -843,9 +856,9 @@ def main():
     lines.append("NKIMFRAMES  = %d          ; body frames; the overlays follow" % nframes)
     lines.append("FR_CRAB     = %d          ; the crab's frames: walking 0, 1, carrying 0, 1"
                  % (2 * nframes))
-    lines.append("FR_VULT     = %d          ; the vulture: flying 0, 1, eating 0, 1, far 0, 1"
-                 % (2 * nframes + 4))
-    lines.append("FR_SHADOW   = %d          ; its shadow (hires)" % (2 * nframes + 10))
+    lines.append("FR_VULT     = %d          ; the vulture: flying 0, 1, eating 0, 1, landing;"
+                 " + 5: its shadow high up (hires)" % (2 * nframes + 4))
+    lines.append("FR_SHADOW   = %d          ; its shadow low down (hires)" % (2 * nframes + 10))
     lines.append("FR_MCRAB    = %d          ; the medium crab: walking 0, 1, eating 0, 1"
                  % (2 * nframes + 11))
     lines.append("FR_JAG      = %d          ; the jaguar: (left, right) x walking 0, 1,"
@@ -915,11 +928,16 @@ def main():
             lines.append(hexrow(bs[k:k + 16]))
     for i, rows in enumerate(vulture_frames()):
         bs = sprite_bytes(rows, False, VULT_BITS)
-        lines.append("        ; vulture %s %d" % (["flying", "eating", "far"][i // 2], i % 2))
+        lines.append("        ; vulture " + ["flying 0", "flying 1", "eating 0", "eating 1",
+                                             "landing"][i])
         for k in range(0, 64, 16):
             lines.append(hexrow(bs[k:k + 16]))
+    bs = shadow_bytes(SHADOW_SMALL)
+    lines.append("        ; the vulture's shadow high up (hires)")
+    for k in range(0, 64, 16):
+        lines.append(hexrow(bs[k:k + 16]))
     bs = shadow_bytes()
-    lines.append("        ; the vulture's shadow (hires)")
+    lines.append("        ; the vulture's shadow low down (hires)")
     for k in range(0, 64, 16):
         lines.append(hexrow(bs[k:k + 16]))
     for i, rows in enumerate(mcrab_frames()):

@@ -34,7 +34,8 @@ The steps, one line each (the order in which the game grew):
 20. The radar shows the nests in danger, no longer the enemies.
 21. An intro, the poster and two pages of instructions, and a disk.
 22. The yell's charge as a battery in the status line.
-23. The 5th night's beach four screens wide; turtles back harder to earn (this version).
+23. The 5th night's beach four screens wide; turtles back harder to earn.
+24. The vulture redrawn, its shadow by its height; harder to chase off (this version).
 
 On the real machine, or in VICE, the game comes on a disk:
 `make turtles-d64` writes `build/turtles.d64`, and `make turtles-d64-run`
@@ -76,7 +77,7 @@ to the jaguar, she is knocked down for 3 s.
 |---|---|---|
 | small crab | grabs an egg (0.6 s) and runs to the sea | shoo it before the water: the egg goes back |
 | medium crab (from night 2) | eats on the spot, an egg every 1.5 s | four shoos: it is big and hard |
-| vulture (from first light) | its shadow first, then it dives and eats, an egg every 1.2 s | one shoo while it dives; on the nest two, from behind |
+| vulture (from first light) | its shadow first, then it dives and eats: the first egg 0.5 s after it lands, then one every 1.2 s | three shoos: diving it pulls up, on the nest it hops off (from behind); chased off, it comes back once |
 | jaguar (one a night, from night 3) | digs the whole nest out in 4 s | two shoos, from a little way off |
 
 Each one warns before it comes: bubbles in the foam where a crab will come
@@ -220,7 +221,7 @@ after the variables.
 
 ### Sprites
 
-![The sprites enlarged: Kim facing four ways, shooing and knocked down; the crab, with an egg and tumbling; the medium crab and eating; the bubbles; the jaguar's eyes; the vulture flying, eating and far, and its shadow; 3 and 6 hatchlings; the jaguar walking and digging, two sprites wide.](images/turtles-sprites.svg)
+![The sprites enlarged: Kim facing four ways, shooing and knocked down; the crab, with an egg and tumbling; the medium crab and eating; the bubbles; the jaguar's eyes; the vulture flying, eating and landing, and its shadow; 3 and 6 hatchlings; the jaguar walking and digging, two sprites wide.](images/turtles-sprites.svg)
 
 The art is text in `tools/turtles_gfx.py` (`make turtles-gfx` writes
 `gfx.s`): 12 multicolour pixels wide (24 on the screen), 21 rows; left is
@@ -232,7 +233,7 @@ black (`$D026`).
 |---|---|
 | 0, 1 | Kim: her shoes (hires, on top) and her body |
 | 2, 3 | the crabs (or their bubbles); at dawn, hatchlings |
-| 4, 5 | the vulture and its shadow (hires, every other pixel: see-through; expanded when the bird is high); at dawn, hatchlings |
+| 4, 5 | the vulture and its shadow (hires, every other pixel: see-through; the bird's outline, 2/3 the size when it is high); at dawn, hatchlings |
 | 6, 7 | the jaguar, side by side, expanded in height, behind the jungle's leaves; its eyes; at dawn, hatchlings |
 
 ### Kim
@@ -283,10 +284,10 @@ egg gives it back.
 | Vulture | | Next |
 |---|---|---|
 | `V_SHADOW` | its shadow glides to the nest; at first light some only pass | `V_DIVE` |
-| `V_DIVE` | the bird comes down onto the nest | `V_EAT` |
-| `V_EAT` | an egg every 1.2 s; facing left, it pecks Kim in front of it | `V_HOP` (shooed once), `V_FLEE` |
-| `V_HOP` | up off the nest, a pause, back down | `V_EAT` |
-| `V_FLEE` | away, out of sight | the next, later |
+| `V_DIVE` | the bird comes down onto the nest, wings up the last 12 pixels; shooed, it pulls up 24 | `V_EAT` |
+| `V_EAT` | the first egg after 0.5 s, then one every 1.2 s; facing left, it pecks Kim in front of it | `V_HOP` (shooed), `V_FLEE` (the 3rd shoo) |
+| `V_HOP` | up off the nest, a pause, back down (0.8 s) | `V_EAT` |
+| `V_FLEE` | away, out of sight | the next; chased off, the same bird to the same nest 2 s later, once |
 
 | Jaguar | | Next |
 |---|---|---|
@@ -339,14 +340,16 @@ from first light).
 When the beach has no crab and two may come, two come at once, to two
 nests: Kim cannot be in both places.
 
-![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the small crabs, the medium crabs, the vultures and the jaguar: 89 % saved on night 1, 71 % on night 2, 66 % on night 3, 60 % on night 4, 48 % on night 5.](images/turtles-balance.svg)
+![The eggs laid in each of 5 nights, split into those saved at dawn and those lost to the small crabs, the medium crabs, the vultures and the jaguar: 89 % saved on night 1, 76 % on night 2, 68 % on night 3, 58 % on night 4, 54 % on night 5.](images/turtles-balance.svg)
 
 `make turtles-balance` measures it: a bot plays 8 games of 5 nights in an
 emulator and counts the eggs saved and lost, and to whom. The bot is not
 a player (it never misses a small crab, it sees the whole beach, it never
 yells, and it never runs out of turtles): its numbers compare two versions
 of the table. The 5th night, on a beach of four screens, is the hardest
-(48 % saved, 65 % on three screens); from there the game gets no harder.
+(54 % saved); from there the game gets no harder. The bot reacts at
+once: a vulture that lands near it rarely gets an egg, so the vultures'
+new rules (step 24) change its numbers little; for a player they do.
 
 **Turtles back.** Every 60 eggs saved give a turtle back (up to 5). The bot
 saves 21 to 25 eggs a night: a turtle every two or three nights, where at

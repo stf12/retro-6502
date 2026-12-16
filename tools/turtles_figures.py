@@ -143,7 +143,7 @@ def fig_sprites(out):
     y = 300
     x = 30
     vf = gfx.vulture_frames()
-    for rows, label in ((vf[0], "vulture flying"), (vf[2], "eating"), (vf[4], "far")):
+    for rows, label in ((vf[0], "vulture flying"), (vf[2], "eating"), (vf[4], "landing")):
         rows = trim(rows)
         cell(x, y, 72, len(rows) * 3, label)
         draw_sprite(svg, x, y, rows, VULT)
