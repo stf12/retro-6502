@@ -3,13 +3,13 @@
 # The rules live next to what they build:
 #   chiplab/chiplab.mk   Chiplab board: hello world, run/trace on the board
 #   c64/c64.mk           Commodore 64: hello world, VICE
-#   c64/word64/word64.mk  Word64, a word processor for the C64
 #   apple1/apple1.mk     Apple I: hello world, BASIC and programs in MAME
 #   apps/calc/calc.mk    the calculator, for Chiplab and C64
 #   apps/sidpiano/sidpiano.mk  the SID piano, C64 only
 #   apps/flappy/flappy.mk      Flappy, a game for the C64
 #   apps/turtles/turtles.mk    Defender of the Turtles, a game for the C64
-#   apps/turtles_intro/intro.mk  its intro (poster, instructions) and the disk
+#   apps/turtles/intro/intro.mk  its intro (poster, instructions) and the disk
+#   apps/word64/word64.mk      Word64, a word processor for the C64
 #   firmware/firmware.mk firmware for the ATmega32U4 MCU on Chiplab board
 #
 # Run make from this folder: all paths are relative to it.
@@ -19,13 +19,13 @@ PY := .venv/bin/python
 
 include chiplab/chiplab.mk
 include c64/c64.mk
-include c64/word64/word64.mk
 include apple1/apple1.mk
 include apps/calc/calc.mk
 include apps/sidpiano/sidpiano.mk
 include apps/flappy/flappy.mk
 include apps/turtles/turtles.mk
-include apps/turtles_intro/intro.mk
+include apps/turtles/intro/intro.mk
+include apps/word64/word64.mk
 include firmware/firmware.mk
 
 .DEFAULT_GOAL := all

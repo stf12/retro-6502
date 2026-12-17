@@ -31,7 +31,7 @@ build/flappy.sid: apps/flappy/flappy-sid.s apps/flappy/flappy-sid.cfg apps/flapp
 	ld65 -C apps/flappy/flappy-sid.cfg -o $@ build/flappy-sid.o
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
-# The demo with debug labels, for tools/flappy_profile.py
+# The demo with debug labels, for tools/flappy/flappy_profile.py
 build/flappy-demo-g.prg: $(FLAPPY_SRC)
 	@mkdir -p build
 	ca65 -t c64 -g -I apps/flappy -D AUTOPLAY -o build/flappy-demo-g.o $<
@@ -52,17 +52,17 @@ flappy-demo-run: build/flappy-demo.prg
 # The figures of docs/flappy.md (SVG), drawn from the data in flappy.s.
 # Only the Python standard library is needed.
 flappy-figures:
-	python3 tools/flappy_figures.py
+	python3 tools/flappy/flappy_figures.py
 
 # Measure the CPU time per frame and per routine; the summary goes to
 # docs/images/flappy-profile.json, which the performance figure reads.
 flappy-profile: build/flappy-demo-g.prg $(PY)
-	$(PY) tools/flappy_profile.py build/flappy-demo-g.prg build/flappy-demo-g.lbl \
+	$(PY) tools/flappy/flappy_profile.py build/flappy-demo-g.prg build/flappy-demo-g.lbl \
 		--json docs/images/flappy-profile.json
 
 # Memory used, part by part, from the debug file of the build; the summary
 # goes to docs/images/flappy-memory.json, which the memory figure reads.
 flappy-memory: build/flappy.prg
-	python3 tools/flappy_memory.py build/flappy.dbg --json docs/images/flappy-memory.json
+	python3 tools/flappy/flappy_memory.py build/flappy.dbg --json docs/images/flappy-memory.json
 
 .PHONY: flappy-figures flappy-profile flappy-memory

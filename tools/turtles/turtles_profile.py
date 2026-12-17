@@ -2,7 +2,7 @@
 """Measure where Defender of the Turtles' CPU time goes, frame by frame.
 
     make turtles-profile
-    .venv/bin/python tools/turtles_profile.py build/turtles.prg build/turtles.lbl \\
+    .venv/bin/python tools/turtles/turtles_profile.py build/turtles.prg build/turtles.lbl \\
         [--nights 3] [--json FILE] [--svg FILE]
 
 Runs the game in py65, a 6502 emulator: the program in 64 KB of memory,

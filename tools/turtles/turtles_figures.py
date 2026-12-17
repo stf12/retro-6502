@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Draw the figures of docs/turtles.md as SVG files.
 
-    python3 tools/turtles_figures.py [apps/turtles/turtles.s] [-o docs/images]
+    python3 tools/turtles/turtles_figures.py [apps/turtles/turtles.s] [-o docs/images]
     make turtles-figures
 
-The sprites come from the art in tools/turtles_gfx.py, the numbers (raster
+The sprites come from the art in tools/turtles/turtles_gfx.py, the numbers (raster
 lines, speeds, the pace of every night, the memory map) from turtles.s and
 build/turtles.map, so the pictures follow the game when it changes. The
-drawing helpers (Svg, colours) are Flappy's (tools/flappy_figures.py). Only
+drawing helpers (Svg, colours) are Flappy's (tools/flappy/flappy_figures.py). Only
 the Python standard library is needed.
 """
 
@@ -17,6 +17,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "flappy"))
 import turtles_gfx as gfx                                   # noqa: E402
 from flappy_figures import (Svg, hexrgb, ca65_value, TEXT, INK, ACCENT,   # noqa: E402
                             ACCENT_BG, GREEN, GREEN_BG, GREY_BG, RED)

@@ -2,7 +2,7 @@
 """Measure where Flappy's CPU time goes, routine by routine.
 
     make flappy-profile
-    .venv/bin/python tools/flappy_profile.py build/flappy-demo-g.prg \\
+    .venv/bin/python tools/flappy/flappy_profile.py build/flappy-demo-g.prg \\
         build/flappy-demo-g.lbl [--frames 6000] [--json FILE]
 
 Runs the demo build (it plays by itself) in py65, a 6502 emulator: the

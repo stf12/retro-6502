@@ -2,7 +2,7 @@
 """How much memory Flappy takes, part by part.
 
     make flappy-memory
-    python3 tools/flappy_memory.py build/flappy.dbg [--json FILE]
+    python3 tools/flappy/flappy_memory.py build/flappy.dbg [--json FILE]
 
 Reads the debug file written by ld65 (--dbgfile): for every byte of the
 program it knows the source file and line it came from. The bytes are

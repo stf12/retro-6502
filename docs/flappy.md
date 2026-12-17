@@ -83,7 +83,7 @@ attract mode in the museum. The joystick and the keyboard still work.
 
 ## How it works
 
-The figures in this section are drawn by `tools/flappy_figures.py` (`make flappy-figures`), which
+The figures in this section are drawn by `tools/flappy/flappy_figures.py` (`make flappy-figures`), which
 reads the characters, the sprite and the tuning constants straight from `flappy.s`: change the
 code, run it again, and the pictures follow.
 
@@ -610,7 +610,7 @@ question is: how many cycles does `frame` take, frame after frame?
 ![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,922 cycles on average, 76 % of a frame, almost all of it scrolling; a frame that rotates the skyline 6,353 (32 %); a fine scroll frame 1,076 (5 %). The worst frame measured: 16,262 (83 %), the first frame of a game. Over a whole game the CPU is busy 37 % of the time: scrolling 17.6 %, parallax 14.3 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 46 %, rotate_skyline 35 %, then move_clouds.](images/flappy-performance.svg)
 
 **How it is measured.** `make flappy-profile` builds the demo with debug labels and runs it in
-py65, a 6502 emulator in Python (`tools/flappy_profile.py`): the program in 64 KB of memory,
+py65, a 6502 emulator in Python (`tools/flappy/flappy_profile.py`): the program in 64 KB of memory,
 `frame` called once per frame as the interrupt would, and the cycles of every instruction (page
 crossings included) added to the routine it belongs to. The demo plays Normal and then Champion,
 6,000 frames each (two minutes of play, about 20 seconds to run). The summary goes to
@@ -674,7 +674,7 @@ How big is the game, and how much of the C64 does it take?
 **How it is measured.** `make flappy` asks ca65 and ld65 for a debug file
 (`build/flappy.dbg`, `-g` and `--dbgfile`; the program does not change by a byte): it tells, for
 every byte of the program, the source file and the line it comes from. `make flappy-memory` runs
-`tools/flappy_memory.py`, which adds the bytes up by part (code by source file, data by file and
+`tools/flappy/flappy_memory.py`, which adds the bytes up by part (code by source file, data by file and
 by label), prints the table and writes `docs/images/flappy-memory.json` for the figure. So the
 numbers follow the code, step after step.
 

@@ -4,7 +4,7 @@ A word processor for the C64, built step by step. Step 1 is the text engine: typ
 word wrap and scrolling. Step 2 is the disk: load and save, the directory. Step 3 is the menu
 bar. Step 4 is blocks (copy, cut, paste) and search (find, replace). Printing comes next.
 
-Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word64-run`
+Source: `apps/word64/word64.s`. Build with `make word64`, try it with `make word64-run`
 (VICE) or copy `build/word64.prg` to the real machine and `RUN` it.
 
 1. [How to use the program](#1-how-to-use-the-program)

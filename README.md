@@ -7,28 +7,41 @@ board, the **Commodore 64** and the **Apple I** (in MAME). Built on macOS
 ## Layout
 
 ```
-chiplab/     Chiplab board: hello.s, gfxtest.s, window.s, chiplab.cfg (memory map),
-             io.s, gfx.s, chiplab.mk
+chiplab/     Chiplab board: hello.s, chiplab.cfg (memory map), io.s, gfx.s, chiplab.mk,
+             and the GFX chip's demos: gfxtest.s, window.s, photo.s, bench.s
 c64/         Commodore 64:  hello.s, io.s, c64.mk
-  word64/  Word64, a word processor, C64 only: word64.s + word64.mk
 apple1/      Apple I:       hello.s, apple1.cfg, apple1.mk, programs/
 lib/         library interfaces shared by all machines: gfx.inc
-apps/        programs for more than one machine
-  calc/      16-bit calculator: portable code + calc.mk
-  sidpiano/  SID piano, C64 only: sidpiano.s + sidpiano.mk
+apps/        the applications, for one machine or more
+  calc/      16-bit calculator, Chiplab + C64: portable code + calc.mk
+  sidpiano/  SID piano, C64: sidpiano.s + sidpiano.mk
   flappy/    Flappy, a game for the C64: flappy.s + flappy.mk
   turtles/   Defender of the Turtles, a game for the C64: turtles.s + turtles.mk
-  turtles_intro/  its intro (poster, instructions) and the disk: intro.s + intro.mk
+    intro/   its intro (poster, instructions) and the disk: intro.s + intro.mk
+  word64/    Word64, a word processor for the C64: word64.s + word64.mk
 tools/       host tools in Python: running, emulating, converting, measuring
-             (see Tools below)
+  flappy/    ... the ones that serve only Flappy
+  turtles/   ... and only Defender of the Turtles (see Tools below)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
 
+Where things go:
+
+- **`apps/<name>/`**: an application, a program with a name and a life of
+  its own (it is used for what it does, it has its own document, it grows),
+  for one machine or more.
+- **the machine's folder** (`chiplab/`, `c64/`, `apple1/`): what makes the
+  machine work or tests it: start-up, memory map, basic I/O, hello world,
+  demos of its hardware.
+- **`tools/`**: host scripts; the ones that serve a single application go in
+  `tools/<name>/`.
+- **`docs/`**: all the documents, named after what they describe.
+
 Each machine folder holds its own `io.s`: the basic I/O (read a key,
-print a character, quit) that every program in `apps/` links with.
-A program in `apps/` contains only portable code, so moving it to another
-machine means writing that machine's `io.s`, nothing else.
+print a character, quit). A program that links with it and contains only
+portable code, like the calculator, moves to another machine by writing
+that machine's `io.s`, nothing else.
 
 ## Chiplab board: how it works (read this first)
 
@@ -312,7 +325,7 @@ a music player and sound effects on the SID, reading joystick and
 keyboard straight from the CIA, the levels, the performance measured
 cycle by cycle, and the memory byte by byte):
 [docs/flappy.md](docs/flappy.md). The figures are drawn from the data in
-`flappy.s` by `tools/flappy_figures.py` (`make flappy-figures`).
+`flappy.s` by `tools/flappy/flappy_figures.py` (`make flappy-figures`).
 
 ## Defender of the Turtles (C64 game)
 
@@ -334,15 +347,15 @@ a disk. The steps, one line each, are at the top of
 |---|---|---|
 | Tasks → *C64 · turtles: build* | `make turtles` | builds `build/turtles.prg` |
 | Tasks → *C64 · turtles: run in VICE* | `make turtles-run` | opens it in VICE |
-| | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
+| | `make turtles-gfx` | redraws `apps/turtles/gfx.s` from the art in `tools/turtles/turtles_gfx.py` |
 | Tasks → *C64 · turtles: measure the performance* | `make turtles-profile` | plays 5 nights in py65 and shows where the CPU time goes |
-| | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
+| | `make turtles-music` | writes `apps/turtles/songs.s` from `tools/turtles/turtles_music.py`, and WAV previews in `build/music` |
 | | `make turtles-balance` | a bot plays 8 games of 5 nights: eggs saved and lost, night by night (`docs/images/turtles-balance.svg`) |
 | | `make turtles-voice` | writes `apps/turtles/voice.s` (Kim's yell) from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (needs ffmpeg and numpy) |
 | | `make turtles-figures` | draws the figures of `docs/turtles.md` from the game's art and numbers |
 | Tasks → *C64 · turtles: disk in VICE* | `make turtles-d64-run` | builds `build/turtles.d64` (the intro, then the game) and opens it in VICE |
 | | `make turtles-intro` | builds `build/turtles_intro.prg`, the intro alone (it needs the disk to load the game) |
-| | `make turtles-poster` | redraws the poster, `apps/turtles_intro/art.s`, from `tools/turtles_poster.py` |
+| | `make turtles-poster` | redraws the poster, `apps/turtles/intro/art.s`, from `tools/turtles/turtles_poster.py` |
 
 Walk with a joystick in port 2 or with `W` `A` `S` `D` (hold a direction
 and Kim runs), shoo with fire or `space` (fire also starts a night and goes
@@ -489,9 +502,11 @@ top of the script; most of them have a make target.
 | `txt2lua.py` | a text file as a MAME Lua script that types it line by line |
 | **Commodore 64** | |
 | `d64.py` | writes a 1541 disk image (`.d64`) with PRG files |
+| **Flappy** (`tools/flappy/`) | |
 | `flappy_figures.py` | the figures of `docs/flappy.md` |
 | `flappy_profile.py` | where Flappy's CPU time goes, routine by routine |
 | `flappy_memory.py` | how much memory Flappy takes, part by part |
+| **Defender of the Turtles** (`tools/turtles/`) | |
 | `turtles_gfx.py` | Defender of the Turtles' characters and sprites, drawn as text |
 | `turtles_music.py` | its music and sound effects, written as text; WAV previews |
 | `turtles_voice.py` | Kim's yell, from a recording to 4-bit samples |

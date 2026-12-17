@@ -112,7 +112,7 @@ on the screen white), the yell's battery, the sky.
 
 ## How it works
 
-The figures are drawn by `tools/turtles_figures.py` (`make turtles-figures`)
+The figures are drawn by `tools/turtles/turtles_figures.py` (`make turtles-figures`)
 from the game's own art and numbers: change the code, run it again, the
 pictures follow.
 
@@ -223,7 +223,7 @@ after the variables.
 
 ![The sprites enlarged: Kim facing four ways, shooing and knocked down; the crab, with an egg and tumbling; the medium crab and eating; the bubbles; the jaguar's eyes; the vulture flying, eating and landing, and its shadow; 3 and 6 hatchlings; the jaguar walking and digging, two sprites wide.](images/turtles-sprites.svg)
 
-The art is text in `tools/turtles_gfx.py` (`make turtles-gfx` writes
+The art is text in `tools/turtles/turtles_gfx.py` (`make turtles-gfx` writes
 `gfx.s`): 12 multicolour pixels wide (24 on the screen), 21 rows; left is
 right mirrored. Every multicolour sprite has its own colour (Kim's shirt,
 the crab's shell, the jaguar's coat) and shares light red (`$D025`) and
@@ -369,7 +369,7 @@ over" are on the screen, Kim is hidden.
 
 Five songs (the night in A minor, a calypso from first light, and short
 ones for "get ready", the sunrise and game over), written as text in
-`tools/turtles_music.py`, on Flappy's player. When two enemies or more are
+`tools/turtles/turtles_music.py`, on Flappy's player. When two enemies or more are
 on the beach, drums take voice 3; while the jaguar is out, a dark bass
 takes voice 1; the end of dawn rushes. Ten sound effects take voice 3 for
 a few frames. All of it, and Kim's voice: [turtles-sound.md](turtles-sound.md).
@@ -404,14 +404,14 @@ While Kim yells, the NMIs of her voice take about 8,900 cycles a frame
 
 ### The intro and the disk
 
-The intro is a program of its own, `apps/turtles_intro/intro.s`, the first
+The intro is a program of its own, `apps/turtles/intro/intro.s`, the first
 on the disk (`DEFENDER`, then `TURTLES`). It shows the poster until space
 or fire, then two pages: the story and the enemies, each with its sprite
 walking beside it; then the controls, Kim's yell, the night and the
 points. The night's song plays all along (the game's `sound.s` and
 `songs.s`). At the last space it loads the game and runs it.
 
-**The poster** is drawn by `tools/turtles_poster.py` with simple shapes
+**The poster** is drawn by `tools/turtles/turtles_poster.py` with simple shapes
 (polygons, ellipses, thick lines) on a 320 × 200 picture, four times finer;
 each wide pixel of the multicolour bitmap (160 × 200) takes the colour
 most of its points have. Shading is dithering: two colours mixed by a 4 × 4
@@ -448,14 +448,14 @@ shows its directory.
 |---|---|
 | `make turtles` | builds `build/turtles.prg` |
 | `make turtles-run` | opens it in VICE |
-| `make turtles-gfx` | `apps/turtles/gfx.s` from the art in `tools/turtles_gfx.py` |
-| `make turtles-music` | `apps/turtles/songs.s` from `tools/turtles_music.py`, and WAV previews in `build/music` |
+| `make turtles-gfx` | `apps/turtles/gfx.s` from the art in `tools/turtles/turtles_gfx.py` |
+| `make turtles-music` | `apps/turtles/songs.s` from `tools/turtles/turtles_music.py`, and WAV previews in `build/music` |
 | `make turtles-voice` | `apps/turtles/voice.s` from `apps/turtles/kim_voice.m4a`, and `build/voice.wav` (ffmpeg, numpy) |
 | `make turtles-profile` | the cycle budget: `docs/images/turtles-profile.svg` |
 | `make turtles-balance` | the bot plays: `docs/images/turtles-balance.svg` |
 | `make turtles-figures` | the figures of this document |
 | `make turtles-intro` | builds `build/turtles_intro.prg`, the intro |
-| `make turtles-poster` | `apps/turtles_intro/art.s` from `tools/turtles_poster.py`, and `docs/images/turtles-poster.png` |
+| `make turtles-poster` | `apps/turtles/intro/art.s` from `tools/turtles/turtles_poster.py`, and `docs/images/turtles-poster.png` |
 | `make turtles-d64` | `build/turtles.d64`: the intro, then the game (`tools/d64.py`) |
 | `make turtles-d64-run` | opens the disk in VICE: the intro, then the game |
 

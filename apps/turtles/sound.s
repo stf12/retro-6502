@@ -1,6 +1,6 @@
 ; ---------------------------------------------------------------------------
 ; sound.s - Defender of the Turtles' music player and sound effects,
-; included by turtles.s and by the intro (apps/turtles_intro/intro.s)
+; included by turtles.s and by the intro (apps/turtles/intro/intro.s)
 ;
 ; Flappy's player (apps/flappy/sound.s), with the turtles' effects and other
 ; zero page pointers. It reads the format of the SID piano's tracker (cells
@@ -12,7 +12,7 @@
 ; while it plays (the music's voice 3 notes are skipped meanwhile), so the
 ; melody and the bass never stop for an effect.
 ;
-; Layers (songs.s, from tools/turtles_music.py): while the game sets
+; Layers (songs.s, from tools/turtles/turtles_music.py): while the game sets
 ; mus_want_tense, voice 3 plays layer_tense_night or layer_tense_day (by
 ; cur_song) instead of the pattern's cells; while it sets mus_want_jag,
 ; voice 1 plays layer_jag_bass. A change waits for the next pattern
@@ -400,7 +400,7 @@ freq_tab:
 
 ; Sound effects: attack/decay, sustain/release, pulse width, then frames of
 ; (control register, frequency high byte), then 0. Generated with the songs
-; by tools/turtles_music.py: see songs.s.
+; by tools/turtles/turtles_music.py: see songs.s.
         .include "songs.s"
 
         .segment "BSS"

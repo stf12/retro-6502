@@ -2,10 +2,10 @@
 """Play Defender of the Turtles many times with a bot, and count the eggs.
 
     make turtles-balance
-    .venv/bin/python tools/turtles_balance.py build/turtles.prg build/turtles.lbl \\
+    .venv/bin/python tools/turtles/turtles_balance.py build/turtles.prg build/turtles.lbl \\
         [--games 4] [--nights 5] [--json FILE] [--svg FILE]
 
-The game runs in py65, as in tools/turtles_profile.py (its Machine), but
+The game runs in py65, as in tools/turtles/turtles_profile.py (its Machine), but
 without measuring cycles. A bot plays it, a little better than the
 profiler's autopilot: it goes for the nearest enemy, shoos the jaguar from
 a little way off (closer, it would be knocked down), and comes to an

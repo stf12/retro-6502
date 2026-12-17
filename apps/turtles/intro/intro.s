@@ -2,7 +2,7 @@
 ; intro.s - Defender of the Turtles: the intro (Commodore 64, PAL)
 ;
 ; The first program on the disk. It shows the poster (a multicolour bitmap,
-; tools/turtles_poster.py) until space or fire, then two pages of
+; tools/turtles/turtles_poster.py) until space or fire, then two pages of
 ; instructions, with the game's sprites walking beside the enemies; the
 ; night's song plays all along. At the last page's space it loads TURTLES
 ; from the same drive over itself and runs it, as RUN would.

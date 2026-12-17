@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draw the figures of docs/flappy.md as SVG files.
 
-    python3 tools/flappy_figures.py [apps/flappy/flappy.s] [-o docs/images]
+    python3 tools/flappy/flappy_figures.py [apps/flappy/flappy.s] [-o docs/images]
     make flappy-figures
 
 Everything that comes from the game (the characters, the bird, the tuning
@@ -15,7 +15,7 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # tools/
 from gfx_chip import PALETTE  # noqa: E402  (the C64 "Colodore" palette)
 
 # --- reading flappy.s ----------------------------------------------------------
@@ -1534,7 +1534,7 @@ PERF_NAME = {"irq": "interrupt", "scroll": "scrolling", "parallax": "parallax",
 
 
 def fig_performance(profile, out):
-    """Where the CPU time goes, from tools/flappy_profile.py's summary."""
+    """Where the CPU time goes, from tools/flappy/flappy_profile.py's summary."""
     p = profile["champion"]
     budget = p["frame_cycles"]
     svg = Svg(680, 610, "Where the 6502's time goes")
@@ -2043,7 +2043,7 @@ def fig_logo(names, logo, out):
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
-    root = os.path.dirname(here)
+    root = os.path.dirname(os.path.dirname(here))       # tools/flappy -> the repository
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("source", nargs="?", default=os.path.join(root, "apps/flappy/flappy.s"))
     ap.add_argument("-o", "--out", default=os.path.join(root, "docs/images"))
