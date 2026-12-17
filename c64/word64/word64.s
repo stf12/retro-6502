@@ -6,6 +6,7 @@
 ; Step 2: the disk. Load and save SEQ files, the directory, a new text.
 ; Step 3: the menu bar. A tap on the C= key opens it; C= + a letter is a
 ; shortcut, like the Command key of a Mac.
+; Step 4: blocks (mark, copy, cut, paste) and search (find, replace).
 ;
 ; Keys
 ;   letters, digits, signs   insert at the cursor (SHIFT: capitals)
@@ -22,14 +23,23 @@
 ;   C= + D                   the directory of the disk
 ;   C= + N                   a new, empty text
 ;   C= + Q                   quit (asks first if the text is not saved)
+;   C= + B                   mark a block: its other end is the cursor
+;   C= + C / X / V           copy / cut the block, paste
+;   C= + A                   select all
+;   C= + F / G               find, find the next one
+;   C= + R                   replace
 ;   (f3 - f6 are free, kept for later)
-;   C= (a tap), run/stop     the menu bar
+;   C= (a tap), run/stop     the menu bar (run/stop with a block: unmark it)
 ;
 ; The menu bar
 ;   It takes the place of the status line; a menu opens below it, over the
 ;   text. Left / right: another menu; up / down: an item; return: do it;
 ;   C= or run/stop: close. Every item is a key: choosing it is the same as
 ;   pressing that key (menu_key).
+;
+;   The clipboard is the RAM under the KERNAL, $E000 up (CLIP_MAX bytes):
+;   writes go there even with the KERNAL ROM on; to read it the program
+;   switches the ROM off for a moment ($01 = $35), interrupts off.
 ;
 ;   A tap on C= is seen in $028D, where the KERNAL keeps SHIFT / C= / CTRL:
 ;   C= pressed and released with no key in between (cbm_tap). With a key it
@@ -46,7 +56,7 @@
 ;   Typing writes at gs and moves it up; del moves gs down; inst moves ge up.
 ;   Moving the cursor moves characters across the gap. So an edit never
 ;   shifts the rest of the text, whatever its length. BASIC's ROM is switched
-;   off ($01 = $36) to read the RAM under it: about 45 KB of text.
+;   off ($01 = $36) to read the RAM under it: about 43 KB of text.
 ;   Characters are stored in PETSCII, as GETIN returns them; return is $0D.
 ;
 ; The screen
@@ -152,6 +162,18 @@ CB_O    = $B9                   ; C= + O
 CB_S    = $AE                   ; C= + S
 CB_D    = $AC                   ; C= + D
 CB_Q    = $AB                   ; C= + Q
+CB_B    = $BF                   ; C= + B
+CB_C    = $BC                   ; C= + C
+CB_X    = $BD                   ; C= + X
+CB_V    = $BE                   ; C= + V
+CB_A    = $B0                   ; C= + A
+CB_F    = $BB                   ; C= + F
+CB_G    = $A5                   ; C= + G
+CB_R    = $B2                   ; C= + R
+
+CLIP     = $E000                ; the clipboard: RAM under the KERNAL
+CLIP_MAX = 8000                 ; (below the vectors at $FFFA)
+EDIT_MAX = 30                   ; a line typed on the status line
 K_STOP  = $03
 NONE    = $FF               ; "no row / no column / no line" ($FFFF for a position)
 
@@ -190,6 +212,10 @@ start:
         sta VIC_BACKGROUND
 
         jsr clear_bss
+        lda #<nmi_rti           ; RESTORE while the KERNAL ROM is off (paste):
+        sta $FFFA               ; the NMI vector in the RAM under it
+        lda #>nmi_rti
+        sta $FFFB
         jsr make_petscr
         jsr init_colors
 
@@ -301,14 +327,17 @@ do_key:
 key_codes:
         .byte CR, $8D, K_DEL, K_INST, K_LEFT, K_RIGHT, K_UP, K_DOWN
         .byte K_HOME, K_CLR, K_F1, K_F7, K_F2, K_F8, K_STOP
-        .byte CB_O, CB_S, CB_D, CB_N, CB_Q, 0
+        .byte CB_O, CB_S, CB_D, CB_N, CB_Q
+        .byte CB_B, CB_C, CB_X, CB_V, CB_A, CB_F, CB_G, CB_R, 0
         ; (address - 1: rts adds the 1)
 key_lo: .lobytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
-        .lobytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_menu-1
+        .lobytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_stop-1
         .lobytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1, cmd_quit-1
+        .lobytes cmd_mark-1, cmd_copy-1, cmd_cut-1, cmd_paste-1, cmd_selall-1, cmd_find-1, cmd_next-1, cmd_replace-1
 key_hi: .hibytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
-        .hibytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_menu-1
+        .hibytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_stop-1
         .hibytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1, cmd_quit-1
+        .hibytes cmd_mark-1, cmd_copy-1, cmd_cut-1, cmd_paste-1, cmd_selall-1, cmd_find-1, cmd_next-1, cmd_replace-1
 
 cmd_return:
         lda #CR
@@ -316,6 +345,8 @@ cmd_insert:
         jsr insert_char
         bcs full
 edited:
+        lda #0                  ; an edit ends the block
+        sta mark_on
         lda #1
         sta dirty
         sta modified
@@ -903,11 +934,14 @@ log_of_rp:
 
 ; phys_of_top -> rp: the physical position of top_off
 phys_of_top:
-        clc                     ; top_off + BUFBEG
         lda top_off
+        ldx top_off+1
+; log2phys: A/X (a logical position) -> rp (physical)
+log2phys:
+        clc                     ; + BUFBEG
         adc #<BUFBEG
         sta rp
-        lda top_off+1
+        txa
         adc #>BUFBEG
         sta rp+1
         lda rp                  ; before the gap: that is it
@@ -1224,7 +1258,26 @@ cursor_log:
 ; layout: draw the 24 text rows from top_off, fill row_*, next_*, and find the
 ; cursor: crow / ccol (crow = NONE if it is not on the screen).
 layout:
-        jsr phys_of_top
+        lda #0                  ; the block, as physical positions
+        sta blk_act
+        jsr block_range
+        bcs @noblk
+        lda blk_lo_l
+        ldx blk_lo_l+1
+        jsr log2phys
+        lda rp
+        sta blk_lo
+        lda rp+1
+        sta blk_lo+1
+        lda blk_hi_l
+        ldx blk_hi_l+1
+        jsr log2phys
+        lda rp
+        sta blk_hi
+        lda rp+1
+        sta blk_hi+1
+        inc blk_act
+@noblk: jsr phys_of_top
         lda #<(SCREEN+COLS)
         sta dst
         lda #>(SCREEN+COLS)
@@ -1265,6 +1318,23 @@ layout:
         bcs @blank
         ldx linebuf,y
         lda petscr,x
+        ldx blk_act
+        beq @put
+        sta tmpc                ; in the block (blk_lo <= pos < blk_hi)?
+        lda poslo,y             ; then reversed
+        cmp blk_lo
+        lda poshi,y
+        sbc blk_lo+1
+        bcc @out
+        lda poslo,y
+        cmp blk_hi
+        lda poshi,y
+        sbc blk_hi+1
+        bcs @out
+        lda tmpc
+        ora #$80
+        jmp @put
+@out:   lda tmpc
         jmp @put
 @blank: lda #' '
 @put:   sta (dst),y
@@ -1409,7 +1479,7 @@ STATUS_COL  = 27
 STATUS_FREE = 35
 
 ; status: name (or Word64), * if not saved, line, column, free bytes
-;   " letter-to-anna  * L12    C5  Free 45429"
+;   " letter-to-anna  * L12    C5  Free 43421"
 status:
         ldx #COLS-1             ; a reversed blank bar
         lda #' ' | $80
@@ -1720,18 +1790,21 @@ scr_hi:
         .endrep
 
 ; The menus. Each item is a key: what it does is what that key does.
-MENUS  = 2
+MENUS  = 4
 ITEM_W = 18                     ; characters of an item, without the margins
-bar_text:  scrcode " File  Go                               "
-title_col:  .byte 0, 6          ; where each title starts (with its spaces)
-title_len:  .byte 6, 4
-menu_first: .byte 0, 5          ; its first item
-menu_items: .byte 5, 4          ; how many
+bar_text:  scrcode " File  Edit  Search  Go                 "
+title_col:  .byte 0, 6, 12, 20  ; where each title starts (with its spaces)
+title_len:  .byte 6, 6, 8, 4
+menu_first: .byte 0, 5, 10, 13  ; its first item
+menu_items: .byte 5, 5, 3, 4    ; how many
 
-.define ITEMS it_new, it_open, it_save, it_dir, it_quit, it_top, it_end, it_pgup, it_pgdn
+.define ITEMS it_new, it_open, it_save, it_dir, it_quit, it_mark, it_copy, it_cut, it_paste, it_all, it_find, it_next, it_repl, it_top, it_end, it_pgup, it_pgdn
 item_lo:    .lobytes ITEMS
 item_hi:    .hibytes ITEMS
-item_key:   .byte CB_N, CB_O, CB_S, CB_D, CB_Q, K_F2, K_F8, K_F1, K_F7
+item_key:   .byte CB_N, CB_O, CB_S, CB_D, CB_Q
+            .byte CB_B, CB_C, CB_X, CB_V, CB_A
+            .byte CB_F, CB_G, CB_R
+            .byte K_F2, K_F8, K_F1, K_F7
 it_new:     scrcode "New          C=N "
             scrcode " "
 it_open:    scrcode "Open...      C=O "
@@ -1742,6 +1815,22 @@ it_dir:     scrcode "Directory    C=D "
             scrcode " "
 it_quit:    scrcode "Quit         C=Q "
             scrcode " "
+it_mark:    scrcode "Mark block   C=B "
+            scrcode " "
+it_copy:    scrcode "Copy         C=C "
+            scrcode " "
+it_cut:     scrcode "Cut          C=X "
+            scrcode " "
+it_paste:   scrcode "Paste        C=V "
+            scrcode " "
+it_all:     scrcode "Select all   C=A "
+            scrcode " "
+it_find:    scrcode "Find...      C=F "
+            scrcode " "
+it_next:    scrcode "Find next    C=G "
+            scrcode " "
+it_repl:    scrcode "Replace...   C=R "
+            scrcode " "
 it_top:     scrcode "Start of text  F2"
             scrcode " "
 it_end:     scrcode "End of text    F8"
@@ -1750,6 +1839,611 @@ it_pgup:    scrcode "Page up        F1"
             scrcode " "
 it_pgdn:    scrcode "Page down      F7"
             scrcode " "
+
+; --- blocks ---------------------------------------------------------------------------------
+; The block runs from the mark (mark_off, a logical position) to the cursor,
+; whichever comes first. Moves keep it; an edit ends it.
+
+; block_range: blk_lo_l / blk_hi_l = the block, logical. C = 1: no block.
+block_range:
+        lda mark_on
+        beq @none
+        jsr cursor_log
+        sta tmp2
+        stx tmp2+1
+        cmp mark_off            ; cursor < mark?
+        txa
+        sbc mark_off+1
+        bcc @cur_first
+        lda mark_off            ; mark .. cursor
+        sta blk_lo_l
+        lda mark_off+1
+        sta blk_lo_l+1
+        lda tmp2
+        sta blk_hi_l
+        lda tmp2+1
+        sta blk_hi_l+1
+        jmp @size
+@cur_first:
+        lda tmp2                ; cursor .. mark
+        sta blk_lo_l
+        lda tmp2+1
+        sta blk_lo_l+1
+        lda mark_off
+        sta blk_hi_l
+        lda mark_off+1
+        sta blk_hi_l+1
+@size:  sec                     ; blk_size = hi - lo; 0 is no block
+        lda blk_hi_l
+        sbc blk_lo_l
+        sta blk_size
+        lda blk_hi_l+1
+        sbc blk_lo_l+1
+        sta blk_size+1
+        ora blk_size
+        beq @none
+        clc
+        rts
+@none:  sec
+        rts
+
+; C= + B: a new mark at the cursor (run/stop or an edit: no block)
+cmd_mark:
+        lda #1
+        sta dirty
+        sta mark_on
+        jsr cursor_log
+        sta mark_off
+        stx mark_off+1
+        lda #<m_mark
+        ldy #>m_mark
+        jmp message
+
+; run/stop: no block, or the menu
+cmd_stop:
+        lda mark_on
+        beq @menu
+        lda #0
+        sta mark_on
+        lda #1
+        sta dirty
+        rts
+@menu:  jmp cmd_menu
+
+; C= + A: the whole text
+cmd_selall:
+        lda #1
+        sta mark_on
+        lda #0
+        sta mark_off
+        sta mark_off+1
+        jmp cmd_bottom
+
+; clip_block: the block into the clipboard. C = 1 (and a message) if there
+; is no block or it is too big. Counts its returns in cr_cnt.
+clip_block:
+        jsr block_range
+        bcc @1
+        lda #<m_noblock
+        ldy #>m_noblock
+        jsr message
+        sec
+        rts
+@1:     lda blk_size            ; size <= CLIP_MAX?
+        cmp #<(CLIP_MAX+1)
+        lda blk_size+1
+        sbc #>(CLIP_MAX+1)
+        bcc @2
+        lda #<m_big
+        ldy #>m_big
+        jsr message
+        sec
+        rts
+@2:     lda blk_lo_l
+        ldx blk_lo_l+1
+        jsr log2phys            ; rp: the first character
+        lda #<CLIP
+        sta dst
+        lda #>CLIP
+        sta dst+1
+        lda blk_size
+        sta count16
+        lda blk_size+1
+        sta count16+1
+        lda #0
+        sta cr_cnt
+        sta cr_cnt+1
+@copy:  ldy #0
+        lda (rp),y
+        sta (dst),y             ; (a write goes to the RAM under the ROM)
+        cmp #CR
+        bne @3
+        inc cr_cnt
+        bne @3
+        inc cr_cnt+1
+@3:     jsr advance             ; over the gap
+        inc dst
+        bne @4
+        inc dst+1
+@4:     lda count16
+        bne @5
+        dec count16+1
+@5:     dec count16
+        lda count16
+        ora count16+1
+        bne @copy
+        lda blk_size
+        sta clip_len
+        lda blk_size+1
+        sta clip_len+1
+        clc
+        rts
+
+; C= + C: copy
+cmd_copy:
+        jsr clip_block
+        bcs @out
+        lda #<m_copied
+        ldy #>m_copied
+        jsr msg_bytes
+@out:   rts
+
+; C= + X: cut. Copy, then delete: the cursor to the end of the block, and
+; the block goes into the gap.
+cmd_cut:
+        jsr clip_block
+        bcs @out
+        lda blk_hi_l
+        sta tp
+        lda blk_hi_l+1
+        sta tp+1
+        jsr move_gap_to
+        sec                     ; gs -= size
+        lda gs
+        sbc blk_size
+        sta gs
+        lda gs+1
+        sbc blk_size+1
+        sta gs+1
+        sec                     ; para -= the returns it held
+        lda para
+        sbc cr_cnt
+        sta para
+        lda para+1
+        sbc cr_cnt+1
+        sta para+1
+        jsr edited
+        lda #<m_cut
+        ldy #>m_cut
+        jsr msg_bytes
+@out:   rts
+
+; C= + V: paste at the cursor
+cmd_paste:
+        lda clip_len
+        ora clip_len+1
+        bne @1
+        lda #<m_noclip
+        ldy #>m_noclip
+        jmp message
+@1:     sec                     ; room: clip_len <= ge - gs
+        lda ge
+        sbc gs
+        tax
+        lda ge+1
+        sbc gs+1
+        cpx clip_len
+        sbc clip_len+1
+        bcs @2
+        lda #<m_noroom
+        ldy #>m_noroom
+        jmp message
+@2:     lda #<CLIP
+        sta rp
+        lda #>CLIP
+        sta rp+1
+        lda clip_len
+        sta count16
+        lda clip_len+1
+        sta count16+1
+        sei                     ; the KERNAL ROM off: read the RAM under it
+        lda #$35
+        sta CPU_PORT
+        ldy #0
+@copy:  lda (rp),y
+        sta (gs),y
+        cmp #CR
+        bne @3
+        inc para
+        bne @3
+        inc para+1
+@3:     inc gs
+        bne @4
+        inc gs+1
+@4:     inc rp
+        bne @5
+        inc rp+1
+@5:     lda count16
+        bne @6
+        dec count16+1
+@6:     dec count16
+        lda count16
+        ora count16+1
+        bne @copy
+        lda #$36                ; the ROM back on
+        sta CPU_PORT
+        cli
+        jmp edited
+
+nmi_rti:
+        rti
+
+; msg_bytes: the string at A/Y, the block size, " bytes"
+msg_bytes:
+        pha
+        tya
+        pha
+        jsr msg_clear
+        pla
+        tay
+        pla
+        jsr msg_str
+        lda blk_size
+        sta num
+        lda blk_size+1
+        sta num+1
+        jsr msg_num
+        lda #<m_bytes
+        ldy #>m_bytes
+        jsr msg_str
+        jmp keep_msg
+
+; --- search ---------------------------------------------------------------------------------
+; Upper and lower case are the same: the letters with SHIFT ($C1-$DA) are
+; compared as the ones without ($41-$5A).
+
+; fold: A -> A without SHIFT on letters
+fold:
+        cmp #$C1
+        bcc @1
+        cmp #$DB
+        bcs @1
+        and #$7F
+@1:     rts
+
+; C= + F: find, from the cursor
+cmd_find:
+        jsr ask_find
+        bcs @out
+        jsr cursor_log
+        jmp find_go
+@out:   rts
+
+; C= + G: find the next one, after the cursor
+cmd_next:
+        lda find_len
+        beq cmd_find
+        jsr cursor_log
+        clc
+        adc #1
+        bcc find_go
+        inx
+; find_go: search from A/X (wrapping to the start), select what is found
+find_go:
+        sta s_from
+        stx s_from+1
+        lda #1
+        sta s_wrap
+        jsr search
+        bcs @no
+        jsr select_found
+        lda s_wrapped
+        beq @out
+        lda #<m_fromtop
+        ldy #>m_fromtop
+        jmp message
+@out:   rts
+@no:    jsr msg_clear
+        lda #<m_notfound
+        ldy #>m_notfound
+        jsr msg_str
+        lda #<find_buf
+        ldy #>find_buf
+        ldx find_len
+        jsr msg_pet
+        jmp keep_msg
+
+; ask_find: "Find: " on the status line, starting from the last search.
+; C = 1: cancelled.
+ask_find:
+        lda #<m_find
+        ldy #>m_find
+ask_find_prompt:
+        pha
+        tya
+        pha
+        ldx find_len
+        stx elen
+        dex
+        bmi @2
+@1:     lda find_buf,x
+        sta ename,x
+        dex
+        bpl @1
+@2:     lda #EDIT_MAX
+        sta ask_max
+        lda #0
+        sta ask_kind
+        sta ask_empty
+        pla
+        tay
+        pla
+        jsr ask_line
+        bcs @out
+        ldx elen                ; keep it, and its folded copy
+        stx find_len
+        dex
+@3:     lda ename,x
+        sta find_buf,x
+        jsr fold
+        sta find_fold,x
+        dex
+        bpl @3
+        clc
+@out:   rts
+
+; select_found: the cursor on what was found, the block over it
+select_found:
+        lda found
+        sta tp
+        lda found+1
+        sta tp+1
+        jsr move_gap_to
+        clc
+        lda found
+        adc find_len
+        sta mark_off
+        lda found+1
+        adc #0
+        sta mark_off+1
+        lda #1
+        sta mark_on
+        sta dirty
+        rts
+
+; search: find_fold from logical position s_from up to the end, then (if
+; s_wrap) from the start. C = 0: found at logical position found.
+search:
+        lda #0
+        sta s_wrapped
+        jsr text_length         ; the last place a match can start:
+        sec                     ; s_last = length - find_len
+        sbc find_len
+        sta s_last
+        txa
+        sbc #0
+        sta s_last+1
+        bcc @fail               ; the text is shorter than what we look for
+        lda s_from
+        ldx s_from+1
+        jsr scan
+        bcc @out
+        lda s_wrap              ; again, from the start
+        beq @fail
+        lda s_from
+        ora s_from+1
+        beq @fail
+        inc s_wrapped
+        lda #0
+        tax
+        jsr scan
+@out:   rts
+@fail:  sec
+        rts
+
+; scan: from logical position A/X to s_last. C = 0: found.
+scan:
+        sta found
+        stx found+1
+        jsr log2phys            ; rp walks the text
+        lda find_fold
+        sta tmpc
+@next:  lda s_last              ; past the last place?
+        cmp found
+        lda s_last+1
+        sbc found+1
+        bcc @fail
+        ldy #0                  ; the first character first: fast
+        lda (rp),y
+        jsr fold
+        cmp tmpc
+        bne @skip
+        lda rp                  ; then the others, with qp
+        sta qp
+        lda rp+1
+        sta qp+1
+        ldx #0
+@cmp:   inx
+        cpx find_len
+        beq @found
+        jsr advance_q
+        ldy #0
+        lda (qp),y
+        jsr fold
+        cmp find_fold,x
+        beq @cmp
+@skip:  jsr advance
+        inc found
+        bne @next
+        inc found+1
+        jmp @next
+@found: clc
+        rts
+@fail:  sec
+        rts
+
+; advance_q: as advance, for qp
+advance_q:
+        inc qp
+        bne @1
+        inc qp+1
+@1:     lda qp
+        cmp gs
+        bne @2
+        lda qp+1
+        cmp gs+1
+        bne @2
+        lda ge
+        sta qp
+        lda ge+1
+        sta qp+1
+@2:     rts
+
+; C= + R: replace, from the cursor to the end of the text, asking each time
+; (Y, N, A for all the others, run/stop to stop)
+cmd_replace:
+        lda #<m_replace
+        ldy #>m_replace
+        jsr ask_find_prompt
+        bcc @with
+        rts
+@with:  ldx repl_len            ; then what goes in its place (may be empty)
+        stx elen
+        dex
+        bmi @2
+@1:     lda repl_buf,x
+        sta ename,x
+        dex
+        bpl @1
+@2:     lda #1
+        sta ask_empty
+        lda #<m_with
+        ldy #>m_with
+        jsr ask_line
+        bcc @keep
+        rts
+@keep:  ldx elen
+        stx repl_len
+        dex
+        bmi @4
+@3:     lda ename,x
+        sta repl_buf,x
+        dex
+        bpl @3
+@4:     lda #0
+        sta rcount
+        sta rcount+1
+        sta r_all
+        sta s_wrap
+        jsr cursor_log
+        sta s_from
+        stx s_from+1
+@loop:  jsr search
+        bcc @hit
+        jmp @done
+@hit:   jsr select_found
+        lda r_all
+        bne @do
+        jsr refresh             ; show it, and ask
+        lda #<m_rq
+        ldy #>m_rq
+        jsr message
+@ask:   jsr wait_key
+        cmp #$59                ; y
+        beq @do
+        cmp #$D9
+        beq @do
+        cmp #$41                ; a
+        beq @all
+        cmp #$C1
+        beq @all
+        cmp #K_STOP
+        bne @n
+        jmp @done
+@n:     cmp #$4E                ; n
+        beq @skip
+        cmp #$CE
+        bne @ask
+@skip:  clc                     ; not this one: from the next character
+        lda found
+        adc #1
+        sta s_from
+        lda found+1
+        adc #0
+        sta s_from+1
+        jmp @loop
+@all:   lda #1
+        sta r_all
+@do:    sec                     ; room for the new text?
+        lda ge
+        sbc gs
+        sta tmp2
+        lda ge+1
+        sbc gs+1
+        sta tmp2+1
+        clc
+        lda tmp2
+        adc find_len
+        sta tmp2
+        bcc @5
+        inc tmp2+1
+@5:     lda tmp2+1
+        bne @room
+        lda tmp2
+        cmp repl_len
+        bcs @room
+        lda #<m_noroom
+        ldy #>m_noroom
+        jsr message
+        jmp @end
+@room:  clc                     ; the found text goes into the gap...
+        lda ge
+        adc find_len
+        sta ge
+        bcc @6
+        inc ge+1
+@6:     lda #0                  ; ... the new one is typed in
+        sta tmpc
+@ins:   ldx tmpc
+        cpx repl_len
+        beq @inserted
+        lda repl_buf,x
+        jsr insert_char         ; (it changes X)
+        inc tmpc
+        bne @ins
+@inserted:
+        inc rcount
+        bne @7
+        inc rcount+1
+@7:     clc                     ; on, after the new text
+        lda found
+        adc repl_len
+        sta s_from
+        lda found+1
+        adc #0
+        sta s_from+1
+        jmp @loop
+@done:  jsr msg_clear
+        lda #<m_replaced
+        ldy #>m_replaced
+        jsr msg_str
+        lda rcount
+        sta num
+        lda rcount+1
+        sta num+1
+        jsr msg_num
+        jsr keep_msg
+@end:   lda #0
+        sta mark_on
+        lda rcount
+        ora rcount+1
+        beq @out
+        lda #1
+        sta modified
+        sta fixtop
+@out:   lda #1
+        sta dirty
+        rts
 
 ; --- messages on the status line ----------------------------------------------------------
 
@@ -1868,11 +2562,25 @@ ask_name:
         ldx name_len            ; start from the current name
         stx elen
         dex
-        bmi @draw
+        bmi @go
 @cp:    lda name,x
         sta ename,x
         dex
         bpl @cp
+@go:    ldx #NAME_MAX
+        stx ask_max
+        ldx #1
+        stx ask_kind            ; a file name
+        dex
+        stx ask_empty           ; not empty
+        lda prompt
+        ldy prompt+1
+; ask_line: type a line on the status line after the prompt at A/Y, starting
+; from ename / elen. ask_max: the longest; ask_kind: 1 a file name, 0 any
+; text; ask_empty: 1 if an empty line is fine. return: C = 0; run/stop: C = 1.
+ask_line:
+        sta prompt
+        sty prompt+1
 @draw:  jsr msg_clear
         lda prompt
         ldy prompt+1
@@ -1891,10 +2599,15 @@ ask_name:
         beq @cancel
         cmp #K_DEL
         beq @del
+        ldx ask_kind
+        beq @text
         jsr name_char           ; allowed in a name?
         bcs @key
-        ldx elen
-        cpx #NAME_MAX
+        bcc @add
+@text:  jsr text_char
+        bcs @key
+@add:   ldx elen
+        cpx ask_max
         bcs @key
         sta ename,x
         inc elen
@@ -1904,7 +2617,8 @@ ask_name:
         dec elen
         jmp @draw
 @ok:    lda elen
-        beq @key                ; no name yet: keep asking
+        ora ask_empty
+        beq @key                ; nothing typed yet: keep asking
         clc
         rts
 @cancel:
@@ -1936,6 +2650,19 @@ name_char:
         rts
 
 bad_chars: .byte $2C, $3A, $2A, $3F, $3D, $22     ; , : * ? = "
+
+; text_char: C = 0 if A can be typed in a search: what can be typed in the text
+text_char:
+        cmp #$20
+        bcc @no
+        cmp #$80
+        bcc @ok
+        cmp #$C0
+        bcc @no
+@ok:    clc
+        rts
+@no:    sec
+        rts
 
 ; --- the disk ----------------------------------------------------------------------------
 
@@ -2277,6 +3004,8 @@ cmd_load:
 :
         jsr clear_text          ; now the old text goes
         lda #0
+        sta mark_on
+        lda #0
         sta truncated
         sta STATUS
 @read:  lda gs+1                ; the buffer is full
@@ -2383,6 +3112,7 @@ cmd_new:
         lda #0
         sta name_len
         sta modified
+        sta mark_on
         rts
 
 ; --- directory (C= + D) ----------------------------------------------------------------------
@@ -2570,6 +3300,34 @@ m_lose_load: scrcode "Text not saved. Open anyway? (Y/N)"
              .byte 0
 m_lose_new:  scrcode "Text not saved. Clear it? (Y/N)"
              .byte 0
+m_mark:      scrcode "Block: move, then C=C copy, C=X cut"
+             .byte 0
+m_noblock:   scrcode "No block: mark one with C=B"
+             .byte 0
+m_big:       scrcode "Block too big (8000 bytes at most)"
+             .byte 0
+m_copied:    scrcode "Copied "
+             .byte 0
+m_cut:       scrcode "Cut "
+             .byte 0
+m_noclip:    scrcode "Nothing to paste"
+             .byte 0
+m_noroom:    scrcode "Not enough room"
+             .byte 0
+m_find:      scrcode "Find: "
+             .byte 0
+m_replace:   scrcode "Replace: "
+             .byte 0
+m_with:      scrcode "With: "
+             .byte 0
+m_notfound:  scrcode "Not found: "
+             .byte 0
+m_fromtop:   scrcode "Found, from the top"
+             .byte 0
+m_rq:        scrcode "Replace? Y/N, A: all, RUN/STOP: stop"
+             .byte 0
+m_replaced:  scrcode "Replaced "
+             .byte 0
 
 ; ------------------------------------------------------------------------------------------
 
@@ -2614,7 +3372,7 @@ mcol:       .res 1              ; messages: the next column
 rev:        .res 1              ; put_num: $80 reversed, 0 normal
 name:       .res NAME_MAX       ; the text's file name (PETSCII)
 name_len:   .res 1
-ename:      .res NAME_MAX       ; the name being typed
+ename:      .res EDIT_MAX       ; the line being typed (a name, a search)
 elen:       .res 1
 fname:      .res NAME_MAX+4     ; what goes to SETNAM: "s0:" + name, name + ",s,w"...
 fname_len:  .res 1
@@ -2626,5 +3384,33 @@ cbm_down:   .res 1              ; C= is held (as last seen)
 cbm_spoil:  .res 1              ; a key came while C= was held: not a tap
 menu_cur:   .res 1              ; the open menu
 menu_item:  .res 1              ; its chosen item
+ask_max:    .res 1              ; ask_line: the longest line
+ask_kind:   .res 1              ; ... 1 a file name, 0 text
+ask_empty:  .res 1              ; ... 1 an empty line is fine
+mark_on:    .res 1              ; a block is marked
+mark_off:   .res 2              ; ... from here (logical) to the cursor
+blk_act:    .res 1              ; layout: a block to show
+blk_lo:     .res 2              ; ... physical, from
+blk_hi:     .res 2              ; ... up to (not included)
+blk_lo_l:   .res 2              ; the block, logical
+blk_hi_l:   .res 2
+blk_size:   .res 2
+clip_len:   .res 2              ; bytes in the clipboard
+cr_cnt:     .res 2
+count16:    .res 2
+tmp2:       .res 2
+tmpc:       .res 1
+find_buf:   .res EDIT_MAX       ; what to find, as typed
+find_fold:  .res EDIT_MAX       ; ... without SHIFT on letters
+find_len:   .res 1
+repl_buf:   .res EDIT_MAX       ; what goes in its place
+repl_len:   .res 1
+found:      .res 2              ; where it was found (logical)
+s_from:     .res 2
+s_last:     .res 2
+s_wrap:     .res 1
+s_wrapped:  .res 1
+rcount:     .res 2
+r_all:      .res 1
 prompt:     .res 2
 ; the text starts here (BUFBEG) and goes up to $CFFF

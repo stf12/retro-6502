@@ -2,7 +2,7 @@
 
 A word processor for the C64, built step by step. Step 1 is the text engine: typing, editing,
 word wrap and scrolling. Step 2 is the disk: load and save, the directory. Step 3 is the menu
-bar. Blocks, search and printing come next.
+bar. Step 4 is blocks (copy, cut, paste) and search (find, replace). Printing comes next.
 
 Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word64-run`
 (VICE) or copy `build/word64.prg` to the real machine and `RUN` it.
@@ -17,7 +17,7 @@ Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word6
 The first row is the **status line**:
 
 ```
- letter-to-anna  * L12    C5  Free 45429
+ letter-to-anna  * L12    C5  Free 43421
 ```
 
 - the name of the text, once it has been loaded or saved (before that, `Word64`);
@@ -48,7 +48,12 @@ The program uses the lowercase character set: letters are lowercase, with `SHIFT
 | `C=` + `D` | the directory of the disk |
 | `C=` + `N` | a new, empty text |
 | `C=` + `Q` | quit (asks first if the text is not saved) |
-| `C=` (a tap), `run/stop` | the menu bar |
+| `C=` + `B` | mark a block: from here to the cursor |
+| `C=` + `C` / `X` / `V` | copy / cut the block, paste |
+| `C=` + `A` | select all |
+| `C=` + `F` / `G` | find, find the next one |
+| `C=` + `R` | replace |
+| `C=` (a tap), `run/stop` | the menu bar (`run/stop` with a block: unmark it) |
 
 Every key repeats when held, `del` and the cursor keys included. When the buffer is full the
 border flashes and the character is not inserted.
@@ -59,7 +64,7 @@ A tap on the `C=` key (press and release it, with no other key) opens the menu b
 status line; `run/stop` opens it too. The first menu opens below its title:
 
 ```
- File  Go
+ File  Edit  Search  Go
  New          C=N
  Open...      C=O
  Save...      C=S
@@ -67,12 +72,13 @@ status line; `run/stop` opens it too. The first menu opens below its title:
  Quit         C=Q
 ```
 
-- left / right: the other menu (File, Go);
+- left / right: another menu (File, Edit, Search, Go);
 - up / down: an item;
 - `return`: do it;
 - `C=` again, or `run/stop`: close the menu.
 
-The **Go** menu has the moves: start and end of the text (`f2` / `f8`), page up and down (`f1` /
+**Edit** has the blocks (Mark block, Copy, Cut, Paste, Select all), **Search** has Find, Find
+next and Replace. The **Go** menu has the moves: start and end of the text (`f2` / `f8`), page up and down (`f1` /
 `f7`). The other function keys, `f3` to `f6`, are free for later.
 
 Every item shows its shortcut. `C=` + a letter is a command, like the Command key on a Mac, so the
@@ -106,6 +112,33 @@ After each operation the status line shows the result until the next key: `Saved
 Saving goes at the speed of the KERNAL's serial routines, a few hundred bytes a second on a 1541:
 a 10 KB letter takes about half a minute.
 
+## Blocks
+
+1. Put the cursor at one end of the block and press `C=` + `B` (Edit → Mark block).
+2. Move the cursor to the other end, with any move: arrows, `home`, `clr`, pages, `f2`, `f8`. The
+   block is shown in reverse as it grows, forwards or backwards.
+3. `C=` + `C` copies it, `C=` + `X` cuts it.
+
+`C=` + `V` pastes what was copied or cut at the cursor, as many times as needed; the cursor ends up
+after the pasted text. `C=` + `A` (Select all) makes the whole text the block.
+
+`C=` + `B` again starts a new block where the cursor is. `run/stop`, or any change to the text,
+unmarks the block. A block can be copied or cut if it is no longer than 8000 bytes; the clipboard
+takes nothing from the text's memory.
+
+## Search and replace
+
+- **`C=` + `F` finds.** The status line asks what (it remembers the last search); the search starts
+  at the cursor and, at the end of the text, goes on from the start (the status line then says
+  `Found, from the top`). What is found becomes the block, with the cursor at its start.
+- **`C=` + `G` finds the next one.**
+- **`C=` + `R` replaces.** It asks what to replace and what with (this one can be empty, to
+  delete), then, from the cursor to the end of the text, shows each one and asks: `Y` replaces it,
+  `N` skips it, `A` replaces it and all the others without asking, `run/stop` stops. At the end:
+  `Replaced 3`.
+
+Upper and lower case do not matter: `anna` finds `Anna` and `ANNA` too.
+
 ---
 
 # 2. How it is built
@@ -113,11 +146,11 @@ a 10 KB letter takes about half a minute.
 ## 2.1 Memory
 
 ```
-$0801   BASIC line (10 SYS ...) and the program, about 5 KB
+$0801   BASIC line (10 SYS ...) and the program, about 6.9 KB
         variables (BSS) and the PETSCII -> screen code table
-BUFBEG  the text, up to $CFFF: about 45 KB
+BUFBEG  the text, up to $CFFF: about 43 KB
 $D000   I/O
-$E000   KERNAL
+$E000   KERNAL ROM, and under it, in RAM, the clipboard (8000 bytes)
 ```
 
 At start the program switches the BASIC ROM off (`$01 = $36`), so the RAM at `$A000-$BFFF` can be
@@ -153,7 +186,7 @@ character after the cursor). Then:
 The price is paid elsewhere, in two places:
 
 - A long jump copies every character it passes, about 20 cycles each (a loop with `(zp),y`, a page
-  at a time, that also counts the `return`s). `f2` / `f8` on a full 45 KB buffer take 1.2 to 1.6
+  at a time, that also counts the `return`s). `f2` / `f8` on a full 43 KB buffer take 1.2 to 1.6
   seconds, the redraw included; on a letter of 5 KB, a fraction of a second. Arrows, up and down, a
   page, cost nothing noticeable.
 - Whoever reads the text (to draw it) must jump over the gap: when the reading pointer reaches
@@ -265,7 +298,49 @@ The bar is drawn on row 0 over the status line, the open menu over the first row
 reversed, with the chosen item and the open menu's title not reversed. Closing the menu, or
 changing menu, just asks for a full redraw (`dirty`), which puts back the text and the status line.
 
-## 2.7 Testing
+## 2.7 Blocks and the clipboard
+
+The block is the mark (`mark_off`, a logical position, so the gap can move under it) and the cursor,
+whichever comes first: `block_range` gives the two ends. Moves keep it; `edited`, called by every
+change to the text, ends it. To show it, `layout` turns its ends into physical positions and
+reverses each character whose position (`poslo` / `poshi`, from `scan_line`) is between them.
+
+**The clipboard lives under the KERNAL ROM.** The C64 has RAM under every ROM. A write to
+`$E000-$FFFF` always goes to that RAM, even with the ROM on; a read gives the ROM, unless the
+program switches it off. So:
+
+- **copy** (`clip_block`) walks the block over the gap (with `advance`) and writes each character
+  to `$E000` up, counting the `return`s;
+- **cut** copies, moves the cursor to the end of the block, then moves `gs` back by its size: the
+  block is in the gap. `para` loses the `return`s it held;
+- **paste** switches the KERNAL ROM off (`$01 = $35`, BASIC and KERNAL off, I/O on) with
+  interrupts off (`sei`: the KERNAL interrupt routine is not there any more), copies the clipboard
+  into the gap at the cursor, then turns the ROM and the interrupts back on. 8000 bytes take about a
+  tenth of a second.
+
+With the ROM off, a `restore` (NMI) would jump through the vector at `$FFFA` in RAM: at start the
+program puts there the address of an `rti`, so nothing happens. That is why the clipboard stops at
+8000 bytes, below the vectors.
+
+## 2.8 Search
+
+The text to find is kept as typed (`find_buf`) and "folded" (`find_fold`): the letters with `SHIFT`
+(`$C1-$DA`) become the ones without (`$41-$5A`), and every character of the text is folded the
+same way before the comparison. That makes upper and lower case the same.
+
+`search` looks from a logical position up to the last place a match can start (the length of the
+text minus the length of what it looks for), then, if asked, from the start. `scan` walks the text
+with `rp` over the gap; it compares the first character, which is fast and fails almost everywhere,
+and only when it matches, the others, with a second pointer (`qp`, moved by `advance_q`), so a
+match can also straddle the gap. A search through a full 43 KB text takes about four seconds,
+through a letter of a few KB a fraction of a second.
+
+**Replace** finds the next one from the cursor, makes it the block, redraws and asks. To replace,
+the cursor is already at its start: `ge` moves forward by its length (the old text goes into the
+gap) and the new text is typed in with `insert_char`. The next search starts after the new text,
+so replacing `a` with `aa` does not loop.
+
+## 2.9 Testing
 
 Two test benches, both outside the repository, both against a model of the same rules written in
 Python:
@@ -284,5 +359,11 @@ Python:
 - The menu bar in the same simulator: the tap on `C=` (bit 1 of `$028D` set, then cleared), `C=` +
   a key that is not a tap, run/stop, the moves in and between the menus, the items and all the
   shortcuts.
+- Blocks and search (step 4), with the simulator showing the KERNAL ROM at `$E000-$FFFF` whenever
+  bit 1 of `$01` is set, as the C64 does, so a paste that forgot to switch the ROM off would paste
+  ROM bytes. Copy, cut across a `return`, paste, select all, a block too big, no room, the block
+  ended by an edit or `run/stop`; find from the cursor, next, from the top, not found, a match
+  straddling the gap; replace with `Y`, `N`, `A`, `run/stop`, and with nothing. The random-key test
+  gained copy, cut and paste in its model: 44 more texts, 6 of them of about 330 lines.
 
 The serial bus itself is the KERNAL's job, so the last check is on the real machine.
