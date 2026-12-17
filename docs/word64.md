@@ -1,8 +1,8 @@
 # Word64 (Commodore 64)
 
 A word processor for the C64, built step by step. Step 1 is the text engine: typing, editing,
-word wrap and scrolling. Step 2 is the disk: load and save, the directory. Blocks, search and
-printing come next.
+word wrap and scrolling. Step 2 is the disk: load and save, the directory. Step 3 is the menu
+bar. Blocks, search and printing come next.
 
 Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word64-run`
 (VICE) or copy `build/word64.prg` to the real machine and `RUN` it.
@@ -17,7 +17,7 @@ Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word6
 The first row is the **status line**:
 
 ```
- letter-to-anna  * L12    C5  Free 46124
+ letter-to-anna  * L12    C5  Free 45429
 ```
 
 - the name of the text, once it has been loaded or saved (before that, `Word64`);
@@ -43,31 +43,61 @@ The program uses the lowercase character set: letters are lowercase, with `SHIFT
 | `clr` (`SHIFT` + `home`) | end of the line |
 | `f1` / `f7` | page up / page down |
 | `f2` / `f8` | start / end of the text |
-| `f3` | load a text |
-| `f5` | save the text |
-| `f6` | the directory of the disk |
-| `f4` | a new, empty text |
-| `run/stop` | quit (asks first if the text is not saved) |
+| `C=` + `O` | open (load) a text |
+| `C=` + `S` | save the text |
+| `C=` + `D` | the directory of the disk |
+| `C=` + `N` | a new, empty text |
+| `C=` + `Q` | quit (asks first if the text is not saved) |
+| `C=` (a tap), `run/stop` | the menu bar |
 
 Every key repeats when held, `del` and the cursor keys included. When the buffer is full the
 border flashes and the character is not inserted.
+
+## The menu bar
+
+A tap on the `C=` key (press and release it, with no other key) opens the menu bar in place of the
+status line; `run/stop` opens it too. The first menu opens below its title:
+
+```
+ File  Go
+ New          C=N
+ Open...      C=O
+ Save...      C=S
+ Directory    C=D
+ Quit         C=Q
+```
+
+- left / right: the other menu (File, Go);
+- up / down: an item;
+- `return`: do it;
+- `C=` again, or `run/stop`: close the menu.
+
+The **Go** menu has the moves: start and end of the text (`f2` / `f8`), page up and down (`f1` /
+`f7`). The other function keys, `f3` to `f6`, are free for later.
+
+Every item shows its shortcut. `C=` + a letter is a command, like the Command key on a Mac, so the
+graphic characters that `C=` + a letter gives on the C64 cannot be typed in Word64.
+
+In VICE the `C=` key is usually the left `Ctrl` key of the computer (and the C64's `CTRL` is
+`Tab`), but it depends on the keyboard map: check it in VICE's keyboard settings or on its virtual
+keyboard. `run/stop` opens the menu anyway.
 
 ## Files on disk
 
 Texts are SEQ files on drive 8 (a 1541, an SD2IEC, a Pi1541, or VICE). They hold the text as it
 is, in PETSCII, with a `return` at the end of each paragraph, so other programs can read them too.
 
-- **`f5` saves.** The status line asks for the name, already filled in with the current one: type
+- **`C=` + `S` saves.** The status line asks for the name, already filled in with the current one: type
   or change it (up to 16 characters; `, : * ? = "` are not allowed), then `return`. `run/stop`
   cancels. If a file with that name is there, it is replaced.
-- **`f3` loads.** Same prompt. The text in memory is replaced only when the drive says the file is
+- **`C=` + `O` opens a text.** Same prompt. The text in memory is replaced only when the drive says the file is
   there; the cursor goes to the start. If the file is longer than the free memory, its first part
   is loaded and the status line says so.
-- **`f6` shows the directory**, a page at a time: any key for the next page, `run/stop` to go back.
+- **`C=` + `D` shows the directory**, a page at a time: any key for the next page, `run/stop` to go back.
   At the end the status line shows the size of the text and the free bytes.
-- **`f4` starts a new text.**
+- **`C=` + `N` starts a new text.**
 
-Load, new and quit ask `Y`/`N` first if the text has changes that are not saved.
+Open, new and quit ask `Y`/`N` first if the text has changes that are not saved.
 
 After each operation the status line shows the result until the next key: `Saved 1234 bytes`,
 `Loaded 1234 bytes`, or the drive's own message when something goes wrong, for example
@@ -83,9 +113,9 @@ a 10 KB letter takes about half a minute.
 ## 2.1 Memory
 
 ```
-$0801   BASIC line (10 SYS ...) and the program, about 4.3 KB
+$0801   BASIC line (10 SYS ...) and the program, about 5 KB
         variables (BSS) and the PETSCII -> screen code table
-BUFBEG  the text, up to $CFFF: about 46 KB
+BUFBEG  the text, up to $CFFF: about 45 KB
 $D000   I/O
 $E000   KERNAL
 ```
@@ -123,7 +153,7 @@ character after the cursor). Then:
 The price is paid elsewhere, in two places:
 
 - A long jump copies every character it passes, about 20 cycles each (a loop with `(zp),y`, a page
-  at a time, that also counts the `return`s). `f2` / `f8` on a full 46 KB buffer take 1.2 to 1.6
+  at a time, that also counts the `return`s). `f2` / `f8` on a full 45 KB buffer take 1.2 to 1.6
   seconds, the redraw included; on a letter of 5 KB, a fraction of a second. Arrows, up and down, a
   page, cost nothing noticeable.
 - Whoever reads the text (to draw it) must jump over the gap: when the reading pointer reaches
@@ -211,7 +241,31 @@ Two details that matter on the real machine:
 If no drive answers, `OPEN` sets bit 7 of `STATUS` (device not present) or `CHKIN` returns an
 error: the program says `Drive 8 is not answering`.
 
-## 2.6 Testing
+## 2.6 The menu bar
+
+**The tap.** For the KERNAL `C=` is a modifier, like `SHIFT`: alone it gives no key, so `GETIN`
+never sees it. But at every keyboard scan (60 times a second) the KERNAL writes the modifiers held
+down into `$028D`: bit 0 `SHIFT`, bit 1 `C=`, bit 2 `CTRL`. While the program waits for a key,
+`cbm_tap` looks at bit 1:
+
+- `C=` goes down: remember it (`cbm_down`), no key yet (`cbm_spoil = 0`);
+- a key comes while it is down (`C=` + a letter): the main loop sets `cbm_spoil`;
+- `C=` goes up: it was a tap if no key came in between.
+
+**The shortcuts.** With `C=` held, the KERNAL gives the graphic characters of the keyboard, `$A1`
+to `$BF` (`C=` + `S` is `$AE`, `C=` + `O` is `$B9`...). Word64 takes some of them as commands, in
+the same table as the other keys (`key_codes`), and ignores the others instead of typing them.
+
+**The menus.** A menu is a list of items, and each item is just a key: `item_key` holds `C=` + `O`
+for Open, `f8` for End of text. Choosing an item closes the menu, redraws the text and passes that
+key to `do_key`, as if it had been typed. So the menus add no command of their own, and a new
+command needs one line in the key table and one in a menu.
+
+The bar is drawn on row 0 over the status line, the open menu over the first rows of the text,
+reversed, with the chosen item and the open menu's title not reversed. Closing the menu, or
+changing menu, just asks for a full redraw (`dirty`), which puts back the text and the status line.
+
+## 2.7 Testing
 
 Two test benches, both outside the repository, both against a model of the same rules written in
 Python:
@@ -227,5 +281,8 @@ Python:
   pages and run/stop, quit. Being fast, it also ran the random-key test again: 40 short texts of
   1500 keys and 16 texts of 320 lines with 300 random moves each. It found the edit above the first
   row described in 2.4.
+- The menu bar in the same simulator: the tap on `C=` (bit 1 of `$028D` set, then cleared), `C=` +
+  a key that is not a tap, run/stop, the moves in and between the menus, the items and all the
+  shortcuts.
 
 The serial bus itself is the KERNAL's job, so the last check is on the real machine.

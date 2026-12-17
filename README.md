@@ -357,24 +357,25 @@ Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.m
 ## Word64 (C64 word processor)
 
 A word processor for the C64, written step by step. Done so far: the text
-engine (step 1) and the disk (step 2). Type and edit up to about 46 KB of
-text; the lines wrap on whole words at 39 columns and the screen scrolls
-with the cursor. Texts are saved and loaded as SEQ files on drive 8. The
-status line shows the file name, `*` if not saved, the line (paragraph),
-the column and the free bytes.
+engine (step 1), the disk (step 2) and the menu bar (step 3). Type and edit
+up to about 45 KB of text; the lines wrap on whole words at 39 columns and
+the screen scrolls with the cursor. Texts are saved and loaded as SEQ files
+on drive 8. The status line shows the file name, `*` if not saved, the line
+(paragraph), the column and the free bytes.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · word64: build* | `make word64` | builds `build/word64.prg` |
 | Tasks → *C64 · word64: run in VICE* | `make word64-run` | opens it in VICE |
 
-Keys: cursor keys to move, `del` / `inst` to delete before / under the
-cursor, `home` / `clr` for the start / end of the line, `f1` / `f7` for a
-page up / down, `f2` / `f8` for the start / end of the text, `f3` load,
-`f5` save, `f6` directory, `f4` new text, `run/stop` to quit. Next steps:
-blocks, search, print.
+Keys: a tap on `C=` (or `run/stop`) opens the menu bar; `C=` + `O` open,
+`C=` + `S` save, `C=` + `D` directory, `C=` + `N` new, `C=` + `Q` quit.
+Cursor keys to move, `del` / `inst` to delete
+before / under the cursor, `home` / `clr` for the start / end of the line,
+`f1` / `f7` for a page up / down, `f2` / `f8` for the start / end of the
+text. Next steps: blocks, search, print.
 
-How to use it and how it is built (the gap buffer, the line layout, the disk):
+How to use it and how it is built (the gap buffer, the line layout, the disk, the menus):
 [docs/word64.md](docs/word64.md).
 
 ## Apple I version

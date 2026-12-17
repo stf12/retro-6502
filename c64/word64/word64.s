@@ -4,6 +4,8 @@
 ; Step 1: the text engine. Type, move the cursor, insert and delete; the
 ; lines wrap on whole words at 39 columns, the screen scrolls with the cursor.
 ; Step 2: the disk. Load and save SEQ files, the directory, a new text.
+; Step 3: the menu bar. A tap on the C= key opens it; C= + a letter is a
+; shortcut, like the Command key of a Mac.
 ;
 ; Keys
 ;   letters, digits, signs   insert at the cursor (SHIFT: capitals)
@@ -15,11 +17,24 @@
 ;   clr  (shift + home)      end of the line
 ;   f1 / f7                  page up / page down
 ;   f2 / f8                  start / end of the text
-;   f3                       load a text
-;   f5                       save the text
-;   f6                       the directory of the disk
-;   f4                       a new, empty text
-;   run/stop                 quit (asks first if the text is not saved)
+;   C= + O                   open (load) a text
+;   C= + S                   save the text
+;   C= + D                   the directory of the disk
+;   C= + N                   a new, empty text
+;   C= + Q                   quit (asks first if the text is not saved)
+;   (f3 - f6 are free, kept for later)
+;   C= (a tap), run/stop     the menu bar
+;
+; The menu bar
+;   It takes the place of the status line; a menu opens below it, over the
+;   text. Left / right: another menu; up / down: an item; return: do it;
+;   C= or run/stop: close. Every item is a key: choosing it is the same as
+;   pressing that key (menu_key).
+;
+;   A tap on C= is seen in $028D, where the KERNAL keeps SHIFT / C= / CTRL:
+;   C= pressed and released with no key in between (cbm_tap). With a key it
+;   is not a tap: C= + a letter gives a graphic character, $A1-$BF, which
+;   Word64 takes as a shortcut (or ignores) instead of typing it.
 ;
 ; The text
 ;   The text is kept in a *gap buffer*: one block of RAM from the end of the
@@ -31,7 +46,7 @@
 ;   Typing writes at gs and moves it up; del moves gs down; inst moves ge up.
 ;   Moving the cursor moves characters across the gap. So an edit never
 ;   shifts the rest of the text, whatever its length. BASIC's ROM is switched
-;   off ($01 = $36) to read the RAM under it: about 46 KB of text.
+;   off ($01 = $36) to read the RAM under it: about 45 KB of text.
 ;   Characters are stored in PETSCII, as GETIN returns them; return is $0D.
 ;
 ; The screen
@@ -80,6 +95,7 @@ JIFFY    = $A2                  ; KERNAL: jiffy clock, low byte (60 Hz)
 RPTFLG   = $028A                ; KERNAL: $80 = every key repeats
 MODE     = $0291                ; KERNAL: $80 = SHIFT + C= does not switch charset
 BLNSW    = $CC                  ; KERNAL: 0 = blink the KERNAL cursor
+SHFLAG   = $028D                ; KERNAL: keys held: 1 SHIFT, 2 C=, 4 CTRL
 
 STATUS   = $90                 ; KERNAL: I/O status (bit 6 end of file, bit 7 no device)
 
@@ -131,10 +147,11 @@ K_F1    = $85
 K_F2    = $89
 K_F7    = $88
 K_F8    = $8C
-K_F3    = $86
-K_F4    = $8A
-K_F5    = $87
-K_F6    = $8B
+CB_N    = $AA                   ; C= + N, as GETIN gives it
+CB_O    = $B9                   ; C= + O
+CB_S    = $AE                   ; C= + S
+CB_D    = $AC                   ; C= + D
+CB_Q    = $AB                   ; C= + Q
 K_STOP  = $03
 NONE    = $FF               ; "no row / no column / no line" ($FFFF for a position)
 
@@ -206,10 +223,16 @@ main:
         beq @wait
         jsr refresh
 @wait:  jsr blink
-        lda NDX
+        jsr cbm_tap             ; a tap on C=: the menu
+        bcc @nokey
+        jsr cmd_menu
+        jmp @quit
+@nokey: lda NDX
         beq @wait
 @key:   jsr GETIN
         beq main
+        ldx #1                  ; C= + a key is not a tap
+        stx cbm_spoil
         ldx msg_on              ; a message on the status line stays until a key
         beq @k
         ldx #0
@@ -217,8 +240,10 @@ main:
         ldx #1
         stx dirty
 @k:     jsr do_key
-        lda quit
-        beq main
+@quit:  lda quit
+        bne @bye
+        jmp main
+@bye:
 
         ; back to BASIC
         lda #$37
@@ -266,8 +291,8 @@ do_key:
         bcc @ignore             ; control codes
         cmp #$80
         bcc @ins
-        cmp #$A0
-        bcc @ignore             ; colours, function keys...
+        cmp #$C0
+        bcc @ignore             ; colours, function keys, C= + key
 @ins:   jmp cmd_insert
 @ignore:
         rts
@@ -276,14 +301,14 @@ do_key:
 key_codes:
         .byte CR, $8D, K_DEL, K_INST, K_LEFT, K_RIGHT, K_UP, K_DOWN
         .byte K_HOME, K_CLR, K_F1, K_F7, K_F2, K_F8, K_STOP
-        .byte K_F3, K_F5, K_F6, K_F4, 0
+        .byte CB_O, CB_S, CB_D, CB_N, CB_Q, 0
         ; (address - 1: rts adds the 1)
 key_lo: .lobytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
-        .lobytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_quit-1
-        .lobytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1
+        .lobytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_menu-1
+        .lobytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1, cmd_quit-1
 key_hi: .hibytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
-        .hibytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_quit-1
-        .hibytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1
+        .hibytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_menu-1
+        .hibytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1, cmd_quit-1
 
 cmd_return:
         lda #CR
@@ -1384,7 +1409,7 @@ STATUS_COL  = 27
 STATUS_FREE = 35
 
 ; status: name (or Word64), * if not saved, line, column, free bytes
-;   " letter-to-anna  * L12    C5  Free 46124"
+;   " letter-to-anna  * L12    C5  Free 45429"
 status:
         ldx #COLS-1             ; a reversed blank bar
         lda #' ' | $80
@@ -1510,6 +1535,221 @@ put_num:
 pow_lo: .lobytes 10000, 1000, 100, 10, 1
 pow_hi: .hibytes 10000, 1000, 100, 10, 1
 
+
+; --- the menu bar -------------------------------------------------------------------------
+
+; cbm_tap: C = 1 when C= has just been released after a press with no other
+; key in between (main sets cbm_spoil for every key).
+cbm_tap:
+        lda SHFLAG
+        and #$02
+        beq @up
+        lda cbm_down            ; C= is down
+        bne @no
+        lda #1
+        sta cbm_down
+        lda #0
+        sta cbm_spoil           ; a new press: no key yet
+@no:    clc
+        rts
+@up:    lda cbm_down            ; C= is up: was it down?
+        beq @no
+        lda #0
+        sta cbm_down
+        lda cbm_spoil
+        bne @no
+        sec
+        rts
+
+; cmd_menu: the menu bar. The chosen item becomes a key for do_key.
+cmd_menu:
+        lda #0                  ; always File, its first item
+        sta menu_cur
+        sta menu_item
+@draw:  jsr draw_menu
+@key:   jsr cbm_tap             ; C= again: close
+        bcs @close
+        jsr GETIN
+        beq @key
+        ldx #1
+        stx cbm_spoil
+        cmp #K_STOP
+        beq @close
+        cmp #K_LEFT
+        beq @left
+        cmp #K_RIGHT
+        beq @right
+        cmp #K_UP
+        beq @up
+        cmp #K_DOWN
+        beq @down
+        cmp #CR
+        bne @key
+        ; return: close, redraw the text, then the item's key
+        ldx menu_cur
+        lda menu_first,x
+        clc
+        adc menu_item
+        tax
+        lda item_key,x
+        pha
+        jsr menu_closed
+        jsr refresh
+        pla
+        jmp do_key
+@close: jmp menu_closed
+@left:  dec menu_cur
+        bpl @new
+        lda #MENUS-1
+        sta menu_cur
+@new:   jsr menu_closed         ; another menu: draw the text again under it
+        jsr refresh
+        lda #0
+        sta menu_item
+        jmp @draw
+@right: inc menu_cur
+        lda menu_cur
+        cmp #MENUS
+        bcc @new
+        lda #0
+        sta menu_cur
+        beq @new
+@up:    dec menu_item
+        bpl @redraw
+        ldx menu_cur
+        lda menu_items,x
+        sta menu_item
+        dec menu_item
+        jmp @draw
+@down:  inc menu_item
+        ldx menu_cur
+        lda menu_item
+        cmp menu_items,x
+        bcc @redraw
+        lda #0
+        sta menu_item
+@redraw:
+        jmp @draw
+
+; menu_closed: back to the text (the next refresh draws it all again)
+menu_closed:
+        lda #0
+        sta msg_on
+        lda #1
+        sta dirty
+        rts
+
+; draw_menu: the bar on row 0, the open menu below its title
+draw_menu:
+        ldx #COLS-1             ; the bar: titles in reverse
+@1:     lda bar_text,x
+        ora #$80
+        sta SCREEN,x
+        dex
+        bpl @1
+        ldx menu_cur            ; the open menu's title: not reversed
+        lda title_col,x
+        tay
+        lda title_len,x
+        sta count
+@2:     lda SCREEN,y
+        and #$7F
+        sta SCREEN,y
+        iny
+        dec count
+        bne @2
+        ldx menu_cur            ; the items
+        lda menu_first,x
+        sta tmp_row             ; the first item of this menu
+        lda menu_items,x
+        sta count
+        lda #0
+        sta row
+@item:  ldx row                 ; dst = screen row (row + 1), column title_col
+        inx
+        lda scr_lo,x
+        clc
+        ldy menu_cur
+        adc title_col,y
+        sta dst
+        lda scr_hi,x
+        adc #0
+        sta dst+1
+        lda tmp_row             ; mp = the item's text
+        clc
+        adc row
+        tax
+        lda item_lo,x
+        sta mp
+        lda item_hi,x
+        sta mp+1
+        lda #$80                ; reversed, or not for the chosen one
+        ldx row
+        cpx menu_item
+        bne @3
+        lda #0
+@3:     sta rev
+        ldy #0
+        lda #' '
+        ora rev
+        sta (dst),y
+@ch:    lda (mp),y
+        ora rev
+        iny
+        sta (dst),y
+        cpy #ITEM_W
+        bne @ch
+        iny
+        lda #' '
+        ora rev
+        sta (dst),y
+        inc row
+        lda row
+        cmp count
+        bne @item
+        rts
+
+; screen rows
+scr_lo:
+        .repeat 25, I
+        .byte <(SCREEN + I * COLS)
+        .endrep
+scr_hi:
+        .repeat 25, I
+        .byte >(SCREEN + I * COLS)
+        .endrep
+
+; The menus. Each item is a key: what it does is what that key does.
+MENUS  = 2
+ITEM_W = 18                     ; characters of an item, without the margins
+bar_text:  scrcode " File  Go                               "
+title_col:  .byte 0, 6          ; where each title starts (with its spaces)
+title_len:  .byte 6, 4
+menu_first: .byte 0, 5          ; its first item
+menu_items: .byte 5, 4          ; how many
+
+.define ITEMS it_new, it_open, it_save, it_dir, it_quit, it_top, it_end, it_pgup, it_pgdn
+item_lo:    .lobytes ITEMS
+item_hi:    .hibytes ITEMS
+item_key:   .byte CB_N, CB_O, CB_S, CB_D, CB_Q, K_F2, K_F8, K_F1, K_F7
+it_new:     scrcode "New          C=N "
+            scrcode " "
+it_open:    scrcode "Open...      C=O "
+            scrcode " "
+it_save:    scrcode "Save...      C=S "
+            scrcode " "
+it_dir:     scrcode "Directory    C=D "
+            scrcode " "
+it_quit:    scrcode "Quit         C=Q "
+            scrcode " "
+it_top:     scrcode "Start of text  F2"
+            scrcode " "
+it_end:     scrcode "End of text    F8"
+            scrcode " "
+it_pgup:    scrcode "Page up        F1"
+            scrcode " "
+it_pgdn:    scrcode "Page down      F7"
+            scrcode " "
 
 ; --- messages on the status line ----------------------------------------------------------
 
@@ -1877,7 +2117,7 @@ msg_working:
         ldy #>m_dots
         jmp msg_str
 
-; --- f5: save ------------------------------------------------------------------------------
+; --- save (C= + S) ---------------------------------------------------------------------------
 ; Scratch the old file, then write the new one. (Not "@0:", the replace
 ; command, which has a bug on some 1541s.)
 
@@ -1991,7 +2231,7 @@ take_name:
         bpl @1
 @done:  rts
 
-; --- f3: load ------------------------------------------------------------------------------
+; --- open (C= + O) ---------------------------------------------------------------------------
 ; The text in memory is replaced only once the drive says the file is there.
 
 cmd_load:
@@ -2127,7 +2367,7 @@ clear_text:
         sta dirty
         rts
 
-; --- f4: new -------------------------------------------------------------------------------
+; --- new (C= + N) ----------------------------------------------------------------------------
 
 cmd_new:
         lda modified
@@ -2145,7 +2385,7 @@ cmd_new:
         sta modified
         rts
 
-; --- f6: directory -------------------------------------------------------------------------
+; --- directory (C= + D) ----------------------------------------------------------------------
 ; LOAD"$",8 sends the directory as a BASIC program: a load address, then for
 ; each line a link (2 bytes, 0 0 at the end), the blocks (2 bytes) and the
 ; text up to a 0. Shown over the text, a page at a time.
@@ -2294,7 +2534,7 @@ read_seq:    .byte $2C, $53, $2C, $52    ; ,s,r
 dollar:      .byte $24                   ; $
 
 ; the messages (screen codes, 0 at the end)
-m_load:      scrcode "Load: "
+m_load:      scrcode "Open: "
              .byte 0
 m_save:      scrcode "Save: "
              .byte 0
@@ -2326,7 +2566,7 @@ m_anykey:    scrcode ". Any key"
              .byte 0
 m_quit:      scrcode "Text not saved. Quit anyway? (Y/N)"
              .byte 0
-m_lose_load: scrcode "Text not saved. Load anyway? (Y/N)"
+m_lose_load: scrcode "Text not saved. Open anyway? (Y/N)"
              .byte 0
 m_lose_new:  scrcode "Text not saved. Clear it? (Y/N)"
              .byte 0
@@ -2382,5 +2622,9 @@ errbuf:     .res 40             ; the drive's last message
 err_len:    .res 1
 truncated:  .res 1              ; load: the file did not fit
 dir_row:    .res 1
+cbm_down:   .res 1              ; C= is held (as last seen)
+cbm_spoil:  .res 1              ; a key came while C= was held: not a tap
+menu_cur:   .res 1              ; the open menu
+menu_item:  .res 1              ; its chosen item
 prompt:     .res 2
 ; the text starts here (BUFBEG) and goes up to $CFFF
