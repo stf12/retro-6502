@@ -356,10 +356,12 @@ Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.m
 
 ## Word64 (C64 word processor)
 
-A word processor for the C64, written step by step. Done so far (step 1):
-the text engine. Type and edit up to about 48 KB of text; the lines wrap
-on whole words at 39 columns and the screen scrolls with the cursor. The
-status line shows the line (paragraph), the column and the free bytes.
+A word processor for the C64, written step by step. Done so far: the text
+engine (step 1) and the disk (step 2). Type and edit up to about 46 KB of
+text; the lines wrap on whole words at 39 columns and the screen scrolls
+with the cursor. Texts are saved and loaded as SEQ files on drive 8. The
+status line shows the file name, `*` if not saved, the line (paragraph),
+the column and the free bytes.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -368,10 +370,11 @@ status line shows the line (paragraph), the column and the free bytes.
 
 Keys: cursor keys to move, `del` / `inst` to delete before / under the
 cursor, `home` / `clr` for the start / end of the line, `f1` / `f7` for a
-page up / down, `f2` / `f8` for the start / end of the text, `run/stop` to
-quit. Next steps: save and load on disk, blocks, search, print.
+page up / down, `f2` / `f8` for the start / end of the text, `f3` load,
+`f5` save, `f6` directory, `f4` new text, `run/stop` to quit. Next steps:
+blocks, search, print.
 
-How to use it and how it is built (the gap buffer, the line layout):
+How to use it and how it is built (the gap buffer, the line layout, the disk):
 [docs/word64.md](docs/word64.md).
 
 ## Apple I version

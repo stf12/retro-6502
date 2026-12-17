@@ -1,7 +1,8 @@
 # Word64 (Commodore 64)
 
 A word processor for the C64, built step by step. Step 1 is the text engine: typing, editing,
-word wrap and scrolling. Saving and loading, blocks, search and printing come next.
+word wrap and scrolling. Step 2 is the disk: load and save, the directory. Blocks, search and
+printing come next.
 
 Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word64-run`
 (VICE) or copy `build/word64.prg` to the real machine and `RUN` it.
@@ -13,8 +14,19 @@ Source: `c64/word64/word64.s`. Build with `make word64`, try it with `make word6
 
 # 1. How to use the program
 
-The first row is the **status line**: the line the cursor is on (counted in paragraphs, that is
-lines ended by `return`), the column, and the bytes still free. The 24 rows below show the text.
+The first row is the **status line**:
+
+```
+ letter-to-anna  * L12    C5  Free 46124
+```
+
+- the name of the text, once it has been loaded or saved (before that, `Word64`);
+- `*` when the text has changes that are not saved;
+- `L`: the line the cursor is on, counted in paragraphs (lines ended by `return`);
+- `C`: the column;
+- the bytes still free.
+
+The 24 rows below show the text.
 A line wraps on whole words: a word that does not fit goes to the next line. A word longer than a
 line is cut at column 39.
 
@@ -31,10 +43,38 @@ The program uses the lowercase character set: letters are lowercase, with `SHIFT
 | `clr` (`SHIFT` + `home`) | end of the line |
 | `f1` / `f7` | page up / page down |
 | `f2` / `f8` | start / end of the text |
-| `run/stop` | quit, after a `Y` (the text is lost) |
+| `f3` | load a text |
+| `f5` | save the text |
+| `f6` | the directory of the disk |
+| `f4` | a new, empty text |
+| `run/stop` | quit (asks first if the text is not saved) |
 
 Every key repeats when held, `del` and the cursor keys included. When the buffer is full the
 border flashes and the character is not inserted.
+
+## Files on disk
+
+Texts are SEQ files on drive 8 (a 1541, an SD2IEC, a Pi1541, or VICE). They hold the text as it
+is, in PETSCII, with a `return` at the end of each paragraph, so other programs can read them too.
+
+- **`f5` saves.** The status line asks for the name, already filled in with the current one: type
+  or change it (up to 16 characters; `, : * ? = "` are not allowed), then `return`. `run/stop`
+  cancels. If a file with that name is there, it is replaced.
+- **`f3` loads.** Same prompt. The text in memory is replaced only when the drive says the file is
+  there; the cursor goes to the start. If the file is longer than the free memory, its first part
+  is loaded and the status line says so.
+- **`f6` shows the directory**, a page at a time: any key for the next page, `run/stop` to go back.
+  At the end the status line shows the size of the text and the free bytes.
+- **`f4` starts a new text.**
+
+Load, new and quit ask `Y`/`N` first if the text has changes that are not saved.
+
+After each operation the status line shows the result until the next key: `Saved 1234 bytes`,
+`Loaded 1234 bytes`, or the drive's own message when something goes wrong, for example
+`Disk: 62, file not found,00,00`. If no drive answers on 8: `Drive 8 is not answering`.
+
+Saving goes at the speed of the KERNAL's serial routines, a few hundred bytes a second on a 1541:
+a 10 KB letter takes about half a minute.
 
 ---
 
@@ -43,9 +83,9 @@ border flashes and the character is not inserted.
 ## 2.1 Memory
 
 ```
-$0801   BASIC line (10 SYS ...) and the program, about 2.2 KB
+$0801   BASIC line (10 SYS ...) and the program, about 4.3 KB
         variables (BSS) and the PETSCII -> screen code table
-BUFBEG  the text, up to $CFFF: about 48 KB
+BUFBEG  the text, up to $CFFF: about 46 KB
 $D000   I/O
 $E000   KERNAL
 ```
@@ -77,13 +117,15 @@ character after the cursor). Then:
   part of the text. Nothing is copied. **`inst`** does the same on the other side: it moves `ge` up.
 - **Moving the cursor** moves the gap with it: a step to the left copies the character at `gs - 1`
   to `ge - 1` and moves both pointers down; a step to the right is the opposite. One step, one byte.
+  A jump (`f2`, `f8`, up, down, a page) copies the whole stretch of text between the cursor and its
+  target across the gap, in one block (`move_gap_to`, with `copy_up` / `copy_down`).
 
 The price is paid elsewhere, in two places:
 
-- A long jump moves the gap one character at a time, about 70 cycles per character to the right
-  and 110 to the left (0.07-0.11 ms). `f2` / `f8` on a letter of 5 KB take about half a second; on
-  a full 48 KB buffer, 3 to 5 seconds. Arrows, up and down, a page, cost nothing noticeable. (A
-  faster copy loop for long jumps is a possible improvement.)
+- A long jump copies every character it passes, about 20 cycles each (a loop with `(zp),y`, a page
+  at a time, that also counts the `return`s). `f2` / `f8` on a full 46 KB buffer take 1.2 to 1.6
+  seconds, the redraw included; on a letter of 5 KB, a fraction of a second. Arrows, up and down, a
+  page, cost nothing noticeable.
 - Whoever reads the text (to draw it) must jump over the gap: when the reading pointer reaches
   `gs`, routine `advance` moves it to `ge`.
 
@@ -127,18 +169,63 @@ After a key, `refresh` makes sure the cursor is on the screen:
 - if it is further down (`f8`), the line of the cursor goes to the middle of the screen.
 
 An edit on the first row can change where that row starts (deleting at its start can pull a word
-back into the line above): then the start is computed again from its paragraph.
+back into the line above): then the start is computed again from its paragraph. The same happens
+after an edit *above* the first row, which is possible only when keys come faster than a redraw
+(`f2`, a few letters and `f8` in a row): the text under `top_off` has moved.
 
-## 2.5 Testing
+## 2.5 The disk
 
-The program was tested in VICE, driven through its remote monitor, against a model of the same rules
-written in Python. After each group of keys the test compares the text, the cursor, the first line
-on the screen, the 24 rows drawn and the cursor cell with the model.
+The KERNAL does the work on the serial bus; the program opens two files on drive 8:
 
-- 1600 random keys on short texts (up to 15 lines): words of every length, words longer than a line,
-  `return`, `del`, `inst`, cursor keys, `home`, `clr`, `f2`, `f8`.
-- Three texts of about 3000 characters (110 lines), then 60 random moves each, page up and page down
-  included: scrolling in both directions, jumps to the start and the end.
+- logical file 15, secondary address 15: the **command channel**. Its name is a command for the
+  drive (`s0:name` scratches a file), and reading it gives the drive's last message, as text:
+  `00, ok,00,00`, `62, file not found,00,00`... `read_err` reads it after each step and turns the
+  first two digits into a number: 20 or more is an error.
+- logical file 2, secondary address 2: the **text**, opened as `name,s,w` (write a SEQ file) or
+  `name,s,r` (read it).
 
-The test ran with the free Open ROMs of the MEGA65 in place of the Commodore ROMs, so the last check
-is on the real machine.
+**Save** (`cmd_save`): scratch the old file, open `name,s,w`, check the error channel, then
+`CHKOUT 2` and one `CHROUT` per character, first the text before the gap and then the text after
+it; `CLOSE 2` and check the error channel again. The old file is scratched first, not replaced with
+`@0:name`, because the replace command has a bug on some 1541 drives. The price: if the save fails
+after the scratch, the old file is gone (the text is still in memory: save it again).
+
+**Load** (`cmd_load`): open `name,s,r` and check the error channel; only if the file is there, the
+buffer is emptied and `CHKIN 2` / `CHRIN` read the file into it, from `BUFBEG` up, counting the
+`return`s, until the end of the file (bit 6 of `STATUS`, `$90`, set with the last byte) or the end
+of the buffer. Then one `move_gap_to(0)` moves the whole text to the end of the buffer, with the
+cursor at the start.
+
+**Directory** (`cmd_dir`): the drive sends `$` as a BASIC program (load address; then for each line
+a link, the number of blocks and the text up to a 0). The program reads it with `CHRIN` and writes
+each line on the screen, skipping the control codes (the header is in reverse video).
+
+Two details that matter on the real machine:
+
+- `STATUS` keeps the "end of file" bit of the last read. Before each read from the drive the
+  program clears it (`lda #0 / sta $90`), otherwise the next read of the error channel would stop
+  after one character.
+- Every path, errors included, ends with `CLRCHN` and `CLOSE` of both files: a write file left open
+  on the drive becomes a "splat" file (`*seq` in the directory).
+
+If no drive answers, `OPEN` sets bit 7 of `STATUS` (device not present) or `CHKIN` returns an
+error: the program says `Drive 8 is not answering`.
+
+## 2.6 Testing
+
+Two test benches, both outside the repository, both against a model of the same rules written in
+Python:
+
+- **VICE**, driven through its remote monitor (step 1): 1600 random keys on short texts and three
+  texts of 110 lines with random moves, page up and down included. It ran with the free Open ROMs of
+  the MEGA65 in place of the Commodore ROMs; their disk routines do not work with VICE's drive
+  emulation, so the disk could not be tested there.
+- **A 6502 simulator** (py65) running `word64.prg` as it is (step 2), with the KERNAL's keyboard and
+  file routines replaced by Python: a drive with files, an error channel, a directory, write
+  protection and a drive that does not answer. It checks save, save over an existing file, new, load,
+  file not found, the name prompt, write protect, a file longer than the buffer, the directory in
+  pages and run/stop, quit. Being fast, it also ran the random-key test again: 40 short texts of
+  1500 keys and 16 texts of 320 lines with 300 random moves each. It found the edit above the first
+  row described in 2.4.
+
+The serial bus itself is the KERNAL's job, so the last check is on the real machine.

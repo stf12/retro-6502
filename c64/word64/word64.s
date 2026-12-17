@@ -3,6 +3,7 @@
 ;
 ; Step 1: the text engine. Type, move the cursor, insert and delete; the
 ; lines wrap on whole words at 39 columns, the screen scrolls with the cursor.
+; Step 2: the disk. Load and save SEQ files, the directory, a new text.
 ;
 ; Keys
 ;   letters, digits, signs   insert at the cursor (SHIFT: capitals)
@@ -14,7 +15,11 @@
 ;   clr  (shift + home)      end of the line
 ;   f1 / f7                  page up / page down
 ;   f2 / f8                  start / end of the text
-;   run/stop                 quit (asks first)
+;   f3                       load a text
+;   f5                       save the text
+;   f6                       the directory of the disk
+;   f4                       a new, empty text
+;   run/stop                 quit (asks first if the text is not saved)
 ;
 ; The text
 ;   The text is kept in a *gap buffer*: one block of RAM from the end of the
@@ -24,9 +29,9 @@
 ;       | text before | ...gap...  | text after   |
 ;
 ;   Typing writes at gs and moves it up; del moves gs down; inst moves ge up.
-;   Moving the cursor moves one character across the gap. So an edit never
+;   Moving the cursor moves characters across the gap. So an edit never
 ;   shifts the rest of the text, whatever its length. BASIC's ROM is switched
-;   off ($01 = $36) to read the RAM under it: about 42 KB of text.
+;   off ($01 = $36) to read the RAM under it: about 46 KB of text.
 ;   Characters are stored in PETSCII, as GETIN returns them; return is $0D.
 ;
 ; The screen
@@ -39,6 +44,12 @@
 ;   The whole screen is laid out again from the top line (`top`) after a
 ;   key, by scan_line, one line at a time. Keys typed faster than that are
 ;   all handled before the next redraw.
+;
+; The disk
+;   A text is a SEQ file on device 8, in PETSCII, one return at the end of
+;   each paragraph: what is in the buffer, as it is. The KERNAL does the
+;   talking (OPEN, CHKIN, CHRIN...); the drive's error channel (15) is read
+;   after each step, and its message shown on the status line.
 ;
 ; Positions
 ;   A *physical* position is an address in the buffer, never inside the gap
@@ -70,8 +81,25 @@ RPTFLG   = $028A                ; KERNAL: $80 = every key repeats
 MODE     = $0291                ; KERNAL: $80 = SHIFT + C= does not switch charset
 BLNSW    = $CC                  ; KERNAL: 0 = blink the KERNAL cursor
 
+STATUS   = $90                 ; KERNAL: I/O status (bit 6 end of file, bit 7 no device)
+
+READST   = $FFB7
+SETLFS   = $FFBA
+SETNAM   = $FFBD
+OPEN     = $FFC0
+CLOSE    = $FFC3
+CHKIN    = $FFC6
+CHKOUT   = $FFC9
+CLRCHN   = $FFCC
+CHRIN    = $FFCF
+CHROUT   = $FFD2
 GETIN    = $FFE4
 K_CLRSCR = $E544
+
+DEVICE   = 8                    ; the disk drive
+LF_CMD   = 15                   ; logical file: the command / error channel
+LF_FILE  = 2                    ; logical file: the text file (secondary address 2)
+NAME_MAX = 16                   ; a CBM file name
 
 ; --- the buffer -------------------------------------------------------------------
 
@@ -103,6 +131,10 @@ K_F1    = $85
 K_F2    = $89
 K_F7    = $88
 K_F8    = $8C
+K_F3    = $86
+K_F4    = $8A
+K_F5    = $87
+K_F6    = $8B
 K_STOP  = $03
 NONE    = $FF               ; "no row / no column / no line" ($FFFF for a position)
 
@@ -117,6 +149,7 @@ dst     = $FD                   ; the screen row being drawn
 tp      = $22                   ; move_gap_to: the target, as an address
 qp      = $24                   ; line_start_of: the position going back
 cp      = $26                   ; the cursor cell on the screen
+mp      = $28                   ; messages: the text being written
 
 ; ------------------------------------------------------------------------------------
 
@@ -177,7 +210,13 @@ main:
         beq @wait
 @key:   jsr GETIN
         beq main
-        jsr do_key
+        ldx msg_on              ; a message on the status line stays until a key
+        beq @k
+        ldx #0
+        stx msg_on
+        ldx #1
+        stx dirty
+@k:     jsr do_key
         lda quit
         beq main
 
@@ -236,12 +275,15 @@ do_key:
 ; the command keys and their routines
 key_codes:
         .byte CR, $8D, K_DEL, K_INST, K_LEFT, K_RIGHT, K_UP, K_DOWN
-        .byte K_HOME, K_CLR, K_F1, K_F7, K_F2, K_F8, K_STOP, 0
+        .byte K_HOME, K_CLR, K_F1, K_F7, K_F2, K_F8, K_STOP
+        .byte K_F3, K_F5, K_F6, K_F4, 0
         ; (address - 1: rts adds the 1)
 key_lo: .lobytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
         .lobytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_quit-1
+        .lobytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1
 key_hi: .hibytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
         .hibytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_quit-1
+        .hibytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1
 
 cmd_return:
         lda #CR
@@ -251,13 +293,23 @@ cmd_insert:
 edited:
         lda #1
         sta dirty
+        sta modified
         lda crow                ; an edit on the top row may move where it starts
         beq @fix
         cmp #NONE
-        bne @done
+        beq @fix
+        jsr cursor_log          ; an edit above the top line (keys typed faster
+        cpx top_off+1           ; than a redraw: f2, then letters, then f8)
+        bne @cmp                ; moves the text under top_off: start again
+        cmp top_off             ; from the cursor
+@cmp:   bcc @above
+        beq @above
+        rts
+@above: sta top_off
+        stx top_off+1
 @fix:   lda #1
         sta fixtop
-@done:  rts
+        rts
 
 full:   inc VIC_BORDER          ; buffer full: a flash in the border
         ldy #20
@@ -437,15 +489,13 @@ move_cursor:
         rts
 
 cmd_quit:
-        jsr status_quit
-@wait:  jsr GETIN
-        beq @wait
-        cmp #$59                ; y (PETSCII, unshifted)
+        lda modified            ; nothing to lose: quit at once
         beq @yes
-        cmp #$D9                ; Y
-        bne @no
-@yes:
-        lda #1
+        lda #<m_quit
+        ldy #>m_quit
+        jsr confirm
+        bcc @no
+@yes:   lda #1
         sta quit
         rts
 @no:    lda #1
@@ -613,21 +663,150 @@ move_gap_to:
         lda tp+1
         adc #>BUFBEG
         sta tp+1
-@left:  lda tp                  ; while gs > tp: one to the left
+        lda tp                  ; tp >= gs: the gap moves right
         cmp gs
         lda tp+1
         sbc gs+1
         bcs @right
-        jsr gap_left
-        jmp @left
-@right: lda gs                  ; while gs < tp: one to the right
-        cmp tp
+        ; left: the tmp characters before the cursor, [tp, gs), go to the
+        ; end of the gap, [ge - tmp, ge)
+        sec
+        lda gs
+        sbc tp
+        sta tmp
         lda gs+1
         sbc tp+1
-        bcs @done
-        jsr gap_right
-        bcc @right
+        sta tmp+1
+        lda tp
+        sta rp
+        sta gs
+        lda tp+1
+        sta rp+1
+        sta gs+1
+        sec
+        lda ge
+        sbc tmp
+        sta dst
+        sta ge
+        lda ge+1
+        sbc tmp+1
+        sta dst+1
+        sta ge+1
+        jmp copy_down
+@right: ; right: the tmp characters after the cursor, [ge, ge + tmp), go to
+        ; the start of the gap, [gs, gs + tmp)
+        sec
+        lda tp
+        sbc gs
+        sta tmp
+        lda tp+1
+        sbc gs+1
+        sta tmp+1
+        ora tmp
+        beq @done               ; already there
+        lda ge
+        sta rp
+        lda ge+1
+        sta rp+1
+        lda gs
+        sta dst
+        lda gs+1
+        sta dst+1
+        clc
+        lda ge
+        adc tmp
+        sta ge
+        lda ge+1
+        adc tmp+1
+        sta ge+1
+        lda tp
+        sta gs
+        lda tp+1
+        sta gs+1
+        jmp copy_up
 @done:  rts
+
+; copy_up: tmp bytes from rp to dst, the first one first (dst < rp is safe).
+; Counts the returns: they move to before the cursor.
+copy_up:
+        ldy #0
+        ldx tmp+1               ; whole pages
+        beq @part
+@page:  lda (rp),y
+        sta (dst),y
+        cmp #CR
+        beq @cr1
+@n1:    iny
+        bne @page
+        inc rp+1
+        inc dst+1
+        dex
+        bne @page
+@part:  ldx tmp                 ; the rest
+        beq @done
+@byte:  lda (rp),y
+        sta (dst),y
+        cmp #CR
+        beq @cr2
+@n2:    iny
+        dex
+        bne @byte
+@done:  rts
+@cr1:   inc para
+        bne @n1
+        inc para+1
+        jmp @n1
+@cr2:   inc para
+        bne @n2
+        inc para+1
+        jmp @n2
+
+; copy_down: tmp bytes from rp to dst, the last one first (dst > rp is safe).
+; Counts the returns: they move to after the cursor.
+copy_down:
+        clc                     ; the part beyond the whole pages first
+        lda rp+1
+        adc tmp+1
+        sta rp+1
+        clc
+        lda dst+1
+        adc tmp+1
+        sta dst+1
+        ldy tmp
+        beq @pages
+@byte:  dey
+        lda (rp),y
+        sta (dst),y
+        cmp #CR
+        beq @cr1
+@n1:    cpy #0
+        bne @byte
+@pages: ldx tmp+1               ; then the whole pages, from the last
+        beq @done
+@page:  dec rp+1
+        dec dst+1
+        ldy #0
+@b2:    dey
+        lda (rp),y
+        sta (dst),y
+        cmp #CR
+        beq @cr2
+@n2:    cpy #0
+        bne @b2
+        dex
+        bne @page
+@done:  rts
+@cr1:   jsr para_dec
+        jmp @n1
+@cr2:   jsr para_dec
+        jmp @n2
+
+para_dec:
+        lda para
+        bne @1
+        dec para+1
+@1:     dec para
+        rts
 
 ; text_length -> A/X: characters in the text
 text_length:
@@ -997,7 +1176,10 @@ refresh:
         stx top_off+1
         jsr layout
 @shown: jsr show_cursor
+        lda msg_on              ; a message keeps the status line until a key
+        bne @nostat
         jsr status
+@nostat:
         lda #0
         sta dirty
         rts
@@ -1196,13 +1378,56 @@ petscr_add:
 
 ; --- the status line -----------------------------------------------------------------------
 
+STATUS_MOD  = 17
+STATUS_LINE = 20
+STATUS_COL  = 27
+STATUS_FREE = 35
+
+; status: name (or Word64), * if not saved, line, column, free bytes
+;   " letter-to-anna  * L12    C5  Free 46124"
 status:
-        ldx #COLS-1
-@1:     lda status_text,x
-        ora #$80
-        sta SCREEN,x
+        ldx #COLS-1             ; a reversed blank bar
+        lda #' ' | $80
+@1:     sta SCREEN,x
         dex
         bpl @1
+        ldx name_len
+        beq @noname
+        dex
+@2:     ldy name,x              ; the file name, PETSCII -> screen code
+        lda petscr,y
+        ora #$80
+        sta SCREEN+1,x
+        dex
+        bpl @2
+        jmp @mod
+@noname:
+        ldx #5
+@3:     lda prog_name,x
+        ora #$80
+        sta SCREEN+1,x
+        dex
+        bpl @3
+@mod:   lda modified
+        beq @nums
+        lda #'*' | $80
+        sta SCREEN+STATUS_MOD
+@nums:  ldx #3
+@4:     lda free_label,x
+        ora #$80
+        sta SCREEN+STATUS_FREE-5,x
+        dex
+        bpl @4
+        lda #$4C | $80          ; L
+        sta SCREEN+STATUS_LINE-1
+        lda #$43 | $80          ; C
+        sta SCREEN+STATUS_COL-1
+        lda #<SCREEN
+        sta dst
+        lda #>SCREEN
+        sta dst+1
+        lda #$80
+        sta rev
         lda para                ; paragraph (line) number, from 1
         clc
         adc #1
@@ -1231,25 +1456,11 @@ status:
         ldx #STATUS_FREE
         jmp put_num
 
-status_quit:
-        ldx #COLS-1
-@1:     lda quit_text,x
-        ora #$80
-        sta SCREEN,x
-        dex
-        bpl @1
-        rts
+prog_name:  scrcode "Word64"
+free_label: scrcode "Free"
 
-status_text:
-        scrcode " Word64    Line       Col     Free      "
-STATUS_LINE = 16
-STATUS_COL  = 26
-STATUS_FREE = 35
-quit_text:
-        scrcode " Quit? The text will be lost.  (Y/N)    "
-
-; put_num: num (16 bits) in decimal on the status line from column X,
-; reversed, without leading zeros
+; put_num: num (16 bits) in decimal at (dst) + X, without leading zeros,
+; ORed with rev ($80: reversed). Returns X = the column after the number.
 put_num:
         stx tmp_row
         ldy #0                  ; digits, most significant first, into digits
@@ -1281,8 +1492,15 @@ put_num:
         bne @skip
 @show:  ldx tmp_row
 @put:   lda digits,y
-        ora #'0' | $80          ; screen code of the digit, reversed
-        sta SCREEN,x
+        ora #'0'                ; screen code of the digit
+        ora rev
+        sty digit
+        pha
+        txa
+        tay
+        pla
+        sta (dst),y
+        ldy digit
         inx
         iny
         cpy #5
@@ -1291,6 +1509,827 @@ put_num:
 
 pow_lo: .lobytes 10000, 1000, 100, 10, 1
 pow_hi: .hibytes 10000, 1000, 100, 10, 1
+
+
+; --- messages on the status line ----------------------------------------------------------
+
+; msg_clear: an empty reversed bar, mcol = 1
+msg_clear:
+        ldx #COLS-1
+        lda #' ' | $80
+@1:     sta SCREEN,x
+        dex
+        bpl @1
+        lda #1
+        sta mcol
+        rts
+
+; msg_str: the screen-code string at A/Y (ends with 0) from mcol
+msg_str:
+        sta mp
+        sty mp+1
+        ldy #0
+@1:     lda (mp),y
+        beq @done
+        ldx mcol
+        cpx #COLS
+        bcs @done
+        ora #$80
+        sta SCREEN,x
+        inc mcol
+        iny
+        bne @1
+@done:  rts
+
+; msg_pet: X bytes of PETSCII at A/Y from mcol
+msg_pet:
+        sta mp
+        sty mp+1
+        stx count
+        ldy #0
+@1:     cpy count
+        beq @done
+        ldx mcol
+        cpx #COLS
+        bcs @done
+        lda (mp),y
+        tax
+        lda petscr,x
+        ora #$80
+        ldx mcol
+        sta SCREEN,x
+        inc mcol
+        iny
+        bne @1
+@done:  rts
+
+; msg_num: num in decimal from mcol
+msg_num:
+        lda #<SCREEN
+        sta dst
+        lda #>SCREEN
+        sta dst+1
+        lda #$80
+        sta rev
+        ldx mcol
+        jsr put_num
+        stx mcol
+        rts
+
+; message: the string at A/Y as the whole status line; it stays there until
+; the next key
+message:
+        pha
+        tya
+        pha
+        jsr msg_clear
+        pla
+        tay
+        pla
+        jsr msg_str
+keep_msg:
+        lda #1
+        sta msg_on
+        sta dirty
+        rts
+
+; confirm: the question at A/Y, then a key. C = 1 for Y.
+confirm:
+        pha
+        tya
+        pha
+        jsr msg_clear
+        pla
+        tay
+        pla
+        jsr msg_str
+        jsr wait_key
+        cmp #$59                ; y (PETSCII, unshifted)
+        beq @yes
+        cmp #$D9                ; Y
+        beq @yes
+        clc
+        rts
+@yes:   sec
+        rts
+
+; wait_key -> A: the next key
+wait_key:
+        jsr GETIN
+        beq wait_key
+        rts
+
+; ask_name: type a file name on the status line, after the prompt at A/Y.
+; Starts from name (ename = name). return: C = 0, the name in ename / elen;
+; run/stop (or return with no name): C = 1.
+ask_name:
+        sta prompt
+        sty prompt+1
+        ldx name_len            ; start from the current name
+        stx elen
+        dex
+        bmi @draw
+@cp:    lda name,x
+        sta ename,x
+        dex
+        bpl @cp
+@draw:  jsr msg_clear
+        lda prompt
+        ldy prompt+1
+        jsr msg_str
+        lda #<ename
+        ldy #>ename
+        ldx elen
+        jsr msg_pet
+        ldx mcol                ; the cursor: a hole in the bar
+        lda #' '
+        sta SCREEN,x
+@key:   jsr wait_key
+        cmp #CR
+        beq @ok
+        cmp #K_STOP
+        beq @cancel
+        cmp #K_DEL
+        beq @del
+        jsr name_char           ; allowed in a name?
+        bcs @key
+        ldx elen
+        cpx #NAME_MAX
+        bcs @key
+        sta ename,x
+        inc elen
+        bne @draw
+@del:   lda elen
+        beq @key
+        dec elen
+        jmp @draw
+@ok:    lda elen
+        beq @key                ; no name yet: keep asking
+        clc
+        rts
+@cancel:
+        lda #1
+        sta dirty
+        sec
+        rts
+
+; name_char: C = 0 if A may go into a file name: letters, digits, signs;
+; not , : * ? = " (they mean something to the drive)
+name_char:
+        cmp #$C1                ; SHIFT + letter
+        bcc @1
+        cmp #$DB
+        bcc @ok
+        bcs @no
+@1:     cmp #$20
+        bcc @no
+        cmp #$60
+        bcs @no
+        ldx #5
+@2:     cmp bad_chars,x
+        beq @no
+        dex
+        bpl @2
+@ok:    clc
+        rts
+@no:    sec
+        rts
+
+bad_chars: .byte $2C, $3A, $2A, $3F, $3D, $22     ; , : * ? = "
+
+; --- the disk ----------------------------------------------------------------------------
+
+; set_fname: fname = the bytes at A/Y (X of them) + ename
+; (or, with C = 1, ename + the bytes)
+fname_pre:
+        jsr fname_bytes
+        jmp fname_name
+fname_post:
+        pha
+        tya
+        pha
+        txa
+        pha
+        lda #0
+        sta fname_len
+        jsr fname_name
+        pla
+        tax
+        pla
+        tay
+        pla
+        jmp fname_add
+fname_bytes:
+        pha
+        lda #0
+        sta fname_len
+        pla
+fname_add:                      ; append X bytes from A/Y
+        sta mp
+        sty mp+1
+        stx count
+        ldy #0
+@1:     cpy count
+        beq @done
+        lda (mp),y
+        ldx fname_len
+        sta fname,x
+        inc fname_len
+        iny
+        bne @1
+@done:  rts
+fname_name:                     ; append ename
+        lda #<ename
+        ldy #>ename
+        ldx elen
+        jmp fname_add
+
+; open_cmd: open the command channel (15) with fname as its command.
+; C = 1 if the drive does not answer.
+open_cmd:
+        lda #LF_CMD
+        ldx #DEVICE
+        ldy #15
+        jsr SETLFS
+        lda fname_len
+        ldx #<fname
+        ldy #>fname
+        jsr SETNAM
+        jsr OPEN
+        bcs @no
+        lda STATUS
+        bmi @no                 ; bit 7: device not present
+        clc
+        rts
+@no:    lda #LF_CMD
+        jsr CLOSE
+        sec
+        rts
+
+; open_file: open fname as file 2 with secondary address Y.
+; C = 1 if the drive does not answer.
+open_file:
+        lda #LF_FILE
+        ldx #DEVICE
+        jsr SETLFS
+        lda fname_len
+        ldx #<fname
+        ldy #>fname
+        jsr SETNAM
+        jsr OPEN
+        bcs @no
+        lda STATUS
+        bmi @no
+        clc
+        rts
+@no:    lda #LF_FILE
+        jsr CLOSE
+        sec
+        rts
+
+; read_err: the drive's message into errbuf ("62, FILE NOT FOUND,00,00").
+; Returns A = its number; C = 1 if it is an error (20 or more) or the drive
+; does not answer (then A = $FF).
+read_err:
+        ldx #LF_CMD
+        jsr CHKIN
+        bcs @none
+        lda #0                  ; STATUS may still say "end of file" from
+        sta STATUS              ; the last read: start clean
+        ldx #0
+@1:     jsr CHRIN
+        cmp #CR
+        beq @end
+        sta errbuf,x
+        inx
+        lda STATUS
+        bne @end
+        cpx #38
+        bcc @1
+@end:   stx err_len
+        jsr CLRCHN
+        lda err_len
+        cmp #2
+        bcc @none
+        lda errbuf              ; two digits -> a number
+        and #$0F
+        asl
+        sta tmp
+        asl
+        asl
+        clc
+        adc tmp                 ; tens * 10
+        sta tmp
+        lda errbuf+1
+        and #$0F
+        clc
+        adc tmp
+        cmp #20
+        rts                     ; C = 1 if >= 20
+@none:  jsr CLRCHN
+        lda #$FF
+        sec
+        rts
+
+; close_all: the text file and the command channel
+close_all:
+        jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        lda #LF_CMD
+        jmp CLOSE
+
+; show_err: "Disk: <the drive's message>", or "Drive 8 is not answering"
+show_err:
+        cmp #20                 ; a KERNAL error (1-9) or $FF: no answer
+        bcc not_answering
+        cmp #$FF
+        beq not_answering
+        jsr msg_clear
+        lda #<m_disk
+        ldy #>m_disk
+        jsr msg_str
+        lda #<errbuf
+        ldy #>errbuf
+        ldx err_len
+        jsr msg_pet
+        jmp keep_msg
+not_answering:
+        lda #<m_noans
+        ldy #>m_noans
+        jmp message
+
+; msg_working: "Saving name..." / "Loading name..." while the drive works
+msg_working:
+        pha
+        tya
+        pha
+        jsr msg_clear
+        pla
+        tay
+        pla
+        jsr msg_str
+        lda #<ename
+        ldy #>ename
+        ldx elen
+        jsr msg_pet
+        lda #<m_dots
+        ldy #>m_dots
+        jmp msg_str
+
+; --- f5: save ------------------------------------------------------------------------------
+; Scratch the old file, then write the new one. (Not "@0:", the replace
+; command, which has a bug on some 1541s.)
+
+cmd_save:
+        lda #<m_save
+        ldy #>m_save
+        jsr ask_name
+        bcc @go
+        rts
+@go:    lda #<m_saving
+        ldy #>m_saving
+        jsr msg_working
+        lda #<scratch_cmd       ; "s0:name" on the command channel
+        ldy #>scratch_cmd
+        ldx #3
+        jsr fname_pre
+        jsr open_cmd
+        bcc @1
+        jmp not_answering
+@1:     jsr read_err            ; "01, files scratched" (or 62 if new: fine)
+        bcc @open
+        cmp #62
+        beq @open
+        pha
+        jsr close_all
+        pla
+        jmp show_err
+@open:  lda #<write_seq         ; "name,s,w"
+        ldy #>write_seq
+        ldx #4
+        jsr fname_post
+        ldy #2
+        jsr open_file
+        bcc :+
+        jmp @fail
+:
+        jsr read_err
+        bcc :+
+        jmp @fail
+:
+        ldx #LF_FILE
+        jsr CHKOUT
+        bcs @fail
+        lda #<BUFBEG            ; the text before the gap...
+        sta rp
+        lda #>BUFBEG
+        sta rp+1
+@w1:    lda rp
+        cmp gs
+        bne @put1
+        lda rp+1
+        cmp gs+1
+        beq @after
+@put1:  ldy #0
+        lda (rp),y
+        jsr CHROUT
+        inc rp
+        bne @w1
+        inc rp+1
+        bne @w1
+@after: lda ge                  ; ... and after it
+        sta rp
+        lda ge+1
+        sta rp+1
+@w2:    lda rp+1
+        cmp #>BUF_END
+        beq @wrote
+        ldy #0
+        lda (rp),y
+        jsr CHROUT
+        inc rp
+        bne @w2
+        inc rp+1
+        bne @w2
+@wrote: jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        jsr read_err
+        bcs @fail
+        lda #LF_CMD
+        jsr CLOSE
+        jsr take_name           ; saved: this is the text's name now
+        lda #0
+        sta modified
+        jsr msg_clear
+        lda #<m_saved
+        ldy #>m_saved
+        jsr msg_str
+        jsr text_length
+        sta num
+        stx num+1
+        jsr msg_num
+        lda #<m_bytes
+        ldy #>m_bytes
+        jsr msg_str
+        jmp keep_msg
+@fail:  pha
+        jsr close_all
+        pla
+        jmp show_err
+
+; take_name: name = ename
+take_name:
+        ldx elen
+        stx name_len
+        dex
+        bmi @done
+@1:     lda ename,x
+        sta name,x
+        dex
+        bpl @1
+@done:  rts
+
+; --- f3: load ------------------------------------------------------------------------------
+; The text in memory is replaced only once the drive says the file is there.
+
+cmd_load:
+        lda modified
+        beq @ask
+        lda #<m_lose_load
+        ldy #>m_lose_load
+        jsr confirm
+        bcs @ask
+        lda #1
+        sta dirty
+        rts
+@ask:   lda #<m_load
+        ldy #>m_load
+        jsr ask_name
+        bcc @go
+        rts
+@go:    lda #<m_loading
+        ldy #>m_loading
+        jsr msg_working
+        lda #0                  ; the command channel, no command
+        sta fname_len
+        jsr open_cmd
+        bcc @1
+        jmp not_answering
+@1:     lda #<read_seq          ; "name,s,r"
+        ldy #>read_seq
+        ldx #4
+        jsr fname_post
+        ldy #2
+        jsr open_file
+        bcc :+
+        jmp @fail
+:
+        jsr read_err            ; 62, file not found...
+        bcc :+
+        jmp @fail
+:
+        ldx #LF_FILE
+        jsr CHKIN
+        bcc :+
+        jmp @fail
+:
+        jsr clear_text          ; now the old text goes
+        lda #0
+        sta truncated
+        sta STATUS
+@read:  lda gs+1                ; the buffer is full
+        cmp #>BUF_END
+        beq @full
+        jsr CHRIN
+        ldy #0
+        sta (gs),y
+        inc gs
+        bne @2
+        inc gs+1
+@2:     cmp #CR
+        bne @3
+        inc para
+        bne @3
+        inc para+1
+@3:     lda STATUS              ; end of file (or a read error: the drive's
+        beq @read               ; message will tell)
+        jmp @eof
+@full:  lda #1
+        sta truncated
+@eof:   jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        jsr read_err
+        php
+        pha
+        lda #LF_CMD
+        jsr CLOSE
+        pla
+        plp
+@after: php                     ; C = 1: an error to show
+        pha
+        lda #0                  ; the cursor at the start
+        sta tp
+        sta tp+1
+        jsr move_gap_to
+        lda #0
+        sta top_off
+        sta top_off+1
+        sta modified
+        jsr take_name
+        pla
+        plp
+        bcc @ok
+        jmp show_err
+@ok:    jsr msg_clear
+        lda truncated
+        beq @all
+        lda #<m_toolong
+        ldy #>m_toolong
+        jsr msg_str
+        jmp @n
+@all:   lda #<m_loaded
+        ldy #>m_loaded
+        jsr msg_str
+@n:     jsr text_length
+        sta num
+        stx num+1
+        jsr msg_num
+        lda #<m_bytes
+        ldy #>m_bytes
+        jsr msg_str
+        jmp keep_msg
+@fail:  pha
+        jsr close_all
+        pla
+        jmp show_err
+
+; clear_text: an empty buffer, cursor at the start
+clear_text:
+        lda #<BUFBEG
+        sta gs
+        lda #>BUFBEG
+        sta gs+1
+        lda #<BUF_END
+        sta ge
+        lda #>BUF_END
+        sta ge+1
+        lda #0
+        sta para
+        sta para+1
+        sta top_off
+        sta top_off+1
+        sta fixtop
+        sta vertical
+        lda #1
+        sta dirty
+        rts
+
+; --- f4: new -------------------------------------------------------------------------------
+
+cmd_new:
+        lda modified
+        beq @go
+        lda #<m_lose_new
+        ldy #>m_lose_new
+        jsr confirm
+        bcs @go
+        lda #1
+        sta dirty
+        rts
+@go:    jsr clear_text
+        lda #0
+        sta name_len
+        sta modified
+        rts
+
+; --- f6: directory -------------------------------------------------------------------------
+; LOAD"$",8 sends the directory as a BASIC program: a load address, then for
+; each line a link (2 bytes, 0 0 at the end), the blocks (2 bytes) and the
+; text up to a 0. Shown over the text, a page at a time.
+
+cmd_dir:
+        lda #<dollar
+        ldy #>dollar
+        ldx #1
+        jsr fname_bytes
+        ldy #0                  ; secondary address 0: as a program
+        jsr open_file
+        bcc @1
+        jmp not_answering
+@1:     ldx #LF_FILE
+        jsr CHKIN
+        bcc @2
+        jsr close_all
+        jmp not_answering
+@2:     lda #0
+        sta STATUS
+        jsr CHRIN               ; the load address
+        jsr CHRIN
+        jsr dir_page
+@line:  jsr CHRIN               ; the link: 0 0 = the end
+        sta tmp
+        jsr CHRIN
+        ora tmp
+        beq @end
+        lda STATUS
+        bne @end
+        jsr CHRIN               ; blocks
+        sta num
+        jsr CHRIN
+        sta num+1
+        lda #0
+        sta rev
+        ldx #0
+        jsr put_num
+        inx                     ; a space
+@ch:    stx mcol
+        jsr CHRIN
+        tay
+        beq @eol
+        ldx STATUS
+        bne @end
+        ldx mcol
+        cpy #$20                ; no control codes (the header is reversed)
+        bcc @ch
+        cpy #$80
+        bcc @show
+        cpy #$A0
+        bcc @ch
+@show:  lda petscr,y
+        cpx #COLS
+        bcs @skip
+        stx tmp
+        ldy tmp
+        sta (dst),y
+@skip:  inx
+        jmp @ch
+@eol:   jsr dir_next_row
+        bcc @line
+        jsr CLRCHN              ; run/stop: back to the text at once
+        lda #LF_FILE
+        jsr CLOSE
+        jmp @back
+@end:   jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        jsr msg_clear           ; the end: how big is the text
+        lda #<m_text
+        ldy #>m_text
+        jsr msg_str
+        jsr text_length
+        sta num
+        stx num+1
+        jsr msg_num
+        lda #<m_free
+        ldy #>m_free
+        jsr msg_str
+        sec
+        lda ge
+        sbc gs
+        sta num
+        lda ge+1
+        sbc gs+1
+        sta num+1
+        jsr msg_num
+        lda #<m_anykey
+        ldy #>m_anykey
+        jsr msg_str
+        jsr wait_key
+@back:  lda #0
+        sta msg_on
+        lda #1
+        sta dirty
+        rts
+
+; dir_page: clear the text rows, dst = the first one
+dir_page:
+        ldx #0
+        lda #' '
+@1:     sta SCREEN+COLS,x
+        sta SCREEN+COLS+$100,x
+        sta SCREEN+COLS+$200,x
+        sta SCREEN+$2E8,x
+        inx
+        bne @1
+        lda #<(SCREEN+COLS)
+        sta dst
+        lda #>(SCREEN+COLS)
+        sta dst+1
+        lda #0
+        sta dir_row
+        rts
+
+; dir_next_row: dst to the next row; after 24 rows, wait for a key and start
+; a new page. C = 1 if run/stop was pressed.
+dir_next_row:
+        clc
+        lda dst
+        adc #COLS
+        sta dst
+        bcc @1
+        inc dst+1
+@1:     inc dir_row
+        lda dir_row
+        cmp #TEXT_ROWS
+        bcc @ok
+        lda #<m_more
+        ldy #>m_more
+        jsr message
+        jsr wait_key
+        cmp #K_STOP
+        beq @stop
+        jsr dir_page
+@ok:    clc
+        rts
+@stop:  sec
+        rts
+
+; the bytes for the drive (PETSCII)
+scratch_cmd: .byte $53, $30, $3A         ; s0:
+write_seq:   .byte $2C, $53, $2C, $57    ; ,s,w
+read_seq:    .byte $2C, $53, $2C, $52    ; ,s,r
+dollar:      .byte $24                   ; $
+
+; the messages (screen codes, 0 at the end)
+m_load:      scrcode "Load: "
+             .byte 0
+m_save:      scrcode "Save: "
+             .byte 0
+m_loading:   scrcode "Loading "
+             .byte 0
+m_saving:    scrcode "Saving "
+             .byte 0
+m_dots:      scrcode "..."
+             .byte 0
+m_saved:     scrcode "Saved "
+             .byte 0
+m_loaded:    scrcode "Loaded "
+             .byte 0
+m_toolong:   scrcode "Too long! Loaded the first "
+             .byte 0
+m_bytes:     scrcode " bytes"
+             .byte 0
+m_disk:      scrcode "Disk: "
+             .byte 0
+m_noans:     scrcode "Drive 8 is not answering"
+             .byte 0
+m_more:      scrcode "More: any key (run/stop: stop)"
+             .byte 0
+m_text:      scrcode "Text "
+             .byte 0
+m_free:      scrcode " bytes, free "
+             .byte 0
+m_anykey:    scrcode ". Any key"
+             .byte 0
+m_quit:      scrcode "Text not saved. Quit anyway? (Y/N)"
+             .byte 0
+m_lose_load: scrcode "Text not saved. Load anyway? (Y/N)"
+             .byte 0
+m_lose_new:  scrcode "Text not saved. Clear it? (Y/N)"
+             .byte 0
 
 ; ------------------------------------------------------------------------------------------
 
@@ -1329,4 +2368,19 @@ linebuf:    .res COLS+1
 poslo:      .res COLS+1
 poshi:      .res COLS+1
 petscr:     .res 256
+modified:   .res 1              ; the text changed since it was loaded or saved
+msg_on:     .res 1              ; a message is on the status line
+mcol:       .res 1              ; messages: the next column
+rev:        .res 1              ; put_num: $80 reversed, 0 normal
+name:       .res NAME_MAX       ; the text's file name (PETSCII)
+name_len:   .res 1
+ename:      .res NAME_MAX       ; the name being typed
+elen:       .res 1
+fname:      .res NAME_MAX+4     ; what goes to SETNAM: "s0:" + name, name + ",s,w"...
+fname_len:  .res 1
+errbuf:     .res 40             ; the drive's last message
+err_len:    .res 1
+truncated:  .res 1              ; load: the file did not fit
+dir_row:    .res 1
+prompt:     .res 2
 ; the text starts here (BUFBEG) and goes up to $CFFF
