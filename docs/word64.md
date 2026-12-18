@@ -2,7 +2,9 @@
 
 A word processor for the C64, built step by step. Step 1 is the text engine: typing, editing,
 word wrap and scrolling. Step 2 is the disk: load and save, the directory. Step 3 is the menu
-bar. Step 4 is blocks (copy, cut, paste) and search (find, replace). Printing comes next.
+bar. Step 4 is blocks (copy, cut, paste) and search (find, replace). Step 5 is a file browser to
+open a text, and a script to read and write Word64's texts on the Mac. Step 6 lets the graphic
+characters of the keyboard be typed. Printing comes next.
 
 Source: `apps/word64/word64.s`. Build with `make word64`, try it with `make word64-run`
 (VICE) or copy `build/word64.prg` to the real machine and `RUN` it.
@@ -17,7 +19,7 @@ Source: `apps/word64/word64.s`. Build with `make word64`, try it with `make word
 The first row is the **status line**:
 
 ```
- letter-to-anna  * L12    C5  Free 43421
+ letter-to-anna  * L12    C5  Free 42562
 ```
 
 - the name of the text, once it has been loaded or saved (before that, `Word64`);
@@ -54,6 +56,7 @@ The program uses the lowercase character set: letters are lowercase, with `SHIFT
 | `C=` + `F` / `G` | find, find the next one |
 | `C=` + `R` | replace |
 | `C=` (a tap), `run/stop` | the menu bar (`run/stop` while selecting: selection off) |
+| `f3` | graphic characters on / off |
 
 Every key repeats when held, `del` and the cursor keys included. When the buffer is full the
 border flashes and the character is not inserted.
@@ -96,9 +99,24 @@ is, in PETSCII, with a `return` at the end of each paragraph, so other programs 
 - **`C=` + `S` saves.** The status line asks for the name, already filled in with the current one: type
   or change it (up to 16 characters; `, : * ? = "` are not allowed), then `return`. `run/stop`
   cancels. If a file with that name is there, it is replaced.
-- **`C=` + `O` opens a text.** Same prompt. The text in memory is replaced only when the drive says the file is
-  there; the cursor goes to the start. If the file is longer than the free memory, its first part
-  is loaded and the status line says so.
+- **`C=` + `O` opens a text.** It reads the disk's directory and lists the files that can hold a
+  text, SEQ and PRG, with their size in blocks and their type:
+
+  ```
+   Open a text  RETURN open  RUN/STOP back
+    (type a name)
+   letter             3     seq
+   test2              1     prg
+  ```
+
+  PRG too, because the Kung Fu Flash (and an SD2IEC) keeps a file on its SD card with no type,
+  and lists it as PRG: that is how a text saved there comes back.
+
+  Up and down choose (the list scrolls when it is longer than the screen), `return` opens,
+  `run/stop` goes back to the text. The first item, `(type a name)`, asks for the name on the
+  status line, as save does: for a file the list does not show. The text in memory is replaced
+  only when the drive says the file is there; the cursor goes to the start. If the file is longer
+  than the free memory, its first part is loaded and the status line says so.
 - **`C=` + `D` shows the directory**, a page at a time: any key for the next page, `run/stop` to go back.
   At the end the status line shows the size of the text and the free bytes.
 - **`C=` + `N` starts a new text.**
@@ -111,6 +129,40 @@ After each operation the status line shows the result until the next key: `Saved
 
 Saving goes at the speed of the KERNAL's serial routines, a few hundred bytes a second on a 1541:
 a 10 KB letter takes about half a minute.
+
+## Graphic characters
+
+`C=` + a key gives Word64's commands, so to type the graphic characters drawn on the front of the
+keys (on the left: lines, corners, blocks) press `f3` first. The status line turns green, and
+until `f3` again:
+
+- `C=` + a key types its graphic character;
+- the menu bar does not open (neither with a tap on `C=` nor with `run/stop`) and the `C=`
+  shortcuts do not work;
+- letters, `return`, `del`, the cursor keys and `f1`, `f2`, `f7`, `f8` work as usual.
+
+Only the graphics of `C=` exist in the lowercase / uppercase character set Word64 uses: the ones
+of `SHIFT` + a key are the capital letters there.
+
+## Texts on the Mac
+
+A text saved on a Kung Fu Flash or an SD2IEC is a file on its SD card, with the name given in
+Word64 in capitals (`LETTER`) and no extension. It is plain text, but in PETSCII, the C64's
+character set: opened as it is on the Mac, upper and lower case come out swapped and the capitals
+as strange characters. `tools/word64/word64_text.py` converts it both ways:
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · word64: a saved text to UTF-8…* | `make word64-txt FILE=/Volumes/KFF/LETTER` | writes `LETTER.txt` next to it, UTF-8, to open with any editor |
+| Tasks → *C64 · word64: a text from the Mac to Word64…* | `make word64-seq FILE=letter.txt` | writes `LETTER` next to it, PETSCII, to copy onto the SD card |
+
+From the Mac to the C64, what the C64 cannot show is replaced, and the script lists what it
+replaced: letters with accents lose them (`è` becomes `e`), typographic quotes and dashes become
+plain ones, `{ }` become `( )`. A text that goes C64 -> Mac -> C64 comes back the same.
+
+The graphic characters become the Unicode characters made for them (`┌─┐`, `▚`, `🮙`...); the
+less common ones are in its "Symbols for Legacy Computing" block, and need a recent font to be
+seen on the Mac. They go back to the C64 as they were.
 
 ## Blocks
 
@@ -154,9 +206,9 @@ Upper and lower case do not matter: `anna` finds `Anna` and `ANNA` too.
 ## 2.1 Memory
 
 ```
-$0801   BASIC line (10 SYS ...) and the program, about 6.9 KB
+$0801   BASIC line (10 SYS ...) and the program, about 7.8 KB
         variables (BSS) and the PETSCII -> screen code table
-BUFBEG  the text, up to $CFFF: about 43 KB
+BUFBEG  the text, up to $CFFF: about 42 KB
 $D000   I/O
 $E000   KERNAL ROM, and under it, in RAM, the clipboard (8000 bytes)
 ```
@@ -349,7 +401,35 @@ the cursor is already at its start: `ge` moves forward by its length (the old te
 gap) and the new text is typed in with `insert_char`. The next search starts after the new text,
 so replacing `a` with `aa` does not loop.
 
-## 2.9 Testing
+## 2.9 The file browser
+
+`file_list` reads the directory (`$`, as for `C=` + `D`) and keeps the SEQ and the PRG files. It
+needs memory for the list, and there is some that is always free: the gap. Each file takes 20
+bytes there (the name's length, the 16 bytes of the name, the blocks, the type), from `gs` up, as
+many as fit (at most 255). Nothing is lost: the gap holds no text, and opening a file empties the buffer anyway.
+
+A line of the directory is the blocks, then text like `   "letter"          seq`: `seq_entry`
+takes what is between the two quotes as the name and the three letters after the spaces as the
+type. The first line (the disk's name, between quotes too) is skipped; the last one, `blocks
+free.`, has no quotes. A "splat" file (`*seq`, not closed properly) is not listed.
+
+`choose_file` draws the list (`draw_list`) like a menu, the chosen item reversed in yellow, and
+`list_top` follows the chosen item when it goes past the first or the last row. The chosen name is
+copied into `ename`, where the name typed on the status line would be, so the load itself is the
+same code as before. The file is opened with its type, `name,s,r` or `name,p,r`: a 1541 refuses
+to read a PRG file as SEQ (`64, file type mismatch`). A name typed by hand is tried as SEQ, and
+after a 64 once more as PRG. The Kung Fu Flash does not look at the type at all.
+
+## 2.10 Graphic characters
+
+With `C=` held, the KERNAL gives the graphic character of the key, `$A1` to `$BF`: the codes Word64
+normally takes as shortcuts. `f3` flips `gfx_on`; while it is set, `do_key` inserts those codes
+like letters before looking at the table of commands, and ignores `run/stop`, and the main loop
+does not look for a tap on `C=`. The status line's colour (in the colour RAM, row 0) is chosen by
+`status` at each redraw: `COL_GFX`, light green, or `COL_STATUS`. On the screen they need nothing
+new: `petscr` already turns `$A0-$BF` into the screen codes `$60-$7F`.
+
+## 2.11 Testing
 
 Two test benches, both outside the repository, both against a model of the same rules written in
 Python:
@@ -374,5 +454,15 @@ Python:
   ended by an edit or `run/stop`; find from the cursor, next, from the top, not found, a match
   straddling the gap; replace with `Y`, `N`, `A`, `run/stop`, and with nothing. The random-key test
   gained copy, cut and paste in its model: 44 more texts, 6 of them of about 330 lines.
+- The file browser in the simulator: SEQ and PRG files listed with their types (a simulated 1541
+  refuses the wrong type; a simulated Kung Fu Flash lists everything as PRG), the sizes, choosing
+  and opening, a typed PRG name retried as PRG,
+  `(type a name)`, `run/stop`, a list of 40 files scrolling both ways, no drive, and a gap too small
+  for the whole list. The Mac script: the file `TEST1` saved by the real C64 on the Kung Fu Flash
+  converts to text and back to the same bytes; a text with accents and typographic signs converts
+  and opens in Word64.
+- Graphic characters in the simulator: the green status line, `C=` + keys typed (no shortcut, no
+  menu, `run/stop` ignored), the other keys, back with `f3`, and a text with graphics saved and
+  converted to the Mac and back. Every byte Word64 can type goes to the Mac and back the same.
 
 The serial bus itself is the KERNAL's job, so the last check is on the real machine.

@@ -18,7 +18,7 @@
 ;   clr  (shift + home)      end of the line
 ;   f1 / f7                  page up / page down
 ;   f2 / f8                  start / end of the text
-;   C= + O                   open (load) a text
+;   C= + O                   open a text: choose it in the list of the disk
 ;   C= + S                   save the text
 ;   C= + D                   the directory of the disk
 ;   C= + N                   a new, empty text
@@ -30,6 +30,9 @@
 ;   C= + R                   replace
 ;   (f3 - f6 are free, kept for later)
 ;   C= (a tap), run/stop     the menu bar (run/stop while selecting: selection off)
+;   f3                       graphics on / off: C= + a key types its graphic
+;                            character (the status line turns green; no menu
+;                            and no C= shortcuts until f3 again)
 ;
 ; The menu bar
 ;   It takes the place of the status line; a menu opens below it, over the
@@ -56,7 +59,7 @@
 ;   Typing writes at gs and moves it up; del moves gs down; inst moves ge up.
 ;   Moving the cursor moves characters across the gap. So an edit never
 ;   shifts the rest of the text, whatever its length. BASIC's ROM is switched
-;   off ($01 = $36) to read the RAM under it: about 43 KB of text.
+;   off ($01 = $36) to read the RAM under it: about 42 KB of text.
 ;   Characters are stored in PETSCII, as GETIN returns them; return is $0D.
 ;
 ; The screen
@@ -144,6 +147,7 @@ COL_TEXT   = 1                  ; white
 COL_STATUS = 14                 ; light blue (reversed: a light bar)
 COL_MENU   = 1                  ; white: the menu items (reversed)
 COL_CHOSEN = 7                  ; yellow: the chosen item and the open menu's title
+COL_GFX    = 13                 ; light green: the status line while graphics are on
 
 ; PETSCII
 CR      = $0D
@@ -159,6 +163,7 @@ K_F1    = $85
 K_F2    = $89
 K_F7    = $88
 K_F8    = $8C
+K_F3    = $86
 CB_N    = $AA                   ; C= + N, as GETIN gives it
 CB_O    = $B9                   ; C= + O
 CB_S    = $AE                   ; C= + S
@@ -251,8 +256,10 @@ main:
         beq @wait
         jsr refresh
 @wait:  jsr blink
-        jsr cbm_tap             ; a tap on C=: the menu
+        jsr cbm_tap             ; a tap on C=: the menu (not with graphics on)
         bcc @nokey
+        lda gfx_on
+        bne @nokey
         jsr cmd_menu
         jmp @quit
 @nokey: lda NDX
@@ -298,7 +305,18 @@ do_key:
         lda #0
         sta vertical
 @vert:
-        ldx #0
+        lda gfx_on              ; graphics on: C= + a key is its character,
+        beq @cmds               ; run/stop does nothing
+        lda key
+        cmp #K_STOP
+        bne @g1
+        rts
+@g1:    cmp #$A1
+        bcc @cmds
+        cmp #$C0
+        bcs @cmds
+        jmp cmd_insert
+@cmds:  ldx #0
 @find:  lda key_codes,x
         beq @text               ; not a command
         cmp key
@@ -330,16 +348,19 @@ key_codes:
         .byte CR, $8D, K_DEL, K_INST, K_LEFT, K_RIGHT, K_UP, K_DOWN
         .byte K_HOME, K_CLR, K_F1, K_F7, K_F2, K_F8, K_STOP
         .byte CB_O, CB_S, CB_D, CB_N, CB_Q
-        .byte CB_B, CB_C, CB_X, CB_V, CB_A, CB_F, CB_G, CB_R, 0
+        .byte CB_B, CB_C, CB_X, CB_V, CB_A, CB_F, CB_G, CB_R
+        .byte K_F3, 0
         ; (address - 1: rts adds the 1)
 key_lo: .lobytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
         .lobytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_stop-1
         .lobytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1, cmd_quit-1
         .lobytes cmd_mark-1, cmd_copy-1, cmd_cut-1, cmd_paste-1, cmd_selall-1, cmd_find-1, cmd_next-1, cmd_replace-1
+        .lobytes cmd_gfx-1
 key_hi: .hibytes cmd_return-1, cmd_return-1, cmd_del-1, cmd_inst-1, cmd_left-1, cmd_right-1, cmd_up-1, cmd_down-1
         .hibytes cmd_home-1, cmd_end-1, cmd_pgup-1, cmd_pgdn-1, cmd_top-1, cmd_bottom-1, cmd_stop-1
         .hibytes cmd_load-1, cmd_save-1, cmd_dir-1, cmd_new-1, cmd_quit-1
         .hibytes cmd_mark-1, cmd_copy-1, cmd_cut-1, cmd_paste-1, cmd_selall-1, cmd_find-1, cmd_next-1, cmd_replace-1
+        .hibytes cmd_gfx-1
 
 cmd_return:
         lda #CR
@@ -1481,8 +1502,16 @@ STATUS_COL  = 27
 STATUS_FREE = 35
 
 ; status: name (or Word64), * if not saved, line, column, free bytes
-;   " letter-to-anna  * L12    C5  Free 43421"
+;   " letter-to-anna  * L12    C5  Free 42562"
 status:
+        ldx #COLS-1             ; its colour: green while graphics are on
+        lda #COL_STATUS
+        ldy gfx_on
+        beq @c
+        lda #COL_GFX
+@c:     sta COLORRAM,x
+        dex
+        bpl @c
         lda mark_on             ; selecting: say so, and how to get out
         beq @plain
         ldx #COLS-1
@@ -1926,6 +1955,19 @@ cmd_mark:
         jsr cursor_log
         sta mark_off
         stx mark_off+1
+        rts
+
+; f3: graphics on / off. With graphics on, C= + a key types the graphic
+; character on its key ($A1-$BF): no menu, no C= shortcuts. A selection
+; ends (its keys are graphics now).
+cmd_gfx:
+        lda gfx_on
+        eor #1
+        sta gfx_on
+        lda #0
+        sta mark_on
+        lda #1
+        sta dirty
         rts
 
 ; run/stop: no block, or the menu
@@ -3002,11 +3044,20 @@ cmd_load:
         lda #1
         sta dirty
         rts
-@ask:   lda #<m_load
+@ask:   lda #$53                ; a typed name: SEQ first
+        sta open_type
+        jsr file_list           ; the texts on the disk, to choose from
+        bcs @out                ; (no drive: it said so)
+        jsr choose_file
+        bcs @back               ; run/stop
+        bne @go                 ; a file was chosen
+        lda #<m_load            ; "type a name"
         ldy #>m_load
         jsr ask_name
         bcc @go
-        rts
+@back:  lda #1
+        sta dirty
+@out:   rts
 @go:    lda #<m_loading
         ldy #>m_loading
         jsr msg_working
@@ -3015,8 +3066,15 @@ cmd_load:
         jsr open_cmd
         bcc @1
         jmp not_answering
-@1:     lda #<read_seq          ; "name,s,r"
-        ldy #>read_seq
+@1:     ldx #3                  ; "name,s,r" or "name,p,r"
+@rm:    lda read_seq,x
+        sta read_mode,x
+        dex
+        bpl @rm
+        lda open_type
+        sta read_mode+1
+        lda #<read_mode
+        ldy #>read_mode
         ldx #4
         jsr fname_post
         ldy #2
@@ -3025,9 +3083,19 @@ cmd_load:
         jmp @fail
 :
         jsr read_err            ; 62, file not found...
-        bcc :+
-        jmp @fail
-:
+        bcc @found
+        cmp #64                 ; 64, file type mismatch: a PRG file, typed as
+        bne @err                ; a name; once more as a PRG
+        lda open_type
+        cmp #$50
+        beq @err
+        lda #LF_FILE
+        jsr CLOSE
+        lda #$50                ; p
+        sta open_type
+        jmp @1
+@err:   jmp @fail
+@found:
         ldx #LF_FILE
         jsr CHKIN
         bcc :+
@@ -3105,6 +3173,409 @@ cmd_load:
         jsr close_all
         pla
         jmp show_err
+
+; --- the file browser (open) ------------------------------------------------------------------
+; The directory is read into the gap, which is free memory: one entry of
+; ENTRY_SIZE bytes per SEQ or PRG file (the name's length, the name, the
+; blocks, the type),
+; as many as fit (at most 255). The list shows them with "(type a name)"
+; first; up / down choose, return opens, run/stop goes back.
+
+ENTRY_SIZE = 20                 ; 1 length + 16 name + 2 blocks + 1 type
+ENTRY_TYPE = 19                 ; s or p (PETSCII)
+LIST_ROWS  = TEXT_ROWS
+
+; file_list: the SEQ files of the disk -> list_n entries from list_base.
+; C = 1 if the drive does not answer (the message is on the status line).
+file_list:
+        lda gs                  ; the list goes in the gap
+        sta list_base
+        lda gs+1
+        sta list_base+1
+        sec                     ; how many fit: (ge - gs) / ENTRY_SIZE, max 255
+        lda ge
+        sbc gs
+        sta tmp2
+        lda ge+1
+        sbc gs+1
+        sta tmp2+1
+        lda #0
+        sta list_cap
+        sta list_n
+@cap:   lda tmp2
+        sec
+        sbc #ENTRY_SIZE
+        tax
+        lda tmp2+1
+        sbc #0
+        bcc @capped
+        stx tmp2
+        sta tmp2+1
+        inc list_cap
+        lda list_cap
+        cmp #255
+        bne @cap
+@capped:
+        lda #<dollar            ; LOAD"$": the directory, as a program
+        ldy #>dollar
+        ldx #1
+        jsr fname_bytes
+        ldy #0
+        jsr open_file
+        bcc @1
+        jsr not_answering
+        sec
+        rts
+@1:     ldx #LF_FILE
+        jsr CHKIN
+        bcc @2
+        jsr close_all
+        jsr not_answering
+        sec
+        rts
+@2:     lda list_base         ; mp: where the next entry goes (fname_bytes
+        sta mp                  ; used it)
+        lda list_base+1
+        sta mp+1
+        lda #0
+        sta STATUS
+        jsr CHRIN               ; the load address
+        jsr CHRIN
+        jsr dir_line            ; the header (the disk's name): skipped
+        bcs @end
+@line:  jsr dir_line
+        bcs @end
+        jsr seq_entry           ; a SEQ file? into the list
+        jmp @line
+@end:   jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        clc
+        rts
+
+; dir_line: one line of the directory into errbuf (err_len bytes), the
+; blocks into num. C = 1 at the end.
+dir_line:
+        jsr CHRIN               ; the link: 0 0 = the end
+        sta tmp
+        jsr CHRIN
+        ora tmp
+        beq @end
+        lda STATUS
+        bne @end
+        jsr CHRIN
+        sta num
+        jsr CHRIN
+        sta num+1
+        ldx #0
+@ch:    stx err_len
+        jsr CHRIN
+        ldx err_len
+        cmp #0
+        beq @done
+        ldy STATUS
+        bne @end
+        cpx #38
+        bcs @ch                 ; too long: the rest is dropped
+        sta errbuf,x
+        inx
+        bne @ch
+@done:  clc
+        rts
+@end:   sec
+        rts
+
+; seq_entry: if the line in errbuf is a SEQ or a PRG file ( 12  "NAME"  SEQ ),
+; its name, blocks and type (s or p) become the next entry at mp (while there
+; is room). PRG too: the Kung Fu Flash and an SD2IEC call PRG a file that came
+; from an SD card without a type, as Word64's texts do once saved there.
+seq_entry:
+        lda list_n
+        cmp list_cap
+        bcc @room
+@none:  rts                     ; the list is full (or not a file)
+@room:  ldx #0                  ; the first quote
+@q1:    cpx err_len
+        bcs @none
+        lda errbuf,x
+        inx
+        cmp #$22
+        bne @q1
+        stx tmp_row             ; the name starts here...
+@q2:    cpx err_len
+        bcs @none
+        lda errbuf,x
+        cmp #$22
+        beq @q3
+        inx
+        bne @q2
+@q3:    txa                     ; ... and is this long
+        sec
+        sbc tmp_row
+        beq @no                 ; (an empty name)
+        cmp #NAME_MAX+1
+        bcs @no
+        sta count
+        inx
+@sp:    cpx err_len             ; the type, after the spaces
+        bcs @no
+        lda errbuf,x
+        cmp #' '
+        bne @type
+        inx
+        bne @sp
+@type:  lda errbuf,x            ; "SEQ" or "PRG" (a splat file, "*SEQ", is not)
+        sta tmp
+        cmp #$53
+        bne @prg
+        lda errbuf+1,x
+        cmp #$45
+        bne @no2
+        lda errbuf+2,x
+        cmp #$51
+        bne @no2
+        beq @ok
+@no2:   rts
+@prg:   cmp #$50
+        bne @no2
+        lda errbuf+1,x
+        cmp #$52
+        bne @no2
+        lda errbuf+2,x
+        cmp #$47
+        bne @no2
+@ok:    ldy #ENTRY_TYPE         ; the entry: type, length, name, blocks
+        lda tmp
+        sta (mp),y
+        ldy #0
+        lda count
+        sta (mp),y
+        ldx tmp_row
+@cp:    iny
+        lda errbuf,x
+        sta (mp),y
+        inx
+        cpy count
+        bne @cp
+        ldy #NAME_MAX+1
+        lda num
+        sta (mp),y
+        iny
+        lda num+1
+        sta (mp),y
+        clc
+        lda mp
+        adc #ENTRY_SIZE
+        sta mp
+        bcc @n
+        inc mp+1
+@n:     inc list_n
+@no:    rts
+
+; entry_addr: mp = the address of entry A (0 = the first file)
+entry_addr:
+        sta mp
+        lda #0
+        sta mp+1
+        asl mp                  ; * 4
+        rol mp+1
+        asl mp
+        rol mp+1
+        lda mp                  ; tmp2 = * 4
+        sta tmp2
+        lda mp+1
+        sta tmp2+1
+        asl mp                  ; * 16
+        rol mp+1
+        asl mp
+        rol mp+1
+        clc                     ; * 20 + list_base
+        lda mp
+        adc tmp2
+        sta mp
+        lda mp+1
+        adc tmp2+1
+        sta mp+1
+        clc
+        lda mp
+        adc list_base
+        sta mp
+        lda mp+1
+        adc list_base+1
+        sta mp+1
+        rts
+
+; choose_file: the list on the screen. Item 0 is "(type a name)", item k
+; the file k - 1. C = 1: run/stop. Else Z = 1 for "(type a name)", Z = 0 for
+; a file, its name in ename / elen.
+choose_file:
+        lda #0
+        sta list_sel
+        sta list_top
+@draw:  jsr draw_list
+@key:   jsr wait_key
+        cmp #K_DOWN
+        beq @down
+        cmp #K_UP
+        beq @up
+        cmp #K_STOP
+        beq @stop
+        cmp #CR
+        bne @key
+        jsr init_colors         ; return: the list goes
+        lda #1
+        sta dirty
+        lda list_sel
+        beq @typed              ; Z = 1: type a name
+        sec
+        sbc #1
+        jsr entry_addr
+        ldy #ENTRY_TYPE         ; open it with its type
+        lda (mp),y
+        sta open_type
+        ldy #0
+        lda (mp),y
+        sta elen
+        tax
+@cp:    lda (mp),y              ; (y = 1..len -> ename 0..len-1)
+        iny
+        lda (mp),y
+        sta ename-1,y
+        dex
+        bne @cp
+        lda #1                  ; Z = 0
+@typed: clc
+        rts
+@stop:  jsr init_colors
+        lda #1
+        sta dirty
+        sec
+        rts
+@down:  lda list_sel
+        cmp list_n              ; the last item is list_n
+        bcs @key
+        inc list_sel
+        lda list_sel            ; below the screen: scroll
+        sec
+        sbc list_top
+        cmp #LIST_ROWS
+        bcc @draw
+        inc list_top
+        jmp @draw
+@up:    lda list_sel
+        beq @key
+        dec list_sel
+        lda list_sel
+        cmp list_top
+        bcs @draw
+        dec list_top
+        jmp @draw
+
+; draw_list: the status line, and the items from list_top
+draw_list:
+        ldx #COLS-1
+@bar:   lda open_bar,x
+        ora #$80
+        sta SCREEN,x
+        dex
+        bpl @bar
+        lda #0
+        sta row
+@row:   ldx row                 ; dst / qp: the screen row and its colours
+        inx
+        lda scr_lo,x
+        sta dst
+        sta qp
+        lda scr_hi,x
+        sta dst+1
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta qp+1
+        lda #' '                ; an empty row first
+        ldy #COLS-1
+@clr:   sta (dst),y
+        dey
+        bpl @clr
+        lda row                 ; the item on this row
+        clc
+        adc list_top
+        sta tmpc
+        lda list_n
+        cmp tmpc
+        bcs @item
+        jmp @color              ; past the last one: empty
+@item:  lda tmpc
+        bne @file
+        ldy #0                  ; item 0
+@t:     lda m_typename,y
+        beq @color
+        iny
+        sta (dst),y
+        bne @t
+@file:  sec
+        sbc #1
+        jsr entry_addr
+        ldy #0
+        lda (mp),y
+        sta count
+@n:     iny                     ; the name from column 1
+        lda (mp),y
+        tax
+        lda petscr,x
+        sta (dst),y
+        cpy count
+        bne @n
+        ldy #NAME_MAX+1         ; its blocks at column 20
+        lda (mp),y
+        sta num
+        iny
+        lda (mp),y
+        sta num+1
+        lda #0
+        sta rev
+        ldx #20
+        jsr put_num
+        ldy #ENTRY_TYPE         ; and its type at column 26: seq / prg
+        lda (mp),y
+        ldx #0
+        cmp #$53
+        beq @ty
+        ldx #3
+@ty:    ldy #26
+@tc:    lda type_names,x
+        sta (dst),y
+        inx
+        iny
+        cpy #29
+        bne @tc
+@color: lda tmpc                ; the chosen one: reversed, yellow
+        cmp list_sel
+        bne @plain
+        ldy #COLS-1
+@r1:    lda (dst),y
+        ora #$80
+        sta (dst),y
+        lda #COL_CHOSEN
+        sta (qp),y
+        dey
+        bpl @r1
+        bmi @next
+@plain: ldy #COLS-1
+        lda #COL_TEXT
+@r2:    sta (qp),y
+        dey
+        bpl @r2
+@next:  inc row
+        lda row
+        cmp #LIST_ROWS
+        beq @done
+        jmp @row
+@done:  rts
+
+open_bar:   scrcode " Open a text  RETURN open  RUN/STOP back"
+type_names: scrcode "seqprg"
+m_typename: scrcode " (type a name)"
+            .byte 0
 
 ; clear_text: an empty buffer, cursor at the start
 clear_text:
@@ -3442,4 +3913,12 @@ s_wrapped:  .res 1
 rcount:     .res 2
 r_all:      .res 1
 prompt:     .res 2
+list_base:  .res 2              ; the file browser: where the list is (in the gap)
+list_cap:   .res 1              ; ... how many entries fit
+list_n:     .res 1              ; ... how many files
+list_sel:   .res 1              ; ... the chosen item (0: type a name)
+list_top:   .res 1              ; ... the item on the first row
+gfx_on:     .res 1              ; f3: C= + a key types graphics
+open_type:  .res 1              ; open: s or p, the type of the file to read
+read_mode:  .res 4              ; ... ",s,r" or ",p,r"
 ; the text starts here (BUFBEG) and goes up to $CFFF

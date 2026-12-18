@@ -21,7 +21,8 @@ apps/        the applications, for one machine or more
   word64/    Word64, a word processor for the C64: word64.s + word64.mk
 tools/       host tools in Python: running, emulating, converting, measuring
   flappy/    ... the ones that serve only Flappy
-  turtles/   ... and only Defender of the Turtles (see Tools below)
+  turtles/   ... only Defender of the Turtles
+  word64/    ... and only Word64 (see Tools below)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -370,25 +371,29 @@ Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.m
 ## Word64 (C64 word processor)
 
 A word processor for the C64, written step by step. Done so far: the text
-engine (step 1), the disk (step 2), the menu bar (step 3), blocks and search
-(step 4). Type and edit up to about 43 KB of text; the lines wrap on whole
-words at 39 columns and the screen scrolls with the cursor. Texts are saved
-and loaded as SEQ files on drive 8. The status line shows the file name, `*`
-if not saved, the line (paragraph), the column and the free bytes.
+engine (step 1), the disk (step 2), the menu bar (step 3), blocks and
+search (step 4), a file browser and texts on the Mac (step 5). Type and
+edit up to about 42 KB of text; the lines wrap on whole words at 39
+columns and the screen scrolls with the cursor. Texts are saved and loaded
+as SEQ files on drive 8. The status line shows the file name, `*` if not
+saved, the line (paragraph), the column and the free bytes.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · word64: build* | `make word64` | builds `build/word64.prg` |
 | Tasks → *C64 · word64: run in VICE* | `make word64-run` | opens it in VICE |
+| Tasks → *C64 · word64: a saved text to UTF-8…* | `make word64-txt FILE=…/LETTER` | a text saved by Word64, to read on the Mac |
+| Tasks → *C64 · word64: a text from the Mac to Word64…* | `make word64-seq FILE=…/letter.txt` | a text from the Mac, for Word64 |
 
-Keys: a tap on `C=` (or `run/stop`) opens the menu bar (File, Edit, Search,
-Go). `C=` + `O` open, `C=` + `S` save, `C=` + `D` directory, `C=` + `N` new,
-`C=` + `Q` quit; `C=` + `B` selection on / off, `C=` + `C` / `X` / `V` copy, cut,
-paste, `C=` + `A` select all; `C=` + `F` find, `C=` + `G` next, `C=` + `R`
-replace. Cursor keys to move, `del` / `inst` to delete before / under the
-cursor, `home` / `clr` for the start / end of the line, `f1` / `f7` for a
-page up / down, `f2` / `f8` for the start / end of the text. Next step:
-printing.
+Keys: a tap on `C=` (or `run/stop`) opens the menu bar (File, Edit,
+Search, Go). `C=` + `O` open (a list of the texts on the disk), `C=` + `S`
+save, `C=` + `D` directory, `C=` + `N` new, `C=` + `Q` quit; `C=` + `B`
+selection on / off, `C=` + `C` / `X` / `V` copy, cut, paste, `C=` + `A`
+select all; `C=` + `F` find, `C=` + `G` next, `C=` + `R` replace. Cursor
+keys to move, `del` / `inst` to delete before / under the cursor, `home` /
+`clr` for the start / end of the line, `f1` / `f7` for a page up / down,
+`f2` / `f8` for the start / end of the text, `f3` graphic characters on /
+off (`C=` + a key types them). Next step: printing.
 
 How to use it and how it is built (the gap buffer, the line layout, the disk, the menus,
 the clipboard under the KERNAL, the search):
@@ -514,6 +519,8 @@ top of the script; most of them have a make target.
 | `turtles_profile.py` | where the game's CPU time goes, frame by frame |
 | `turtles_balance.py` | a bot plays the game and counts the eggs saved and lost |
 | `turtles_figures.py` | the figures of `docs/turtles.md` |
+| **Word64** (`tools/word64/`) | |
+| `word64_text.py` | a text saved by Word64 (PETSCII) to UTF-8 and back |
 
 ## Notes
 

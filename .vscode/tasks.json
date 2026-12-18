@@ -170,6 +170,20 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · word64: a saved text to UTF-8…",
+      "type": "shell",
+      "command": "make word64-txt FILE=\"${input:word64Seq}\"",
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "C64 · word64: a text from the Mac to Word64…",
+      "type": "shell",
+      "command": "make word64-seq FILE=\"${input:word64Txt}\"",
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
       "label": "C64 · sidpiano: build",
       "type": "shell",
       "command": "make sidpiano",
@@ -308,6 +322,18 @@
   ],
 
   "inputs": [
+    {
+      "id": "word64Seq",
+      "type": "promptString",
+      "description": "Text saved by Word64 (the file from the SD card, e.g. /Volumes/KFF/LETTER)",
+      "default": ""
+    },
+    {
+      "id": "word64Txt",
+      "type": "promptString",
+      "description": "UTF-8 text file to convert for Word64 (e.g. letter.txt)",
+      "default": ""
+    },
     {
       "id": "photoImage",
       "type": "promptString",
