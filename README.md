@@ -383,7 +383,7 @@ if not saved, the line (paragraph), the column and the free bytes.
 
 Keys: a tap on `C=` (or `run/stop`) opens the menu bar (File, Edit, Search,
 Go). `C=` + `O` open, `C=` + `S` save, `C=` + `D` directory, `C=` + `N` new,
-`C=` + `Q` quit; `C=` + `B` mark a block, `C=` + `C` / `X` / `V` copy, cut,
+`C=` + `Q` quit; `C=` + `B` selection on / off, `C=` + `C` / `X` / `V` copy, cut,
 paste, `C=` + `A` select all; `C=` + `F` find, `C=` + `G` next, `C=` + `R`
 replace. Cursor keys to move, `del` / `inst` to delete before / under the
 cursor, `home` / `clr` for the start / end of the line, `f1` / `f7` for a

@@ -23,13 +23,13 @@
 ;   C= + D                   the directory of the disk
 ;   C= + N                   a new, empty text
 ;   C= + Q                   quit (asks first if the text is not saved)
-;   C= + B                   mark a block: its other end is the cursor
+;   C= + B                   selection on / off: a block from here to the cursor
 ;   C= + C / X / V           copy / cut the block, paste
 ;   C= + A                   select all
 ;   C= + F / G               find, find the next one
 ;   C= + R                   replace
 ;   (f3 - f6 are free, kept for later)
-;   C= (a tap), run/stop     the menu bar (run/stop with a block: unmark it)
+;   C= (a tap), run/stop     the menu bar (run/stop while selecting: selection off)
 ;
 ; The menu bar
 ;   It takes the place of the status line; a menu opens below it, over the
@@ -142,6 +142,8 @@ COL_BORDER = 14                 ; light blue
 COL_BACK   = 6                  ; blue
 COL_TEXT   = 1                  ; white
 COL_STATUS = 14                 ; light blue (reversed: a light bar)
+COL_MENU   = 1                  ; white: the menu items (reversed)
+COL_CHOSEN = 7                  ; yellow: the chosen item and the open menu's title
 
 ; PETSCII
 CR      = $0D
@@ -1481,7 +1483,16 @@ STATUS_FREE = 35
 ; status: name (or Word64), * if not saved, line, column, free bytes
 ;   " letter-to-anna  * L12    C5  Free 43421"
 status:
-        ldx #COLS-1             ; a reversed blank bar
+        lda mark_on             ; selecting: say so, and how to get out
+        beq @plain
+        ldx #COLS-1
+@s:     lda select_bar,x
+        ora #$80
+        sta SCREEN,x
+        dex
+        bpl @s
+        rts
+@plain: ldx #COLS-1             ; a reversed blank bar
         lda #' ' | $80
 @1:     sta SCREEN,x
         dex
@@ -1552,6 +1563,7 @@ status:
         jmp put_num
 
 prog_name:  scrcode "Word64"
+select_bar: scrcode " SELECT  C=C copy  C=X cut  RUN/STOP end"
 free_label: scrcode "Free"
 
 ; put_num: num (16 bits) in decimal at (dst) + X, without leading zeros,
@@ -1707,9 +1719,10 @@ menu_closed:
         sta msg_on
         lda #1
         sta dirty
-        rts
+        jmp init_colors         ; the menu's colours away
 
-; draw_menu: the bar on row 0, the open menu below its title
+; draw_menu: the bar on row 0, the open menu below its title. Everything is
+; reversed; the open menu's title and the chosen item are in COL_CHOSEN.
 draw_menu:
         ldx #COLS-1             ; the bar: titles in reverse
 @1:     lda bar_text,x
@@ -1717,14 +1730,18 @@ draw_menu:
         sta SCREEN,x
         dex
         bpl @1
-        ldx menu_cur            ; the open menu's title: not reversed
+        ldx #COLS-1             ; the bar's colour, then the open menu's title
+        lda #COL_STATUS         ; in the colour of the chosen one
+@c:     sta COLORRAM,x
+        dex
+        bpl @c
+        ldx menu_cur
         lda title_col,x
         tay
         lda title_len,x
         sta count
-@2:     lda SCREEN,y
-        and #$7F
-        sta SCREEN,y
+        lda #COL_CHOSEN
+@2:     sta COLORRAM,y
         iny
         dec count
         bne @2
@@ -1745,6 +1762,11 @@ draw_menu:
         lda scr_hi,x
         adc #0
         sta dst+1
+        clc                     ; qp = the same place in the colour RAM
+        adc #>(COLORRAM - SCREEN)
+        sta qp+1
+        lda dst
+        sta qp
         lda tmp_row             ; mp = the item's text
         clc
         adc row
@@ -1753,25 +1775,27 @@ draw_menu:
         sta mp
         lda item_hi,x
         sta mp+1
-        lda #$80                ; reversed, or not for the chosen one
+        lda #COL_MENU           ; all reversed: white, the chosen one yellow
         ldx row
         cpx menu_item
         bne @3
-        lda #0
-@3:     sta rev
+        lda #COL_CHOSEN
+@3:     sta tmpc
+        ldy #ITEM_W+1           ; its colour, margins included
+@col:   sta (qp),y
+        dey
+        bpl @col
         ldy #0
-        lda #' '
-        ora rev
+        lda #' ' | $80
         sta (dst),y
 @ch:    lda (mp),y
-        ora rev
+        ora #$80
         iny
         sta (dst),y
         cpy #ITEM_W
         bne @ch
         iny
-        lda #' '
-        ora rev
+        lda #' ' | $80
         sta (dst),y
         inc row
         lda row
@@ -1842,7 +1866,8 @@ it_pgdn:    scrcode "Page down      F7"
 
 ; --- blocks ---------------------------------------------------------------------------------
 ; The block runs from the mark (mark_off, a logical position) to the cursor,
-; whichever comes first. Moves keep it; an edit ends it.
+; whichever comes first. Moves keep it; an edit, copy, cut, C= + B and
+; run/stop end it. While it is on, the status line says SELECT.
 
 ; block_range: blk_lo_l / blk_hi_l = the block, logical. C = 1: no block.
 block_range:
@@ -1887,17 +1912,21 @@ block_range:
 @none:  sec
         rts
 
-; C= + B: a new mark at the cursor (run/stop or an edit: no block)
+; C= + B: selection on, the mark at the cursor; again: selection off.
+; (Also off: run/stop, an edit, copy, cut, paste.)
 cmd_mark:
         lda #1
         sta dirty
+        lda mark_on
+        beq @on
+        lda #0
         sta mark_on
+        rts
+@on:    inc mark_on
         jsr cursor_log
         sta mark_off
         stx mark_off+1
-        lda #<m_mark
-        ldy #>m_mark
-        jmp message
+        rts
 
 ; run/stop: no block, or the menu
 cmd_stop:
@@ -1983,6 +2012,8 @@ clip_block:
 cmd_copy:
         jsr clip_block
         bcs @out
+        lda #0                  ; copied: the selection is over
+        sta mark_on
         lda #<m_copied
         ldy #>m_copied
         jsr msg_bytes
@@ -3299,8 +3330,6 @@ m_quit:      scrcode "Text not saved. Quit anyway? (Y/N)"
 m_lose_load: scrcode "Text not saved. Open anyway? (Y/N)"
              .byte 0
 m_lose_new:  scrcode "Text not saved. Clear it? (Y/N)"
-             .byte 0
-m_mark:      scrcode "Block: move, then C=C copy, C=X cut"
              .byte 0
 m_noblock:   scrcode "No block: mark one with C=B"
              .byte 0

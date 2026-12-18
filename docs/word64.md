@@ -48,12 +48,12 @@ The program uses the lowercase character set: letters are lowercase, with `SHIFT
 | `C=` + `D` | the directory of the disk |
 | `C=` + `N` | a new, empty text |
 | `C=` + `Q` | quit (asks first if the text is not saved) |
-| `C=` + `B` | mark a block: from here to the cursor |
+| `C=` + `B` | selection on (a block from here to the cursor) / off |
 | `C=` + `C` / `X` / `V` | copy / cut the block, paste |
 | `C=` + `A` | select all |
 | `C=` + `F` / `G` | find, find the next one |
 | `C=` + `R` | replace |
-| `C=` (a tap), `run/stop` | the menu bar (`run/stop` with a block: unmark it) |
+| `C=` (a tap), `run/stop` | the menu bar (`run/stop` while selecting: selection off) |
 
 Every key repeats when held, `del` and the cursor keys included. When the buffer is full the
 border flashes and the character is not inserted.
@@ -114,17 +114,25 @@ a 10 KB letter takes about half a minute.
 
 ## Blocks
 
-1. Put the cursor at one end of the block and press `C=` + `B` (Edit → Mark block).
+1. Put the cursor at one end of the block and press `C=` + `B` (Edit → Mark block). Word64 is now
+   selecting, and the status line says so, with the way out:
+
+   ```
+    SELECT  C=C copy  C=X cut  RUN/STOP end
+   ```
+
 2. Move the cursor to the other end, with any move: arrows, `home`, `clr`, pages, `f2`, `f8`. The
    block is shown in reverse as it grows, forwards or backwards.
-3. `C=` + `C` copies it, `C=` + `X` cuts it.
+3. `C=` + `C` copies it, `C=` + `X` cuts it. Either ends the selection: the cursor is free again,
+   to go where the text is wanted.
 
-`C=` + `V` pastes what was copied or cut at the cursor, as many times as needed; the cursor ends up
-after the pasted text. `C=` + `A` (Select all) makes the whole text the block.
+`C=` + `V` pastes what was copied or cut at the cursor, as many times as needed, selecting or not;
+the cursor ends up after the pasted text. With an empty clipboard it does nothing but say so.
+`C=` + `A` (Select all) starts a selection that holds the whole text.
 
-`C=` + `B` again starts a new block where the cursor is. `run/stop`, or any change to the text,
-unmarks the block. A block can be copied or cut if it is no longer than 8000 bytes; the clipboard
-takes nothing from the text's memory.
+The selection also ends with `C=` + `B` again, with `run/stop`, or with any change to the text. A
+block can be copied or cut if it is no longer than 8000 bytes; the clipboard takes nothing from the
+text's memory.
 
 ## Search and replace
 
@@ -302,7 +310,8 @@ changing menu, just asks for a full redraw (`dirty`), which puts back the text a
 
 The block is the mark (`mark_off`, a logical position, so the gap can move under it) and the cursor,
 whichever comes first: `block_range` gives the two ends. Moves keep it; `edited`, called by every
-change to the text, ends it. To show it, `layout` turns its ends into physical positions and
+change to the text, ends it, and so do copy, cut, `C=` + `B` and `run/stop`. While it is on,
+`status` draws the SELECT line instead of the usual one. To show it, `layout` turns its ends into physical positions and
 reverses each character whose position (`poslo` / `poshi`, from `scan_line`) is between them.
 
 **The clipboard lives under the KERNAL ROM.** The C64 has RAM under every ROM. A write to
