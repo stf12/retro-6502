@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="330" viewBox="0 0 680 330" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The medley: Jingle Bells, a bridge, We Wish You a Merry Christmas</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="330" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">The medley: about two minutes, then again</text>
+<text x="30" y="48" font-size="12" fill="#5F5E5A" text-anchor="start">Three songs that chain by themselves; the tempo slows and speeds up bar by bar between them.</text>
+<rect x="40" y="80" width="18.5905" height="40" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
+<rect x="58.5905" y="80" width="148.724" height="40" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="132.952" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">chorus</text>
+<rect x="207.314" y="80" width="148.724" height="40" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="281.676" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">verse</text>
+<rect x="356.038" y="80" width="83.6571" height="40" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="397.867" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">chorus</text>
+<rect x="439.695" y="80" width="36.019" height="40" fill="#FDEDEC" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="457.705" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">bridge</text>
+<rect x="475.714" y="80" width="5.80952" height="40" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<rect x="481.524" y="80" width="46.4762" height="40" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="504.762" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">A</text>
+<rect x="528" y="80" width="46.4762" height="40" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="551.238" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">B</text>
+<rect x="574.476" y="80" width="49.9619" height="40" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="599.457" y="104" font-size="11" fill="#2C2C2A" text-anchor="middle">A ↑</text>
+<rect x="624.438" y="80" width="25.5619" height="40" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>
+<text x="40" y="72" font-size="12" fill="#0F6E56" text-anchor="start" font-weight="500">Jingle Bells, 4/4</text>
+<text x="435.695" y="72" font-size="12" fill="#C0392B" text-anchor="end" font-weight="500">bridge</text>
+<text x="479.714" y="72" font-size="12" fill="#534AB7" text-anchor="start" font-weight="500">We Wish You, 3/4</text>
+<line x1="40" y1="120" x2="40" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="40" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">0 s</text>
+<line x1="136.825" y1="120" x2="136.825" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="136.825" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">20 s</text>
+<line x1="233.651" y1="120" x2="233.651" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="233.651" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">40 s</text>
+<line x1="330.476" y1="120" x2="330.476" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="330.476" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">60 s</text>
+<line x1="427.302" y1="120" x2="427.302" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="427.302" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">80 s</text>
+<line x1="524.127" y1="120" x2="524.127" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="524.127" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">100 s</text>
+<line x1="620.952" y1="120" x2="620.952" y2="126" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="620.952" y="138" font-size="10" fill="#5F5E5A" text-anchor="middle">120 s</text>
+<text x="30" y="158" font-size="11" fill="#5F5E5A" text-anchor="start">A ↑: the last A one tone higher; then a coda and a breath of silence.</text>
+<text x="30" y="180" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">tempo (quarter notes a minute)</text>
+<line x1="40" y1="290" x2="650" y2="290" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="34" y="294" font-size="10" fill="#5F5E5A" text-anchor="end">60</text>
+<line x1="40" y1="260" x2="650" y2="260" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="34" y="264" font-size="10" fill="#5F5E5A" text-anchor="end">90</text>
+<line x1="40" y1="230" x2="650" y2="230" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="34" y="234" font-size="10" fill="#5F5E5A" text-anchor="end">120</text>
+<line x1="40" y1="200" x2="650" y2="200" stroke="#B4B2A9" stroke-width="0.5"/>
+<text x="34" y="204" font-size="10" fill="#5F5E5A" text-anchor="end">150</text>
+<path d="M40 225 H49.2952 L49.2952 225 H58.5905 L58.5905 225 H67.8857 L67.8857 225 H77.181 L77.181 225 H86.4762 L86.4762 225 H95.7714 L95.7714 225 H105.067 L105.067 225 H114.362 L114.362 225 H123.657 L123.657 225 H132.952 L132.952 225 H142.248 L142.248 225 H151.543 L151.543 225 H160.838 L160.838 225 H170.133 L170.133 225 H179.429 L179.429 225 H188.724 L188.724 225 H198.019 L198.019 225 H207.314 L207.314 225 H216.61 L216.61 225 H225.905 L225.905 225 H235.2 L235.2 225 H244.495 L244.495 225 H253.79 L253.79 225 H263.086 L263.086 225 H272.381 L272.381 225 H281.676 L281.676 225 H290.971 L290.971 225 H300.267 L300.267 225 H309.562 L309.562 225 H318.857 L318.857 225 H328.152 L328.152 225 H337.448 L337.448 225 H346.743 L346.743 225 H356.038 L356.038 225 H365.333 L365.333 225 H374.629 L374.629 225 H383.924 L383.924 225 H393.219 L393.219 225 H402.514 L402.514 242.857 H413.359 L413.359 256.25 H425.752 L425.752 266.667 H439.695 L439.695 275 H451.314 L451.314 256.25 H460.61 L460.61 242.857 H468.743 L468.743 225 H475.714 L475.714 200 H481.524 L481.524 200 H487.333 L487.333 200 H493.143 L493.143 200 H498.952 L498.952 200 H504.762 L504.762 200 H510.571 L510.571 200 H516.381 L516.381 200 H522.19 L522.19 200 H528 L528 200 H533.81 L533.81 200 H539.619 L539.619 200 H545.429 L545.429 200 H551.238 L551.238 200 H557.048 L557.048 200 H562.857 L562.857 200 H568.667 L568.667 200 H574.476 L574.476 200 H580.286 L580.286 200 H586.095 L586.095 200 H591.905 L591.905 200 H597.714 L597.714 200 H603.524 L603.524 200 H609.333 L609.333 225 H616.305 L616.305 242.857 H624.438 L624.438 256.25 H633.733 L633.733 256.25 H643.029 L643.029 225 H650 " fill="none" stroke="#534AB7" stroke-width="2"/>
+<text x="409.695" y="282.667" font-size="11" fill="#C0392B" text-anchor="middle">slows down</text>
+<text x="465.714" y="215" font-size="11" fill="#C0392B" text-anchor="end">speeds up</text>
+<text x="600" y="274.25" font-size="11" fill="#C0392B" text-anchor="middle">slows down</text>
+</svg>

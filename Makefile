@@ -35,7 +35,7 @@ all: build/$(PROG).bin
 
 # Python environment for the host tools. `make setup` always runs pip, so
 # packages added to PY_PACKAGES later reach an existing .venv too.
-PY_PACKAGES := pyserial py65 pygame-ce pyresidfp
+PY_PACKAGES := pyserial py65 pygame-ce pyresidfp pillow
 
 setup: $(PY)
 	.venv/bin/pip install --quiet $(PY_PACKAGES)

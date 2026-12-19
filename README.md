@@ -19,10 +19,12 @@ apps/        the applications, for one machine or more
   turtles/   Defender of the Turtles, a game for the C64: turtles.s + turtles.mk
     intro/   its intro (poster, instructions) and the disk: intro.s + intro.mk
   word64/    Word64, a word processor for the C64: word64.s + word64.mk
+  merry-christmas-26/  a Christmas demo for the C64: merry.s + merry.mk
 tools/       host tools in Python: running, emulating, converting, measuring
   flappy/    ... the ones that serve only Flappy
   turtles/   ... only Defender of the Turtles
-  word64/    ... and only Word64 (see Tools below)
+  word64/    ... only Word64 (see Tools below)
+  merry-christmas-26/  ... and only the Christmas demo
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -367,6 +369,34 @@ BASIC.
 
 How to play and how it works, with figures: [docs/turtles.md](docs/turtles.md).
 Its music, effects and Kim's voice: [docs/turtles-sound.md](docs/turtles-sound.md).
+
+## merry-christmas-26 (C64 Christmas demo)
+
+A Christmas card for the C64 (PAL): a Nordic village by a frozen sea under
+the falling snow, Santa's sleigh crossing the sky at three depths (far,
+middle, and near and big, waving), a gift dropped in front of each house, a
+Christmas tree and a snowman, BUON NATALE DAL LITTLE COMPUTER MUSEUM
+scrolling at the bottom, and Jingle Bells and We Wish You a Merry Christmas
+on the SID. Nothing to press; `run/stop` resets the machine.
+
+![merry-christmas-26: the village by the sea under the snow, Santa's sleigh close and big over the horizon, the Christmas tree and the snowman in the corners, the scroller at the bottom](docs/images/merry-christmas-26.png)
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · merry-christmas-26: build* | `make merry` | builds `build/merry-christmas-26.prg` |
+| Tasks → *C64 · merry-christmas-26: run in VICE* | `make merry-run` | opens it in VICE |
+| Tasks → *C64 · merry-christmas-26: build the music as a SID file* | `make merry-sid` | `build/merry-christmas-26.sid`, for any SID player |
+| Tasks → *C64 · merry-christmas-26: render the music to WAV* | `make merry-wav` | the real player in py65 through reSID, to a WAV file |
+| | `make merry-songs` | writes `songs.s` from the arrangement in `tools/merry-christmas-26/compose.py` |
+| | `make merry-scene` | writes `scene.s` from the drawing in `tools/merry-christmas-26/scene.py` |
+| | `make merry-figures` | draws the figures of `docs/merry-christmas-26.md` |
+| | `make merry-screenshot` | a picture of the demo without VICE (`snapshot.py`) |
+
+How it works, with figures (two raster interrupts, the VIC-II in bank 3
+with sprites under the KERNAL, snow falling by rolling characters, the
+sleigh's depths driven by tables, gifts that turn from sprites into
+characters, a medley that changes tempo bar by bar):
+[docs/merry-christmas-26.md](docs/merry-christmas-26.md).
 
 ## Word64 (C64 word processor)
 

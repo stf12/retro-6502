@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="300" viewBox="0 0 680 300" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>The 64 KB of merry-christmas-26</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="300" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">Memory: the VIC-II looks at bank 3</text>
+<text x="30" y="48" font-size="12" fill="#5F5E5A" text-anchor="start">so the RAM from $0801 is all the program's.</text>
+<rect x="30" y="90" width="19.3845" height="46" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<rect x="49.3845" y="90" width="133.194" height="46" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="115.981" y="110" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">program</text>
+<text x="115.981" y="126" font-size="11" fill="#5F5E5A" text-anchor="middle">code, music, scene</text>
+<rect x="182.578" y="90" width="234.922" height="46" fill="#ffffff" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="300.039" y="118" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">free</text>
+<rect x="417.5" y="90" width="77.5" height="46" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="456.25" y="118" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">BASIC</text>
+<rect x="495" y="90" width="9.6875" height="46" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.6"/>
+<rect x="504.688" y="90" width="9.6875" height="46" fill="#ffffff" stroke="#5F5E5A" stroke-width="0.6"/>
+<rect x="514.375" y="90" width="19.375" height="46" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.6"/>
+<rect x="533.75" y="90" width="38.75" height="46" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="553.125" y="118" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">I/O</text>
+<rect x="572.5" y="90" width="23.6133" height="46" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.6"/>
+<rect x="596.113" y="90" width="53.8867" height="46" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.6"/>
+<text x="623.057" y="118" font-size="12" fill="#2C2C2A" text-anchor="middle" font-weight="500">KERNAL</text>
+<text x="49.3845" y="152" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$0801</text>
+<text x="495" y="152" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$C000</text>
+<text x="533.75" y="152" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$D000</text>
+<text x="650" y="152" font-size="10" fill="#5F5E5A" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$FFFF</text>
+<path d="M495 84 V74 H650 V84" fill="none" stroke="#534AB7" stroke-width="1"/>
+<text x="572.5" y="68" font-size="12" fill="#534AB7" text-anchor="middle" font-weight="500">VIC-II bank 3</text>
+<line x1="499.844" y1="136" x2="499.844" y2="201" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="3 2"/>
+<line x1="499.844" y1="201" x2="30" y2="201" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="3 2"/>
+<text x="30" y="188" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$C000 screen</text>
+<text x="166" y="188" font-size="12" fill="#5F5E5A" text-anchor="start">1000 characters and the sprite pointers</text>
+<line x1="524.062" y1="136" x2="524.062" y2="235" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="3 2"/>
+<line x1="524.062" y1="235" x2="30" y2="235" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="3 2"/>
+<text x="30" y="222" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$C800 charset</text>
+<text x="166" y="222" font-size="12" fill="#5F5E5A" text-anchor="start">0-63 the ROM's letters, 64-95 snow, 96-255 the scene</text>
+<line x1="582.188" y1="136" x2="582.188" y2="269" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="3 2"/>
+<line x1="582.188" y1="269" x2="30" y2="269" stroke="#534AB7" stroke-width="0.8" stroke-dasharray="3 2"/>
+<text x="30" y="256" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">$E000 sprites</text>
+<text x="166" y="256" font-size="12" fill="#5F5E5A" text-anchor="start">39 drawings, in the RAM under the KERNAL</text>
+<text x="30" y="290" font-size="11" fill="#5F5E5A" text-anchor="start">The VIC-II sees the RAM under the KERNAL ROM, and the CPU always writes to the RAM: sprites can live there.</text>
+</svg>

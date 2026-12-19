@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="430" viewBox="0 0 680 430" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>One frame of merry-christmas-26: two raster interrupts</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#C0392B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#444441" fill-opacity="0.55"/><line x1="0" y1="0" x2="0" y2="6" stroke="#2C2C2A" stroke-width="3"/></pattern></defs>
+<rect width="680" height="430" fill="#ffffff"/>
+<text x="30" y="30" font-size="15" fill="#2C2C2A" text-anchor="start" font-weight="500">One frame, two raster interrupts</text>
+<text x="30" y="48" font-size="12" fill="#5F5E5A" text-anchor="start">The beam draws the picture from top to bottom, 50 times a second.</text>
+<rect x="60" y="70" width="180" height="286" fill="#50459B"/>
+<rect x="74" y="93.1" width="152" height="211.2" fill="#887ECB"/>
+<rect x="74" y="181.1" width="152" height="44" fill="#50459B"/>
+<rect x="74" y="225.1" width="152" height="79.2" fill="#FFFFFF"/>
+<rect x="78" y="304.3" width="144" height="8.8" fill="#50459B" stroke="#ffffff" stroke-width="0.8"/>
+<text x="150" y="136" font-size="11" fill="#ffffff" text-anchor="middle">sky, snow, sleigh</text>
+<text x="150" y="207.5" font-size="11" fill="#ffffff" text-anchor="middle">sea</text>
+<text x="150" y="262.5" font-size="11" fill="#2C2C2A" text-anchor="middle">village</text>
+<text x="52" y="97.1" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">51</text>
+<text x="52" y="308.3" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">243</text>
+<text x="52" y="321.1" font-size="10" fill="#5F5E5A" text-anchor="end" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">251</text>
+<line x1="56" y1="302.1" x2="290" y2="302.1" stroke="#C0392B" stroke-width="1.4" stroke-dasharray="4 3"/>
+<line x1="56" y1="313.1" x2="290" y2="313.1" stroke="#534AB7" stroke-width="1.4" stroke-dasharray="4 3"/>
+<line x1="290" y1="302.1" x2="296" y2="112" stroke="#C0392B" stroke-width="1.2" marker-end="url(#r)"/>
+<rect x="300" y="80" width="350" height="92" rx="8" fill="#FDEDEC" stroke="#C0392B" stroke-width="0.6"/>
+<text x="314" y="102" font-size="14" fill="#7B241C" text-anchor="start" font-weight="500">line 241: irq_split</text>
+<text x="314" y="122" font-size="12" fill="#5F5E5A" text-anchor="start">the scroller's band starts two lines later:</text>
+<text x="314" y="138" font-size="12" fill="#5F5E5A" text-anchor="start">background dark blue, 38 columns,</text>
+<text x="314" y="154" font-size="12" fill="#5F5E5A" text-anchor="start">the scroller's fine scroll in $D016</text>
+<line x1="290" y1="313.1" x2="296" y2="236" stroke="#534AB7" stroke-width="1.2" marker-end="url(#a)"/>
+<rect x="300" y="196" width="350" height="210" rx="8" fill="#EEEDFE" stroke="#534AB7" stroke-width="0.6"/>
+<text x="314" y="218" font-size="14" fill="#3C3489" text-anchor="start" font-weight="500">line 251: irq_frame</text>
+<text x="314" y="238" font-size="12" fill="#5F5E5A" text-anchor="start">the scene's colours again, then the frame's work:</text>
+<text x="314" y="262" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">music_tick</text>
+<text x="424" y="262" font-size="12" fill="#5F5E5A" text-anchor="start">a row of the medley, every few frames</text>
+<text x="314" y="282" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">snow_tick</text>
+<text x="424" y="282" font-size="12" fill="#5F5E5A" text-anchor="start">roll the snow characters</text>
+<text x="314" y="302" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">sleigh_tick</text>
+<text x="424" y="302" font-size="12" fill="#5F5E5A" text-anchor="start">move the sleigh, choose its sprites</text>
+<text x="314" y="322" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">gift_tick</text>
+<text x="424" y="322" font-size="12" fill="#5F5E5A" text-anchor="start">drop the gift, let it fall and bounce</text>
+<text x="314" y="342" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">flakes_tick</text>
+<text x="424" y="342" font-size="12" fill="#5F5E5A" text-anchor="start">the three big flakes</text>
+<text x="314" y="362" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">scroller_tick</text>
+<text x="424" y="362" font-size="12" fill="#5F5E5A" text-anchor="start">the text and its colours</text>
+<text x="314" y="382" font-size="12" fill="#2C2C2A" text-anchor="start" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace">star_tick</text>
+<text x="424" y="382" font-size="12" fill="#5F5E5A" text-anchor="start">the star of the tree twinkles</text>
+<text x="30" y="420" font-size="11" fill="#5F5E5A" text-anchor="start">Everything happens below the picture: the beam never sees a sprite or a character change while it draws it.</text>
+</svg>

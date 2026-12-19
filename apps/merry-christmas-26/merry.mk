@@ -54,3 +54,17 @@ merry-run: build/merry-christmas-26.prg
 	$(call vice,$<)
 
 .PHONY: merry-scene merry merry-run
+
+# --- the figures of docs/merry-christmas-26.md --------------------------------------
+#   make merry-figures      redraw the SVG figures from the demo's data
+#   make merry-screenshot   docs/images/merry-christmas-26.png, without VICE
+#                           (snapshot.py: the program in py65, a simple VIC-II)
+
+merry-figures:
+	python3 tools/merry-christmas-26/merry_figures.py
+
+merry-screenshot: build/merry-christmas-26.prg $(PY)
+	$(PY) tools/merry-christmas-26/snapshot.py $< build/merry.lbl \
+		docs/images/merry-christmas-26.png 2400
+
+.PHONY: merry-figures merry-screenshot
