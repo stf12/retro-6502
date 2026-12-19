@@ -395,9 +395,9 @@ keys to move, `del` / `inst` to delete before / under the cursor, `home` /
 `f2` / `f8` for the start / end of the text, `f3` graphic characters on /
 off (`C=` + a key types them). Next step: printing.
 
-How to use it and how it is built (the gap buffer, the line layout, the disk, the menus,
-the clipboard under the KERNAL, the search):
-[docs/word64.md](docs/word64.md).
+How to use it: [docs/word64.md](docs/word64.md). How it is built (the gap buffer, the line
+layout, the disk, the menus, the clipboard under the KERNAL, the search):
+[docs/word64-dev.md](docs/word64-dev.md).
 
 ## Apple I version
 
