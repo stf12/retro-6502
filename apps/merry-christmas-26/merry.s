@@ -307,6 +307,7 @@ irq_frame:
         jsr gift_tick
         jsr flakes_tick
         jsr scroller_tick
+        jsr star_tick
         inc frame
         jmp $EA81
 
@@ -893,10 +894,42 @@ scroller_tick:
         bpl @c
 @done:  rts
 
+; --- the Christmas tree's star ------------------------------------------------------
+
+; Every 8 frames the star's cells take the next colour: it twinkles.
+star_tick:
+        lda frame
+        and #7
+        bne @done
+        lda frame
+        lsr
+        lsr
+        lsr
+        and #7
+        tax
+        lda star_colours,x
+        ora #8                  ; multicolour
+        sta tmp
+        ldx #STAR_CELLS - 1
+@c:     lda star_lo,x
+        sta dst
+        lda star_hi,x
+        clc
+        adc #>COLORRAM
+        sta dst+1
+        ldy #0
+        lda tmp
+        sta (dst),y
+        dex
+        bpl @c
+@done:  rts
+
 ; --- data ---------------------------------------------------------------------------
 
         .segment "RODATA"
 
+star_colours:                   ; yellow, white, yellow, ... a red flash
+        .byte 7, 7, 1, 7, 7, 1, 7, 2
 gift_colours:                   ; one per gift (colour RAM 0-7)
         .byte 2, 5, 7, 4, 3, 2, 7, 5, 4, 3, 2, 5, 7, 4, 3, 2
 bitmask:

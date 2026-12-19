@@ -172,13 +172,128 @@ def house(cx, cy, colour):
 
 COLOURS = [RED, YELLOW, BLUE, GREEN, CYAN, RED, BLUE, YELLOW, GREEN, PURPLE]
 k = 0
+# the corners of the tree (bottom left) and of the snowman (bottom right)
+# stay free of houses
+TREE_CORNER = 4
+SNOWMAN_CORNER = 35
 for top, start, step in ((16, 0, 4), (18, 2, 4), (20, 0, 5)):
     cx = start
     while cx + 3 <= 40:
-        if top < 20 or rnd.random() < 0.8:
+        lucky = top < 20 or rnd.random() < 0.8
+        if top == 20 and cx + 3 > SNOWMAN_CORNER:
+            lucky = False
+        if top >= 18 and cx < TREE_CORNER:
+            lucky = False
+        if lucky:
             house(cx, top, COLOURS[k % len(COLOURS)])
             k += 1
         cx += step + (rnd.choice((0, 0, 1)) if top == 20 else 0)
+
+# --- the Christmas tree and the snowman -------------------------------------------
+# Multicolour pixels: '.' transparent; tree: 'g' green (11), 'o' a bauble
+# (00: the light blue background), 'w' snow on the branches (01), 't' the
+# trunk (10), 's' the star (11, its cells yellow: the program makes it
+# twinkle); snowman: 'w' snow, 'k' outline, hat, eyes, buttons, arms (10),
+# 'r' carrot nose and scarf (11, red).
+TREE = [                                # 16 x 40: 4 x 5 characters
+    "................",
+    ".......ss.......",
+    "......ssss......",
+    "....ssssssss....",
+    ".....ssssss.....",
+    "......ssss......",
+    ".....ss..ss.....",
+    "................",
+    ".......gg.......",
+    "......gggg......",
+    "......ggog......",
+    ".....gggggg.....",
+    ".....gogggg.....",
+    "....gggggggg....",
+    "....ggggggog....",
+    "...wggggggggw...",
+    "......gggg......",
+    ".....gggggg.....",
+    "....ggoggggg....",
+    "....gggggggg....",
+    "...gggggggogg...",
+    "...gggogggggg...",
+    "..gggggggggggg..",
+    "..ggggggoggggg..",
+    ".wgggggggggggggw",
+    ".....gggggg.....",
+    "....ggggoggg....",
+    "...gggggggggg...",
+    "...goggggggog...",
+    "..gggggggggggg..",
+    "..gggogggggggg..",
+    ".gggggggggoggggg",
+    "gggggggggggggggg",
+    "gggoggggggggoggg",
+    "wggggggggggggggw",
+    ".......tt.......",
+    ".......tt.......",
+    "......tttt......",
+    "................",
+    "................",
+]
+assert all(len(line) == 16 for line in TREE)
+SNOWMAN = [
+    "....kkkk....",
+    "....kkkk....",
+    "...kkkkkk...",
+    "...kwwwwk...",
+    "...wkwwkw...",
+    "...wwwrrr...",
+    "...kwwwwk...",
+    "...rrrrrr...",
+    "..krrwwwwk..",
+    ".kwrwwwwwwk.",
+    "kkwrwwkwwwkk",
+    ".kwwwwwwwwk.",
+    "..kwwwkwwk..",
+    "...kwwwwk...",
+    "..kwwwwwwk..",
+    ".kwwwwkwwwk.",
+    "kwwwwwwwwwwk",
+    "kwwwwwkwwwwk",
+    "kwwwwwwwwwwk",
+    ".kwwwwwwwwk.",
+    "..kkwwwwkk..",
+    "....kkkk....",
+    "............",
+    "............",
+]
+TREE_PIX = {"g": (3, GREEN), "o": (0, None), "w": (1, None), "t": (2, None),
+            "s": (3, YELLOW)}
+SNOWMAN_PIX = {"w": (1, None), "k": (2, None), "r": (3, RED)}
+
+# where they stand (column, top row), by placement:
+#   front  in the foreground, at the two bottom corners, before the houses
+#   shore  on the shore, the sea behind them, above the village
+#   mixed  the tree on the shore (left), the snowman in front (right)
+PLACES = {
+    "front": ((0, 19), (36, 20)),
+    "shore": ((1, 12), (35, 13)),
+    "mixed": ((1, 12), (36, 20)),
+}
+DECOR = os.environ.get("MERRY_DECOR", "front")
+
+
+def draw(art, table, cx, cy):
+    for j, line in enumerate(art):
+        for i, ch in enumerate(line):
+            if ch in table:
+                v, colour = table[ch]
+                put(cx * 4 + i, cy * 8 + j, v, colour)
+
+
+(tree_x, tree_y), (man_x, man_y) = PLACES[DECOR]
+draw(TREE, TREE_PIX, tree_x, tree_y)
+draw(SNOWMAN, SNOWMAN_PIX, man_x, man_y)
+# the star's cells: those of the top row with star pixels
+STAR_CELLS = [tree_y * 40 + tree_x + k for k in range(len(TREE[0]) // 4)
+              if any(line[4 * k:4 * k + 4].count("s") for line in TREE[:8])]
 
 # --- cut the picture into characters -----------------------------------------
 chars, char_index = [], {}
@@ -693,6 +808,11 @@ def main():
         w("ch_%s:" % name)
         for v in vals:
             w("        .byte " + v)
+    w("")
+    w("; the Christmas tree's star: its cells in colour RAM (placement: %s)" % DECOR)
+    w("STAR_CELLS = %d" % len(STAR_CELLS))
+    w("star_lo: .byte " + ", ".join("<%d" % c for c in STAR_CELLS))
+    w("star_hi: .byte " + ", ".join(">%d" % c for c in STAR_CELLS))
     w("")
     w("; the gifts: the cell in front of a door, where each one lands")
     w("GIFT_CHAR = %d" % GIFT_CHAR)
