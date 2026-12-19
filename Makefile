@@ -10,6 +10,7 @@
 #   apps/turtles/turtles.mk    Defender of the Turtles, a game for the C64
 #   apps/turtles/intro/intro.mk  its intro (poster, instructions) and the disk
 #   apps/word64/word64.mk      Word64, a word processor for the C64
+#   apps/merry-christmas-26/merry.mk  merry-christmas-26, a Christmas demo for the C64
 #   firmware/firmware.mk firmware for the ATmega32U4 MCU on Chiplab board
 #
 # Run make from this folder: all paths are relative to it.
@@ -26,6 +27,7 @@ include apps/flappy/flappy.mk
 include apps/turtles/turtles.mk
 include apps/turtles/intro/intro.mk
 include apps/word64/word64.mk
+include apps/merry-christmas-26/merry.mk
 include firmware/firmware.mk
 
 .DEFAULT_GOAL := all
@@ -33,7 +35,7 @@ all: build/$(PROG).bin
 
 # Python environment for the host tools. `make setup` always runs pip, so
 # packages added to PY_PACKAGES later reach an existing .venv too.
-PY_PACKAGES := pyserial py65 pygame-ce
+PY_PACKAGES := pyserial py65 pygame-ce pyresidfp
 
 setup: $(PY)
 	.venv/bin/pip install --quiet $(PY_PACKAGES)
