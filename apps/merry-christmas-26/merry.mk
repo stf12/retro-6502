@@ -28,3 +28,29 @@ merry-sid: build/merry-christmas-26.sid
 merry-wav: build/merry-christmas-26.wav
 
 .PHONY: merry-songs merry-sid merry-wav
+
+# --- the demo ---------------------------------------------------------------------
+#   make merry-scene        regenerate apps/merry-christmas-26/scene.s from
+#                           tools/merry-christmas-26/scene.py (the picture)
+#   make merry              build/merry-christmas-26.prg
+#   make merry-run          open it in VICE
+
+MERRY_SRC = $(MERRY_DIR)/merry.s $(MERRY_DIR)/sound.s $(MERRY_DIR)/songs.s $(MERRY_DIR)/scene.s
+
+$(MERRY_DIR)/scene.s: tools/merry-christmas-26/scene.py
+	python3 $<
+
+build/merry-christmas-26.prg: $(MERRY_SRC)
+	@mkdir -p build
+	ca65 -t c64 -g -I $(MERRY_DIR) -l build/merry.lst -o build/merry.o $<
+	ld65 -C c64-asm.cfg -u __EXEHDR__ -m build/merry.map -Ln build/merry.lbl \
+		-o $@ build/merry.o c64.lib
+	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
+
+merry-scene: $(MERRY_DIR)/scene.s
+merry: build/merry-christmas-26.prg
+
+merry-run: build/merry-christmas-26.prg
+	$(call vice,$<)
+
+.PHONY: merry-scene merry merry-run

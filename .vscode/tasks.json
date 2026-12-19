@@ -277,6 +277,38 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · merry-christmas-26: build",
+      "type": "shell",
+      "command": "make merry",
+      "problemMatcher": {
+        "owner": "ca65",
+        "fileLocation": ["relative", "${workspaceFolder}"],
+        "pattern": {
+          "regexp": "^(.*)\\((\\d+)\\):\\s+(Error|Warning):\\s+(.*)$",
+          "file": 1, "line": 2, "severity": 3, "message": 4
+        }
+      }
+    },
+    {
+      "label": "C64 · merry-christmas-26: run in VICE",
+      "type": "shell",
+      "command": "make merry-run",
+      "problemMatcher": []
+    },
+    {
+      "label": "C64 · merry-christmas-26: build the music as a SID file",
+      "type": "shell",
+      "command": "make merry-sid",
+      "problemMatcher": []
+    },
+    {
+      "label": "C64 · merry-christmas-26: render the music to WAV",
+      "type": "shell",
+      "command": "make merry-wav && open build/merry-christmas-26.wav",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",
