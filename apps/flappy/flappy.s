@@ -11,8 +11,8 @@
 ; Step 4: music and sound. Three original tunes (title, game, game over) in
 ; the format of the SID piano's tracker, and sound effects on voice 3 (flap,
 ; point, crash): see sound.s and songs.s.
-; Step 5: levels. Beginner, Normal and Champion, chosen on the title screen,
-; each with its best score. Beginner gets harder every 50 points, up to
+; Step 5: levels. Training, Normal and Champion, chosen on the title screen,
+; each with its best score. Training gets harder every 50 points, up to
 ; Normal.
 ; Step 6: parallax. A skyline in rows 16-20 moves at half the speed of the
 ; pipes (its characters are rotated a pixel to the right every other frame)
@@ -22,7 +22,7 @@
 ; $D023 a few lines apart while the beam draws it.
 ; Step 8: the title moves. The logo's colours cycle down its stripes, and
 ; FIRE TO FLY blinks on a line of its own.
-; Step 9: HARDER. When Beginner steps up, HARDER rises over the pipes in
+; Step 9: HARDER. When Training steps up, HARDER rises over the pipes in
 ; rainbow colours (sprites 6 and 7), the border flashes, and a fanfare plays
 ; alone while the music holds.
 ;
@@ -241,11 +241,11 @@ ST_DEAD  = 2
 ST_FALL  = 3                    ; hit a pipe: falling to the ground
 
 ; Levels and difficulty stages (see the stage_* tables)
-L_BEGINNER = 0
+L_TRAINING = 0
 L_NORMAL   = 1
 L_CHAMPION = 2
 NLEVELS    = 3
-BEGINNER_TOP = 2                ; Beginner climbs from stage 0 to stage 2
+TRAINING_TOP = 2                ; Training climbs from stage 0 to stage 2
 FLASH_FRAMES = 50               ; the score flashes for 1 s at a stage up
 HARDER_FRAMES = 60              ; HARDER is shown 1.2 s ...
 HARDER_Y = 118                  ; ... rising from this sprite Y
@@ -927,7 +927,7 @@ menu_input:
 @keys:  lda col7
         lsr                     ; 1: row 0
         bcc @k2
-        lda #L_BEGINNER
+        lda #L_TRAINING
         sta level
 @k2:    lda col7
         and #$08                ; 2: row 3
@@ -1265,8 +1265,8 @@ add_point:
         adc #0
         sta score+1
         cld
-        lda level               ; Beginner: one stage up every 50 points,
-        bne @point              ; up to BEGINNER_TOP
+        lda level               ; Training: one stage up every 50 points,
+        bne @point              ; up to TRAINING_TOP
         ldx #2                  ; the stage for this score: 2 from 100,
         lda score+1             ; 1 from 50, else 0
         bne @want
@@ -1790,7 +1790,7 @@ L0_TXT: scrcode "fire to fly"
 
 L1_TXT: scrcode "choose your level"
         .byte 0
-L2_TXT: scrcode "  beginner     best"
+L2_TXT: scrcode "  training     best"
         .byte 0
 L3_TXT: scrcode "  normal       best"
         .byte 0
@@ -1836,14 +1836,14 @@ lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
 menu_lo:      .byte <L2_SCR, <L3_SCR, <L4_SCR
 menu_hi:      .byte >L2_SCR, >L3_SCR, >L4_SCR
 
-; Difficulty stages. Beginner starts at stage 0 and climbs every 50 points
+; Difficulty stages. Training starts at stage 0 and climbs every 50 points
 ; up to stage 2 (= Normal); Normal is stage 2; Champion stage 3.
 ;                    0   1   2   3
 stage_gap:    .byte  9,  8,  8,  7  ; gap height, rows
 stage_space:  .byte 13, 12, 12, 10  ; sky columns between two pipes
 stage_jump:   .byte  3,  4,  5, 15  ; largest change of gap_top, rows
 stage_margin: .byte  4,  4,  3,  3  ; hit box margin, pixels
-level_stage:  .byte  0,  2,  3      ; first stage of Beginner, Normal, Champion
+level_stage:  .byte  0,  2,  3      ; first stage of Training, Normal, Champion
 
 ; The clouds: register offset of their X ($D006, $D008, $D00A), bit 8 of
 ; it in $D010, height and first X
@@ -2001,7 +2001,7 @@ colbuf:     .res PLAY_ROWS      ; the next column to enter on the right
 score:      .res 2              ; BCD, lo (tens, units) and hi (hundreds)
 best_lo:    .res NLEVELS        ; best score of each level since the start
 best_hi:    .res NLEVELS
-level:      .res 1              ; L_BEGINNER, L_NORMAL or L_CHAMPION
+level:      .res 1              ; L_TRAINING, L_NORMAL or L_CHAMPION
 stage:      .res 1              ; difficulty stage, 0-3 (stage_* tables)
 gap_rows:   .res 1              ; ... its gap height, rows
 pipe_space: .res 1              ; ... sky columns between pipes

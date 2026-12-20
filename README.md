@@ -297,11 +297,11 @@ Done so far: the bird (step 1: gravity, flaps, death on the ground), the
 pipes (step 2: smooth scrolling, random gaps), the game (step 3:
 collisions, score in a sprite, best score), the sound (step 4: three
 original tunes in the SID tracker's format, sound effects), the levels
-(step 5: Beginner, Normal, Champion), the parallax (step 6: a city
+(step 5: Training, Normal, Champion), the parallax (step 6: a city
 skyline at half speed and clouds passing behind the pipes) and the title
 logo (step 7: rainbow stripes made with raster interrupts; step 8: the
 colours cycle and FIRE TO FLY blinks), and HARDER with a fanfare when
-Beginner gets harder (step 9).
+Training gets harder (step 9).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

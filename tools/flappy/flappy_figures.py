@@ -1463,7 +1463,7 @@ def fig_levels(names, st, out):
     svg.text(30, 48, "Each panel: two pipes in a row, at their closest and with the "
                      "largest jump between the gaps. Same scale for all.", 12)
     titles = ["stage 0", "stage 1", "stage 2", "stage 3"]
-    subs = ["Beginner 0-49", "Beginner 50-99", "Normal; Beginner 100+", "Champion"]
+    subs = ["Training 0-49", "Training 50-99", "Normal; Training 100+", "Champion"]
     pw = 150
     for k in range(4):
         x0, y0 = 30 + k * 160, 90
@@ -1503,7 +1503,7 @@ def fig_levels(names, st, out):
     y = 330
     svg.text(30, y, "The levels", 14, INK, weight=500)
     ls = st["level_stage"]
-    names_l = ["Beginner", "Normal", "Champion"]
+    names_l = ["Training", "Normal", "Champion"]
     for k in range(3):
         yy = y + 22 + k * 30
         svg.text(30, yy + 15, names_l[k], 12, INK, weight=500)

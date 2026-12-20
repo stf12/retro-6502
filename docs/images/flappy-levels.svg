@@ -20,7 +20,7 @@
 <line x1="139.333" y1="114" x2="139.333" y2="132" stroke="#C0392B" stroke-width="1.2"/>
 <text x="135.333" y="108" font-size="10" fill="#C0392B" text-anchor="end" font-weight="600">±3 rows</text>
 <text x="30" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 0</text>
-<text x="30" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Beginner 0-49</text>
+<text x="30" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Training 0-49</text>
 <text x="30" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 4 px</text>
 <rect x="190" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="197" y="90" width="21" height="48" fill="#5CAB5E"/>
@@ -38,7 +38,7 @@
 <line x1="298" y1="114" x2="298" y2="138" stroke="#C0392B" stroke-width="1.2"/>
 <text x="294" y="108" font-size="10" fill="#C0392B" text-anchor="end" font-weight="600">±4 rows</text>
 <text x="190" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 1</text>
-<text x="190" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Beginner 50-99</text>
+<text x="190" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Training 50-99</text>
 <text x="190" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 4 px</text>
 <rect x="350" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="357" y="90" width="21" height="54" fill="#5CAB5E"/>
@@ -56,7 +56,7 @@
 <line x1="458" y1="114" x2="458" y2="144" stroke="#C0392B" stroke-width="1.2"/>
 <text x="454" y="108" font-size="10" fill="#C0392B" text-anchor="end" font-weight="600">±5 rows</text>
 <text x="350" y="264" font-size="13" fill="#2C2C2A" text-anchor="start" font-weight="500">stage 2</text>
-<text x="350" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Normal; Beginner 100+</text>
+<text x="350" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Normal; Training 100+</text>
 <text x="350" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 3 px</text>
 <rect x="510" y="90" width="140" height="126" fill="#6ABFC6"/>
 <rect x="517.778" y="90" width="23.3333" height="72" fill="#5CAB5E"/>
@@ -76,7 +76,7 @@
 <text x="510" y="280" font-size="11" fill="#5F5E5A" text-anchor="start">Champion</text>
 <text x="510" y="296" font-size="11" fill="#5F5E5A" text-anchor="start">hit box margin 3 px</text>
 <text x="30" y="330" font-size="14" fill="#2C2C2A" text-anchor="start" font-weight="500">The levels</text>
-<text x="30" y="367" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">Beginner</text>
+<text x="30" y="367" font-size="12" fill="#2C2C2A" text-anchor="start" font-weight="500">Training</text>
 <rect x="130" y="352" width="144" height="22" rx="4" fill="#E1F5EE" stroke="#5F5E5A" stroke-width="0.5"/>
 <text x="202" y="367" font-size="11" fill="#2C2C2A" text-anchor="middle">stage 0: 0-49 points</text>
 <rect x="280" y="352" width="144" height="22" rx="4" fill="#EEEDFE" stroke="#5F5E5A" stroke-width="0.5"/>

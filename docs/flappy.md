@@ -11,15 +11,15 @@ A Flappy Bird style game for the C64, built one step at a time.
   best score.
 - **Step 4: music and sound.** Three original tunes (title, game, game over) on the SID, in the
   format of the SID piano's tracker, and sound effects for the flap, the point and the crash.
-- **Step 5: levels.** Beginner, Normal and Champion, chosen on the title screen,
-  each with its own best score. Beginner gets a little harder every 50 points, up to Normal.
+- **Step 5: levels.** Training, Normal and Champion, chosen on the title screen,
+  each with its own best score. Training gets a little harder every 50 points, up to Normal.
 - **Step 6: parallax.** A city skyline scrolls behind the pipes at half their
   speed, and three clouds drift at a quarter of it, passing behind the pipes.
 - **Step 7: the title logo.** "FLAP 64" in big letters with a black outline,
   crossed by the six stripes of the old rainbow logos, changed by raster interrupts.
 - **Step 8: a livelier title.** The logo's colours cycle down its stripes, and
   FIRE TO FLY blinks on a line of its own, under the menu.
-- **Step 9: HARDER (this version).** When Beginner gets harder, the word HARDER rises over the
+- **Step 9: HARDER (this version).** When Training gets harder, the word HARDER rises over the
   pipes in changing colours, the border flashes, and a fanfare plays alone while the music waits.
 
 Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects), `songs.s`
@@ -44,8 +44,8 @@ title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or c
 - **Choose your level**: the bird hovers and bobs gently over the menu. The chosen level is black
   with an arrow, the others blue; each shows its best score. Fire or space starts the game.
   The choice stays for the next games.
-  - **Beginner**: wide gaps, pipes further apart, gentle changes of height from one gap to the
-    next, a more forgiving hit box. Every 50 points it gets a little harder (HARDER rises on the
+  - **Training**: the level to learn the game (called Beginner until step 9): wide gaps, pipes
+    further apart, gentle changes of height from one gap to the next, a more forgiving hit box. Every 50 points it gets a little harder (HARDER rises on the
     screen with a fanfare, see *Levels*), and from 100 points it plays like Normal.
   - **Normal**: a little narrower, a little closer, bigger changes of height.
   - **Champion**: the game as it was before the levels: the narrowest gaps, the closest pipes,
@@ -62,7 +62,7 @@ title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or c
 
 ![Game over: the bird on the grass between two pipes, the score 20 at the top, and the messages GAME OVER, SCORE 20 BEST 20, FIRE OR SPACE TO TRY AGAIN](images/flappy-gameover.png)
 
-![The title screen: the FLAP 64 logo in rainbow stripes with a black outline, the bird hovering, and the menu: Beginner, Normal with an arrow, Champion, each with its best score; below, FIRE TO FLY, then one line of hints for the level and the music](images/flappy-title.png)
+![The title screen: the FLAP 64 logo in rainbow stripes with a black outline, the bird hovering, and the menu: Training, Normal with an arrow, Champion, each with its best score; below, FIRE TO FLY, then one line of hints for the level and the music](images/flappy-title.png)
 
 A joystick in port 1 also works for fire, by accident of the hardware: port 1 shares its lines
 with the keyboard rows, and its fire line is the same row as `space`.
@@ -77,7 +77,7 @@ pass: `next_column` puts every new `gap_top` in a small queue (`gaps`, 4 entries
 the top of the gap (36 in Champion): a flap lifts the bird 34 pixels, so it swings between the
 top and the bottom of the gap with a few pixels to spare. It plays whatever level is chosen on
 the title screen, and it is not perfect, which shows the levels well: in the simulator it
-scores 1 to 36 in Champion, about 230-300 before its first fall in Beginner, and in Normal it
+scores 1 to 36 in Champion, about 230-300 before its first fall in Training, and in Normal it
 did not fall at all in 13 minutes. It plays a real game, collisions included. Handy for screenshots and as an
 attract mode in the museum. The joystick and the keyboard still work.
 
@@ -198,7 +198,7 @@ one second.
 
 `gap_top` is chosen by `pick_gap` when a pipe starts: a random value between `GAP_MIN` = 2 and
 the lowest row that leaves two rows of pipe under the gap, and at most `gap_jump` rows away from
-the previous gap (from 3 in Beginner to any in Champion). The random numbers come
+the previous gap (from 3 in Training to any in Champion). The random numbers come
 from an 8-bit **linear feedback shift register** (`random`: shift left, and when a 1 falls out,
 XOR with `$1D`), which goes through all 255 non-zero values before repeating. The seed is mixed
 with the frame counter at the first flap, so every game has different pipes.
@@ -258,7 +258,7 @@ is done in software, by `check_hit`, for two reasons:
   unfair. The original game is forgiving too.
 
 `check_hit` looks at four points only: the corners of a **hit box** inside the 24 × 18 bird, 3
-pixels from every side in Normal and Champion (18 × 12 pixels), 4 in Beginner (16 × 10). The
+pixels from every side in Normal and Champion (18 × 12 pixels), 4 in Training (16 × 10). The
 stage sets them in `hit_xl`, `hit_xr` (screen X of the sides) and `hit_y0`, `hit_y1` (lines from
 the top of the sprite). For each corner it finds the character under it in screen memory:
 
@@ -476,27 +476,27 @@ foreground (see *Parallax*).
 
 ### Levels
 
-![Four panels, one per stage, at the same scale: two pipes in a row with their gap height, spacing and largest jump. Stage 0: 72 pixels, 13 columns, plus or minus 3 rows. Stage 1: 64 pixels, 12 columns, 4 rows. Stage 2: 64 pixels, 12 columns, 5 rows. Stage 3: 56 pixels, 10 columns, any jump. Below, Beginner goes through stages 0, 1 and 2 at 50 and 100 points; Normal is stage 2, Champion stage 3.](images/flappy-levels.svg)
+![Four panels, one per stage, at the same scale: two pipes in a row with their gap height, spacing and largest jump. Stage 0: 72 pixels, 13 columns, plus or minus 3 rows. Stage 1: 64 pixels, 12 columns, 4 rows. Stage 2: 64 pixels, 12 columns, 5 rows. Stage 3: 56 pixels, 10 columns, any jump. Below, Training goes through stages 0, 1 and 2 at 50 and 100 points; Normal is stage 2, Champion stage 3.](images/flappy-levels.svg)
 
 The difficulty is a **stage**, a row of four small tables at the end of `flappy.s`:
 
 | Stage | `stage_gap` | `stage_space` | `stage_jump` | `stage_margin` | Used by |
 |---|---|---|---|---|---|
-| 0 | 9 rows (72 px) | 13 columns | 3 rows | 4 px | Beginner, 0-49 points |
-| 1 | 8 rows (64 px) | 12 columns | 4 rows | 4 px | Beginner, 50-99 points |
-| 2 | 8 rows (64 px) | 12 columns | 5 rows | 3 px | Normal; Beginner from 100 points |
+| 0 | 9 rows (72 px) | 13 columns | 3 rows | 4 px | Training, 0-49 points |
+| 1 | 8 rows (64 px) | 12 columns | 4 rows | 4 px | Training, 50-99 points |
+| 2 | 8 rows (64 px) | 12 columns | 5 rows | 3 px | Normal; Training from 100 points |
 | 3 | 7 rows (56 px) | 10 columns | any | 3 px | Champion |
 
 `set_stage` copies a stage into the variables the game uses (`gap_rows`, `pipe_space`,
 `gap_jump`) and works out the hit box from the margin. `start_play` sets the first stage of the
-level (`level_stage`); for Beginner, `add_point` checks the score after every point and moves to
+level (`level_stage`); for Training, `add_point` checks the score after every point and moves to
 stage 1 at 50 and stage 2 at 100. A new stage changes the pipes still to come; those already on
 screen keep their gaps.
 
 **Telling the player.** A stage up must be noticed by someone who is looking at the bird, not at
 the score, and with the music playing. So it speaks to the eye and to the ear at once:
 
-![Beginner at 50 points: the word HARDER in big letters in the middle of the screen, between the pipes, under the score 50](images/flappy-harder.png)
+![Training at 50 points: the word HARDER in big letters in the middle of the screen, between the pipes, under the score 50](images/flappy-harder.png)
 
 - **HARDER**, in letters 16 pixels high, rises a pixel every other frame for 1.2 seconds in the
   middle of the screen (`start_harder`, `update_harder`). Its colour changes every 4 frames,
@@ -775,7 +775,7 @@ that is what makes a held button flap once.
     in a frame. `S` switches the music off and on again.
   - Step 5: the menu with joystick and keys (up and down at the ends, held, and up not
     starting the game); 5,200 pipe columns per stage (gap height, spacing, largest jump, at
-    least 2 rows of pipe above and below); Beginner moving to stage 1 at 50 and 2 at 100 and no
+    least 2 rows of pipe above and below); Training moving to stage 1 at 50 and 2 at 100 and no
     further, Normal and Champion never changing; one best score per level; the demo playing
     each level (scores in *Demo mode*), at most about 15,250 cycles in a frame.
   - Step 6: 6,000 frames of the demo in Champion: after each of the 2,456 rotations the tile
@@ -790,7 +790,7 @@ that is what makes a held button flap once.
   - Step 8: eight more title screenshots at unrelated moments: the stripes' colours move down
     one stripe between shots a few frames apart, every pixel line of the logo still has one
     colour, the grass stays green, and FIRE TO FLY is there in some shots and gone in others.
-  - Step 9: a test build of the demo that starts in Beginner, run in VICE (warp) until a stage
+  - Step 9: a test build of the demo that starts in Training, run in VICE (warp) until a stage
     up, with a breakpoint in `update_harder` that stops it at a chosen frame for a screenshot:
     HARDER appears at 50 points, the border is white in its first frames and black after, the
     colours change, and the game goes on. The fanfare and the held music were not listened to in
