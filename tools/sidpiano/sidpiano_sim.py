@@ -8,7 +8,13 @@ The screen can be saved as a picture (standard text mode, with a stand-in
 font: there is no character ROM here), and every write to the SID is
 recorded. A check of the program, not an emulator: no timing.
 
-    sidpiano_sim.py build/sidpiano.prg build/sidpiano.lbl SCRIPT OUTDIR
+    sidpiano_sim.py build/sidpiano.prg build/sidpiano.lbl SCRIPT OUTDIR [DISKDIR]
+
+With DISKDIR, a stand-in for drive 8: the KERNAL's file calls (SETLFS,
+SETNAM, OPEN, CLOSE, CHKIN, CHKOUT, CLRCHN, CHRIN, CHROUT) are done in
+Python, the files are those of DISKDIR (sequential files only), the
+command channel scratches ("S0:NAME") and answers like a 1541
+("00, OK,00,00", "62,FILE NOT FOUND,00,00").
 
 SCRIPT: one step per line:
     wait N             N frames, no key
@@ -78,8 +84,61 @@ def stand_in_font():
     return glyphs
 
 
+class Drive:
+    """Drive 8 for the KERNAL calls, its files in a folder."""
+
+    def __init__(self, folder):
+        self.folder = folder
+        os.makedirs(folder, exist_ok=True)
+        self.files = {}                         # logical file -> state
+        self.msg = b"73,CBM DOS V2.6 1541,00,00\r"
+        self.lfs = (0, 0, 0)
+        self.name = b""
+        self.cin = self.cout = None
+
+    def path(self, name):
+        return os.path.join(self.folder, name.decode("latin-1").lower())
+
+    def open(self):
+        lf, dev, sa = self.lfs
+        if dev != 8:
+            return False
+        if sa == 15:
+            self.files[lf] = {"cmd": True, "buf": None}
+            n = self.name
+            if n.startswith(b"S0:"):
+                f = self.path(n[3:])
+                if os.path.exists(f):
+                    os.remove(f)
+                    self.msg = b"01, FILES SCRATCHED,01,00\r"
+                else:
+                    self.msg = b"01, FILES SCRATCHED,00,00\r"
+            elif n:
+                self.msg = b"31,SYNTAX ERROR,00,00\r"
+            return True
+        parts = self.name.split(b",")
+        name, mode = parts[0], (parts[2] if len(parts) > 2 else b"R")
+        f = self.path(name)
+        if mode == b"W":
+            self.files[lf] = {"cmd": False, "w": f, "data": bytearray()}
+            self.msg = b"00, OK,00,00\r"
+        else:
+            if not os.path.exists(f):
+                self.files[lf] = {"cmd": False, "data": b"", "pos": 0, "missing": True}
+                self.msg = b"62,FILE NOT FOUND,00,00\r"
+            else:
+                self.files[lf] = {"cmd": False, "data": open(f, "rb").read(), "pos": 0}
+                self.msg = b"00, OK,00,00\r"
+        return True
+
+    def close(self, lf):
+        st = self.files.pop(lf, None)
+        if st and "w" in st:
+            open(st["w"], "wb").write(bytes(st["data"]))
+
+
 class Sim:
-    def __init__(self, prg, lbl):
+    def __init__(self, prg, lbl, disk=None):
         self.lab = labels(lbl)
         data = open(prg, "rb").read()
         load = data[0] | data[1] << 8
@@ -96,6 +155,7 @@ class Sim:
                                lambda a, v: self.sid.append((self.frames, a - 0xD400, v)))
         self.mpu = MPU(memory=mem)
         self.mpu.pc = load + 12                  # SYS: after the BASIC line
+        self.drive = Drive(disk) if disk else None
         self.frames = 0
         self.font = stand_in_font()
         self.run_cycles(200000)
@@ -115,6 +175,70 @@ class Sim:
             for i in range(1000):
                 self.mem[0x0400 + i] = 0x20
                 self.mem[0xD800 + i] = 14
+        if self.drive and 0xFFB7 <= m.pc <= 0xFFD2:
+            self.kernal_io()
+            return
+        m.step()
+
+    def rts(self, carry=None):
+        m, mem = self.mpu, self.mem
+        m.sp = (m.sp + 1) & 255
+        lo = mem[0x100 + m.sp]
+        m.sp = (m.sp + 1) & 255
+        hi = mem[0x100 + m.sp]
+        m.pc = ((hi << 8) | lo) + 1
+        if carry is not None:
+            m.p = (m.p | m.CARRY) if carry else (m.p & ~m.CARRY & 255)
+
+    def kernal_io(self):
+        m, mem, d = self.mpu, self.mem, self.drive
+        pc = m.pc
+        if pc == 0xFFBA:                         # SETLFS
+            d.lfs = (m.a, m.x, m.y)
+            return self.rts()
+        if pc == 0xFFBD:                         # SETNAM
+            a = m.x | m.y << 8
+            d.name = bytes(mem[a + i] for i in range(m.a))
+            return self.rts()
+        if pc == 0xFFC0:                         # OPEN
+            mem[0x90] = 0 if d.open() else 0x80
+            return self.rts(False)
+        if pc == 0xFFC3:                         # CLOSE
+            d.close(m.a)
+            return self.rts(False)
+        if pc == 0xFFC6:                         # CHKIN
+            ok = m.x in d.files
+            d.cin = m.x if ok else None
+            return self.rts(not ok)
+        if pc == 0xFFC9:                         # CHKOUT
+            ok = m.x in d.files
+            d.cout = m.x if ok else None
+            return self.rts(not ok)
+        if pc == 0xFFCC:                         # CLRCHN
+            d.cin = d.cout = None
+            return self.rts()
+        if pc == 0xFFCF:                         # CHRIN
+            st = d.files.get(d.cin)
+            if st is None:
+                m.a = 0x0D
+            elif st["cmd"]:
+                b, d.msg = d.msg[0], d.msg[1:] or b"00, OK,00,00\r"
+                m.a = b
+                mem[0x90] = 0x40 if b == 0x0D else 0
+            else:
+                data, pos = st["data"], st["pos"]
+                m.a = data[pos] if pos < len(data) else 0x0D
+                st["pos"] = pos + 1
+                mem[0x90] = 0x40 if st["pos"] >= len(data) else 0
+            return self.rts(False)
+        if pc == 0xFFD2:                         # CHROUT
+            st = d.files.get(d.cout)
+            if st is not None and "w" in st:
+                st["data"].append(m.a)
+            return self.rts(False)
+        if pc == 0xFFB7:                         # READST
+            m.a = mem[0x90]
+            return self.rts()
         m.step()
 
     def run_cycles(self, n):
@@ -127,6 +251,9 @@ class Sim:
         self.run_cycles(FRAME_CYCLES - 3000)     # the main loop
         while m.p & m.INTERRUPT:                 # interrupts off: wait
             self.step()
+        if not mem[0xD01A] & 1:                  # the raster interrupt is off
+            self.frames += 1
+            return
         ret, sp0 = m.pc, m.sp
         for b in (m.pc >> 8, m.pc & 255, m.p, m.a, m.x, m.y):
             mem[0x100 + m.sp] = b
@@ -160,8 +287,9 @@ class Sim:
 
 def main():
     prg, lbl, script, out = sys.argv[1:5]
+    disk = sys.argv[5] if len(sys.argv) > 5 else None
     os.makedirs(out, exist_ok=True)
-    sim = Sim(prg, lbl)
+    sim = Sim(prg, lbl, disk)
     for line in open(script):
         t = line.split("#")[0].split()
         if not t:

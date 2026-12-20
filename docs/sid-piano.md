@@ -129,8 +129,8 @@ longer one restarts the sound of that voice, it does not blend with it.
 
 - The instruments cannot be edited on the tracker screen: edit them on the piano screen.
 - The instrument of a cell cannot be changed without writing the note again.
-- The patterns and the song are in memory only: they are lost when you leave the program
-  (saving them on disk is the next step).
+- Save the patterns and the song before leaving the program (`s` on the song screen): in memory
+  they are lost.
 - On the tracker screen the parameters of the sound cannot be edited, and the voices are silenced
   when you change screen.
 
@@ -161,10 +161,40 @@ On the screen, a page of 16 positions:
 | `f5` `f7` | one position less / more at the end (the new one has the next pattern) |
 | `l` | the loop goes back to the cursor's position; again on the same position: the song stops |
 | `e` | edit the cursor's pattern: the tracker screen opens with it |
+| `s` | save the song on disk (drive 8), see below |
+| `o` | open a song from disk |
 | `return` | go to the piano |
 | `run/stop` | back to BASIC |
 
 A change to the song while it plays stops it: press `space` again.
+
+### Saving and opening
+
+`s` asks for a name (`SAVE AS:`) and `o` too (`OPEN:`): type it with the letters, the digits,
+space, `-` and `.`; `del` takes back the last character, `return` does it, `run/stop` gives up.
+The name of the last file stays there, so saving again after a change is `s` and `return`.
+
+The file is a SEQ file on drive 8: a floppy, or the SD card of the Kung Fu Flash or of an SD2IEC.
+It has everything: the 32 patterns (only up to the last one used), the song, its speed and loop,
+and the 8 instruments. Under the list the program says how it went: `SAVED`, `LOADED`, the
+drive's own message if it refused (`DISK: 62, FILE NOT FOUND,00,00`), `NOT A SONG FILE` if the
+file is something else, `DRIVE 8 IS NOT ANSWERING`.
+
+### From the tracker to a game, and back
+
+On the Mac, `tools/sidpiano/song.py` turns a saved song into a `songs.s` for a game or a demo,
+and a song of any `songs.s` into a file for the tracker:
+
+| VS Code | Terminal | What it does |
+|---|---|---|
+| Tasks → *C64 · sidpiano: a saved song to songs.s…* | `make sidpiano-asm FILE=/Volumes/KFF/tune OUT=build/songs.s` | the song, its patterns and instruments, ready for `lib/sidplay.s` |
+| Tasks → *C64 · sidpiano: a song of a songs.s for the tracker…* | `make sidpiano-song SONGS=apps/flappy/songs.s SONG=game OUT=build/game` | copy `build/game` to the SD card and open `GAME` on the C64 |
+| | `make sidpiano-info FILE=...` | what is in a song file |
+
+So the music of Flappy, of Defender of the Turtles or of the Christmas demo can be opened in the
+tracker, changed and brought back. What does not fit is said: the tracker has patterns of 16,
+32, 48 or 64 rows (the waltz of the Christmas demo has 12), one song at a time (a `SONG_NEXT`
+becomes the end), and the layers of the turtles' music are the game's, not the song's.
 
 ### Making a song
 
@@ -224,11 +254,11 @@ the cursors, the current screen, the instruments and the flags `dirty` and `redr
 
 ## 2.2 Memory
 
-The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 7.9 KB: roughly
-6.4 KB of code (the music player of `lib/sidplay.s` included), 1.3 KB of constant data
-(`RODATA`: tables, texts, the starting pattern and instruments) and, after it, 12.7 KB of
-variables (`BSS`): 12 KB for the 32 patterns, about 500 bytes for the song and 48 for the
-instruments. The screen is the normal text screen at `$0400` with its colour RAM at `$D800`.
+The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 9.6 KB: roughly
+7.9 KB of code (the music player of `lib/sidplay.s` and the disk included), 1.6 KB of constant
+data (`RODATA`: tables, texts, the starting pattern and instruments) and, after it, 12.8 KB of
+variables (`BSS`): 12 KB for the 32 patterns, about 500 bytes for the song, 48 for the
+instruments and about 100 for the disk. The screen is the normal text screen at `$0400` with its colour RAM at `$D800`.
 
 ### Zero page pointers
 
@@ -428,6 +458,30 @@ Reverse video means the character code plus `$80`: the cell shows as a coloured 
 text cut out. The colour is in colour RAM, so a row can change colour without redrawing the
 characters of the next screen.
 
+### Disk
+
+The song is saved as a SEQ file with the KERNAL's routines, as Word64 does: logical file 15 is
+the drive's command channel (`S0:name` scratches the old file, reading it gives the drive's
+message), logical file 2 the song (`name,S,W` to write, `name,S,R` to read). The file:
+
+| Bytes | What |
+|---|---|
+| 12 | the header: `SPT1` (the mark), speed, length in pages of 16 rows, positions, loop (`$FF`: stop), patterns saved, 3 zeros |
+| 64 + 64 | `ord_pat` and `ord_speed` |
+| 48 | the 8 instruments (`inst_tab`) |
+| rows × 6 per pattern | the patterns 00 to the last one that is not empty, each `plen` rows |
+
+The name is typed in the IRQ (`handle_prompt`, with a table of the keys of letters and digits:
+`type_col`, `type_mask`, `type_char`); the disk work is done by the main loop (`do_disk`), with
+the raster interrupt switched off meanwhile: the KERNAL's serial bus needs no interrupt, and so
+nothing touches the keyboard, the SID or the song while a file is read or written. Opening
+reads the header first and checks it (`check_header`): only a song file replaces the song. A
+file that ends too early keeps what was read and says so.
+
+`tools/sidpiano/song.py` reads and writes the same file on the Mac. To read a `songs.s` it
+assembles it (ca65, ld65) and reads the song, the patterns and the instruments from the binary,
+by their labels: so it reads any `songs.s`, whatever macros or tables it is written with.
+
 ## 2.7 The piano screen
 
 - **Keyboard picture**: the characters are drawn once when the screen is built (`draw_kbd`), in
@@ -492,6 +546,9 @@ has the KERNAL ROM disassembly.
 | `$E544` | `K_CLRSCR` | KERNAL: clear the screen. |
 | `$EA81` | `IRQ_EXIT` | KERNAL: pull Y, X, A and `RTI`. Jumping here skips the KERNAL keyboard scan. |
 | `$FF81`, `$FF84`, `$FF8A` | `K_CINT`, `K_IOINIT`, `K_RESTOR` | KERNAL calls that restore the system on exit. |
+| `$FFBA`-`$FFD2` | `SETLFS` ... `CHROUT` | KERNAL file calls: the song on disk. |
+| `$90` | `STATUS` | KERNAL I/O status: bit 6 end of file, bit 7 no device. |
+| `$22`-`$25` | `songptr`, `patptr` | The shared player's zero page pointers. |
 | `$F5`-`$F8`, `$F9`-`$FA`, `$FB`-`$FE` | `dpp`, `pp`, `cdst`, `dst`, `src` | Zero page pointers (see 2.2). |
 
 ## 2.12 Testing without hardware
@@ -517,6 +574,13 @@ and colour RAM read back after each frame:
   instruments in the same row), a note off with the waveform of its own voice, and the instrument
   being edited on the voices again after the tracker.
 
+- **Disk** (the simulation's stand-in for drive 8, below): a song saved, a file that is not
+  there (the drive's message on the screen), the song changed and opened again as it was saved,
+  the patterns too. `song.py` turns the saved file into a `songs.s` and back into the very same
+  file, byte for byte.
+- **The same music as the games**: Flappy's game song and the turtles' night song, turned into
+  tracker files by `song.py`, opened and played by the tracker: every write to the voices of
+  the SID is the same as in the game, frame by frame.
 - **Patterns and song** (with `tools/sidpiano/sidpiano_sim.py`, below): the pattern played in a
   loop through the shared player and its row on the screen, `:` and `;`, notes written in pattern
   01, positions added with `f7`, a speed change at a position, the loop, the song played from the
@@ -529,20 +593,21 @@ C64 PAL.
 
 `tools/sidpiano/sidpiano_sim.py` is that simulation as a tool: it runs the program in py65 with a
 script of keys (`key space`, `keys shift+del`, `wait 30`), saves the screen as a picture (with a
-stand-in font: there is no character ROM) and prints variables by their name:
+stand-in font: there is no character ROM) and prints variables by their name. With a folder as
+last argument it also plays drive 8: the KERNAL's file calls are done in Python, on the files of
+that folder:
 
 ```
 make sidpiano      # also writes build/sidpiano.lbl, the names
 .venv/bin/python tools/sidpiano/sidpiano_sim.py build/sidpiano.prg build/sidpiano.lbl \
-    script.txt build/sim
+    script.txt build/sim [build/disk]
 ```
 
 ---
 
 # Next steps
 
-- Saving and loading the patterns, the song and the instruments on disk, and a script on the Mac
-  that turns them into a `songs.s` for the games and demos (and back).
+- Patterns of any length (the 12 rows of a 3/4 bar), and several songs in one file.
 - Edit the instruments on the tracker screen, and the filter per instrument (for example a
   cutoff that moves with the envelope).
 - Vibrato, pulse width modulation and a filter sweep driven by the IRQ.

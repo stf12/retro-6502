@@ -94,6 +94,19 @@ K_CLRSCR   = $E544              ; KERNAL: clear the screen
 K_IOINIT   = $FF84
 K_RESTOR   = $FF8A
 K_CINT     = $FF81
+STATUS     = $90                ; KERNAL: I/O status (bit 6 end of file, bit 7 no device)
+SETLFS     = $FFBA
+SETNAM     = $FFBD
+OPEN       = $FFC0
+CLOSE      = $FFC3
+CHKIN      = $FFC6
+CHKOUT     = $FFC9
+CLRCHN     = $FFCC
+CHRIN      = $FFCF
+CHROUT     = $FFD2
+DEVICE     = 8                  ; the disk drive
+LF_CMD     = 15                 ; logical file: the command / error channel
+LF_FILE    = 2                  ; logical file: the song (secondary address 2)
 
 ; Free zero page locations for the screen pointers
 dst     = $FB
@@ -143,6 +156,20 @@ SROW0   = 3                     ; screen row of the first song position
 SCR_PIANO = 0                   ; the screens
 SCR_TRACKER = 1
 SCR_SONG = 2
+NAME_MAX = 16                   ; characters of a file name
+ERR_MAX = 38                    ; characters of the drive's message
+H_SPEED = 4                     ; the song file's header: after "spt1" ...
+H_PAGES = 5
+H_LEN   = 6
+H_LOOP  = 7
+H_NPAT  = 8                     ; ... the number of patterns saved
+M_SAVED = 1                     ; the messages of the song screen
+M_LOADED = 2
+M_NOTSONG = 3
+M_SHORT = 4
+M_NODRIVE = 5
+M_DRIVE = 6
+MSG_ROW = 20                    ; their row
 C_TEXT  = 13                    ; light green
 C_HELP  = 12                    ; grey: the help lines recede
 
@@ -300,6 +327,10 @@ start:
 main:
         lda quit
         bne leave
+        lda disk_req            ; save or open, asked on the song screen
+        beq @nodisk
+        jsr do_disk
+@nodisk:
         lda redraw              ; the screen was switched: start from scratch
         beq @same
         lda #0
@@ -357,6 +388,11 @@ irq:
 ; its own (for example by a test harness).
 frame:
         jsr scan_keys
+        lda prompt              ; a file name is being typed: only that
+        beq @normal
+        jsr handle_prompt
+        jmp @edge
+@normal:
         jsr handle_global
         lda screen
         cmp #SCR_TRACKER
@@ -469,14 +505,14 @@ handle_global:
         bcc @scr
         ldx #SCR_PIANO
 @scr:   stx screen
+        lda #0
+        sta msg
         jsr stop_voices         ; nothing keeps sounding across screens
         lda #1
         sta redraw
         sta patchdirty          ; the piano plays the instrument being edited
 @noreturn:
-        lda keys+7
-        and #$80
-        beq @nostop
+        SKIP_UNLESS_NEW 7, $80, @nostop          ; run/stop: back to BASIC
         lda #1
         sta quit
 @nostop:
@@ -1129,7 +1165,20 @@ handle_song:
         bne @l
 @setl:  lda spos
 @l:     sta song_loop
-@nol:   SKIP_UNLESS_NEW 1, $40, @noe            ; e: edit the pattern
+@nol:   SKIP_UNLESS_NEW 1, $20, @nos            ; s: save, o: open
+        lda #1
+        bne @prompt
+@nos:   SKIP_UNLESS_NEW 4, $40, @noo
+        lda #2
+@prompt:
+        sta prompt
+        jsr stop_voices
+        lda #0
+        sta msg
+        lda #1
+        sta dirty
+        rts
+@noo:   SKIP_UNLESS_NEW 1, $40, @noe            ; e: edit the pattern
         jsr stop_voices
         ldx spos
         lda ord_pat,x
@@ -1390,6 +1439,547 @@ start_song:
         jsr sidplay::start_pattern
         lda #2
         sta playing
+        rts
+
+; --- disk ---------------------------------------------------------------------------
+
+; On the song screen `s` saves and `o` opens a song: a SEQ file on drive 8
+; (a disk, the Kung Fu Flash, an SD2IEC) with everything the tracker has:
+;
+;   12 bytes  "spt1" (the mark of a song file), speed, length in pages of
+;             16 rows, positions, loop ($FF: stop), patterns saved, 3 zeros
+;   64 + 64   the positions' patterns and speeds
+;   48        the 8 instruments
+;   then the patterns 00 ... (patterns saved - 1), rows x 6 bytes each
+;
+; Only the patterns up to the last one that is not empty are saved.
+; tools/sidpiano/song.py turns such a file into a songs.s, and back.
+;
+; The name is typed on the song screen (handle_prompt, in the IRQ); the
+; disk work is done by the main loop (do_disk), with the raster interrupt
+; off: the KERNAL's serial bus needs no interrupt, and nothing else may
+; touch the keyboard, the SID or the song meanwhile.
+
+; Write / read len bytes of addr to / from the open file.
+.macro WRITE addr, len
+        lda #<addr
+        sta src
+        lda #>addr
+        sta src+1
+        lda #<(len)
+        sta cnt
+        lda #>(len)
+        sta cnt+1
+        jsr write_block
+.endmacro
+
+.macro READ addr, len
+        lda #<addr
+        sta dst
+        lda #>addr
+        sta dst+1
+        lda #<(len)
+        sta cnt
+        lda #>(len)
+        sta cnt+1
+        jsr read_block
+.endmacro
+
+; The IRQ while the name is typed: letters, digits, space, - and .;
+; del removes the last one, return does it, run/stop gives up.
+handle_prompt:
+        SKIP_UNLESS_NEW 0, $02, @noret          ; return
+        lda fname_len
+        beq @noret
+        lda prompt
+        sta disk_req
+        lda #0
+        sta prompt
+        lda #1
+        sta dirty
+        rts
+@noret: SKIP_UNLESS_NEW 7, $80, @nostop         ; run/stop: no
+        lda #0
+        sta prompt
+        sta msg
+        lda #1
+        sta dirty
+        rts
+@nostop:
+        SKIP_UNLESS_NEW 0, $01, @nodel          ; del
+        lda fname_len
+        beq @nodel
+        dec fname_len
+        lda #1
+        sta dirty
+@nodel: ldx #NTYPE-1            ; a new key of the table: its character
+@k:     ldy type_col,x
+        lda keys,y
+        and type_mask,x
+        beq @next
+        lda prev,y
+        and type_mask,x
+        bne @next
+        ldy fname_len
+        cpy #NAME_MAX
+        bcs @next
+        lda type_char,x
+        sta fname,y
+        inc fname_len
+        lda #1
+        sta dirty
+@next:  dex
+        bpl @k
+        rts
+
+; The main loop: the disk work asked by the prompt (1 save, 2 open).
+do_disk:
+        lda disk_req
+        sta disk_op
+        lda #0
+        sta disk_req
+        sta VIC_IRQMASK         ; no raster interrupt meanwhile
+        lda #$FF
+        sta VIC_IRQFLAG
+        jsr stop_voices
+        lda disk_op
+        cmp #1
+        bne @open
+        jsr save_song
+        jmp @done
+@open:  jsr load_song
+@done:  jsr close_all
+        lda #$FF
+        sta VIC_IRQFLAG
+        lda #$01
+        sta VIC_IRQMASK
+        lda #1
+        sta redraw              ; all of the screen again
+        rts
+
+; Save: scratch the old file, write the new one, read the drive's answer.
+save_song:
+        jsr pack_header
+        lda #0                  ; "s0:" + name: the old one goes
+        sta fcmd_len
+        lda #<s_scratch
+        ldy #>s_scratch
+        ldx #3
+        jsr fcmd_add
+        jsr fcmd_name
+        jsr open_cmd
+        bcc @drive
+        jmp not_answering
+@drive: jsr read_err            ; (62: there was none, fine)
+        jsr fcmd_name_only      ; name + ",s,w"
+        lda #<s_write
+        ldy #>s_write
+        ldx #4
+        jsr fcmd_add
+        jsr open_file
+        bcc @o
+        jmp not_answering
+@o:     jsr read_err
+        bcc @w
+        jmp show_err
+@w:     ldx #LF_FILE
+        jsr CHKOUT
+        bcc @w2
+        jmp not_answering
+@w2:    WRITE hdr, 12
+        WRITE ord_pat, MAX_POS
+        WRITE ord_speed, MAX_POS
+        WRITE inst_tab, NINST*INST_SIZE
+        ldx #0                  ; the patterns: plen rows of 6 bytes each
+@p:     cpx hdr+H_NPAT
+        beq @end
+        stx pnum
+        lda pattern_lo,x
+        sta src
+        lda pattern_hi,x
+        sta src+1
+        jsr pat_bytes
+        jsr write_block
+        ldx pnum
+        inx
+        bne @p
+@end:   jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        jsr read_err
+        bcc @ok
+        jmp show_err
+@ok:    lda #M_SAVED
+        sta msg
+        rts
+
+; Open: read the header first; only a song file replaces the song.
+load_song:
+        lda #0                  ; the command channel, no command
+        sta fcmd_len
+        jsr open_cmd
+        bcc @drive
+        jmp not_answering
+@drive: jsr fcmd_name_only      ; name + ",s,r"
+        lda #<s_read
+        ldy #>s_read
+        ldx #4
+        jsr fcmd_add
+        jsr open_file
+        bcc @o
+        jmp not_answering
+@o:     jsr read_err
+        bcc @r
+        jmp show_err            ; 62, file not found...
+@r:     ldx #LF_FILE
+        jsr CHKIN
+        bcc @r2
+        jmp not_answering
+@r2:    lda #0
+        sta STATUS
+        READ hdr, 12
+        bcc @h
+        jmp load_bad
+@h:     jsr check_header
+        bcc @rd
+        jmp load_bad
+@rd:    jsr clear_pats          ; from here on the song is replaced
+        READ ord_pat, MAX_POS
+        bcs @sh
+        READ ord_speed, MAX_POS
+        bcs @sh
+        READ inst_tab, NINST*INST_SIZE
+        bcc @pp
+@sh:    jmp load_short
+@pp:
+        lda hdr+H_PAGES         ; the length of the patterns, for pat_bytes
+        sta npages
+        asl
+        asl
+        asl
+        asl
+        sta plen
+        ldx #0
+@p:     cpx hdr+H_NPAT
+        beq @end
+        stx pnum
+        lda pattern_lo,x
+        sta dst
+        lda pattern_hi,x
+        sta dst+1
+        jsr pat_bytes
+        jsr read_block
+        bcs load_short
+        ldx pnum
+        inx
+        bne @p
+@end:   jsr unpack_header
+        lda #M_LOADED
+        sta msg
+        rts
+load_bad:
+        lda #M_NOTSONG
+        sta msg
+        rts
+load_short:
+        jsr unpack_header       ; what was read is kept
+        lda #M_SHORT
+        sta msg
+        rts
+
+; cnt = plen * 6: the bytes of a pattern in the file.
+pat_bytes:
+        lda plen
+        asl
+        sta cnt
+        lda #0
+        rol
+        sta cnt+1               ; plen * 2 ...
+        lda cnt
+        asl
+        sta tmp2
+        lda cnt+1
+        rol
+        sta tmp2+1              ; ... plen * 4
+        lda cnt
+        clc
+        adc tmp2
+        sta cnt
+        lda cnt+1
+        adc tmp2+1
+        sta cnt+1
+        rts
+
+; The header of the song in memory, and the last pattern that is used.
+pack_header:
+        ldx #3
+@m:     lda song_mark,x
+        sta hdr,x
+        dex
+        bpl @m
+        lda speed
+        sta hdr+H_SPEED
+        lda npages
+        sta hdr+H_PAGES
+        lda song_len
+        sta hdr+H_LEN
+        lda song_loop
+        sta hdr+H_LOOP
+        lda #0
+        sta hdr+9
+        sta hdr+10
+        sta hdr+11
+        ldx #NPAT               ; patterns saved: up to the last non-empty
+@pat:   dex
+        bmi @none
+        stx pnum
+        lda pattern_lo,x
+        sta src
+        lda pattern_hi,x
+        sta src+1
+        jsr pat_bytes
+        ldy #0
+@b:     lda (src),y
+        bne @found
+        inc src
+        bne @c
+        inc src+1
+@c:     lda cnt
+        bne @d
+        dec cnt+1
+@d:     dec cnt
+        lda cnt
+        ora cnt+1
+        bne @b
+        ldx pnum
+        jmp @pat
+@found: ldx pnum
+        inx
+        stx hdr+H_NPAT
+        rts
+@none:  lda #0
+        sta hdr+H_NPAT
+        rts
+
+; C = 1 if hdr is not the header of a song file.
+check_header:
+        ldx #3
+@m:     lda hdr,x
+        cmp song_mark,x
+        bne @bad
+        dex
+        bpl @m
+        lda hdr+H_SPEED         ; speed 1-16
+        beq @bad
+        cmp #MAX_SPEED+1
+        bcs @bad
+        lda hdr+H_PAGES         ; 1-4 pages
+        beq @bad
+        cmp #MAX_PAGES+1
+        bcs @bad
+        lda hdr+H_LEN           ; 1-64 positions
+        beq @bad
+        cmp #MAX_POS+1
+        bcs @bad
+        lda hdr+H_LOOP          ; a position, or $FF
+        cmp #$FF
+        beq @l
+        cmp hdr+H_LEN
+        bcs @bad
+@l:     lda hdr+H_NPAT          ; 0-32 patterns
+        cmp #NPAT+1
+        bcs @bad
+        clc
+        rts
+@bad:   sec
+        rts
+
+; The song read: its speed, length, positions, loop; the tracker on
+; pattern 00, the instrument being edited loaded again.
+unpack_header:
+        lda hdr+H_SPEED
+        sta speed
+        lda hdr+H_PAGES
+        sta npages
+        lda hdr+H_LEN
+        sta song_len
+        lda hdr+H_LOOP
+        sta song_loop
+        jsr set_length          ; plen, the cursor inside
+        lda #0
+        sta cur_pat
+        sta spos
+        sta crow
+        jsr set_base
+        jsr load_inst           ; param_val = instrument inst_cur
+        lda #1
+        sta patchdirty
+        rts
+
+clear_pats:
+        lda #<pats
+        sta dst
+        lda #>pats
+        sta dst+1
+        ldx #>(NPAT*PAT_BYTES)
+        lda #0
+        tay
+@c:     sta (dst),y
+        iny
+        bne @c
+        inc dst+1
+        dex
+        bne @c
+        rts
+
+; Write cnt bytes from (src) to the open file.
+write_block:
+        ldy #0
+@l:     lda cnt
+        ora cnt+1
+        beq @r
+        lda (src),y
+        jsr CHROUT
+        inc src
+        bne @s
+        inc src+1
+@s:     lda cnt
+        bne @d
+        dec cnt+1
+@d:     dec cnt
+        jmp @l
+@r:     rts
+
+; Read cnt bytes from the open file to (dst). C = 1 if the file ends first.
+read_block:
+        ldy #0
+@l:     lda cnt
+        ora cnt+1
+        beq @ok
+        lda STATUS              ; the end was the byte before: short
+        bne @short
+        jsr CHRIN
+        ldy #0
+        sta (dst),y
+        inc dst
+        bne @s
+        inc dst+1
+@s:     lda cnt
+        bne @d
+        dec cnt+1
+@d:     dec cnt
+        jmp @l
+@ok:    clc
+        rts
+@short: sec
+        rts
+
+; fcmd: what goes to SETNAM. fcmd_add appends X bytes from A/Y (low/high).
+fcmd_add:
+        sta src
+        sty src+1
+        stx tmp
+        ldy #0
+@c:     cpy tmp
+        beq @r
+        lda (src),y
+        ldx fcmd_len
+        sta fcmd,x
+        inc fcmd_len
+        iny
+        bne @c
+@r:     rts
+
+fcmd_name_only:
+        lda #0
+        sta fcmd_len
+fcmd_name:
+        lda #<fname
+        ldy #>fname
+        ldx fname_len
+        jmp fcmd_add
+
+; Open the command channel (15) with fcmd as its command. C = 1: no drive.
+open_cmd:
+        lda #LF_CMD
+        ldx #DEVICE
+        ldy #15
+        jsr SETLFS
+        jmp open_named
+
+; Open fcmd as file 2 (secondary address 2). C = 1: no drive.
+open_file:
+        lda #LF_FILE
+        ldx #DEVICE
+        ldy #2
+        jsr SETLFS
+open_named:
+        lda fcmd_len
+        ldx #<fcmd
+        ldy #>fcmd
+        jsr SETNAM
+        jsr OPEN
+        bcs @no
+        lda STATUS
+        bmi @no                 ; bit 7: device not present
+        clc
+        rts
+@no:    sec
+        rts
+
+; The drive's message ("62,FILE NOT FOUND,00,00") into errbuf, as screen
+; codes. C = 1 if it is an error (20 or more) or there is no answer.
+read_err:
+        ldx #LF_CMD
+        jsr CHKIN
+        bcs @none
+        lda #0
+        sta STATUS
+        ldx #0
+@c:     jsr CHRIN
+        cmp #$0D
+        beq @end
+        cmp #$40                ; PETSCII letters -> screen codes
+        bcc @s
+        and #$3F
+@s:     sta errbuf,x
+        inx
+        lda STATUS
+        bne @end
+        cpx #ERR_MAX
+        bcc @c
+@end:   stx err_len
+        jsr CLRCHN
+        lda err_len
+        cmp #2
+        bcc @none
+        lda errbuf              ; the first digit: 2 or more is an error
+        and #$0F
+        cmp #2
+        rts
+@none:  jsr CLRCHN
+        lda #0
+        sta err_len
+        sec
+        rts
+
+close_all:
+        jsr CLRCHN
+        lda #LF_FILE
+        jsr CLOSE
+        lda #LF_CMD
+        jmp CLOSE
+
+not_answering:
+        lda #M_NODRIVE
+        sta msg
+        rts
+
+show_err:
+        lda err_len
+        beq not_answering
+        lda #M_DRIVE            ; the drive's own words
+        sta msg
         rts
 
 ; --- SID ------------------------------------------------------------------------
@@ -1795,6 +2385,8 @@ draw_static_song:
         HELP 23, 15, k_l, 1, a_loop
         HELP 23, 23, k_e, 1, a_edit
         HELP 24, 1, k_return, 6, a_piano
+        HELP 24, 15, k_s, 1, a_save
+        HELP 24, 22, k_o, 1, a_open
         HELP 24, 31, k_stop, 4, a_quit
         rts
 
@@ -1976,10 +2568,93 @@ draw_song:
         lda #$2D                ; no loop: "--"
         sta SCREEN+8*40+37
         sta SCREEN+8*40+38
-        rts
+        jmp draw_msg
 @lp:    jsr dec2
         stx SCREEN+8*40+37
         sta SCREEN+8*40+38
+        jmp draw_msg
+
+; The message row: the name being typed, or what the disk did.
+draw_msg:
+        lda row_lo+MSG_ROW
+        sta dst
+        sta cdst
+        lda row_hi+MSG_ROW
+        sta dst+1
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta cdst+1
+        lda #0
+        sta cvs
+        sta lock
+        lda #1                  ; white
+        sta ccol
+        ldy #1
+@cl:    lda #$20
+        jsr putc
+        cpy #39
+        bne @cl
+        ldy #1
+        lda prompt
+        beq @msg
+        cmp #1                  ; "save as: " or "open: ", the name, a block
+        bne @po
+        ldx #<p_save
+        lda #>p_save
+        bne @pt                 ; always taken
+@po:    ldx #<p_open
+        lda #>p_open
+@pt:    jsr putstr
+        ldx #0
+@n:     cpx fname_len
+        beq @cur
+        lda fname,x
+        cmp #$40                ; PETSCII letters -> screen codes
+        bcc @nc
+        and #$3F
+@nc:    jsr putc
+        inx
+        bne @n
+@cur:   lda #$A0                ; the cursor: a reverse space
+        jsr putc
+        rts
+@msg:   ldx msg
+        beq @r
+        lda msg_hi-1,x          ; putstr: X low, A high
+        pha
+        lda msg_lo-1,x
+        tax
+        pla
+        jsr putstr
+        lda msg
+        cmp #M_DRIVE
+        bne @r
+        ldx #0                  ; the drive's own words
+@e:     cpx err_len
+        beq @r
+        lda errbuf,x
+        jsr putc
+        inx
+        bne @e
+@r:     rts
+
+; Put the zero terminated string at X (low) / A (high) with putc, from
+; column Y on.
+putstr:
+        stx src
+        sta src+1
+        sty dtmp
+        ldy #0
+@c:     lda (src),y
+        beq @r
+        sty pnum2
+        ldy dtmp
+        jsr putc
+        sty dtmp
+        ldy pnum2
+        iny
+        bne @c
+@r:     ldy dtmp
         rts
 
 ; Before drawing column A of the row prr: the cursor makes it a white block,
@@ -2816,6 +3491,48 @@ s_empty:
         STR k_l, "l"
         STR a_loop, "loop"
         STR k_e, "e"
+        STR k_s, "s"
+        STR a_save, "save"
+        STR k_o, "o"
+        STR a_open, "open"
+        STR p_save, "save as: "
+        STR p_open, "open: "
+        STR m_saved, "saved"
+        STR m_loaded, "loaded"
+        STR m_notsong, "not a song file"
+        STR m_short, "the file is too short: read in part"
+        STR m_nodrive, "drive 8 is not answering"
+        STR m_disk, "disk: "
+msg_lo: .byte <m_saved, <m_loaded, <m_notsong, <m_short, <m_nodrive, <m_disk
+msg_hi: .byte >m_saved, >m_loaded, >m_notsong, >m_short, >m_nodrive, >m_disk
+
+; The song file: its mark, and the words for the drive (PETSCII)
+song_mark:
+        .byte $53, $50, $54, $31        ; "SPT1"
+s_scratch:
+        .byte $53, $30, $3A             ; "S0:"
+s_write:
+        .byte $2C, $53, $2C, $57        ; ",S,W"
+s_read:
+        .byte $2C, $53, $2C, $52        ; ",S,R"
+
+; The keys of a file name: matrix column, row mask, PETSCII character
+NTYPE = 39
+type_col:
+        .byte 1, 3, 2, 2, 1, 2, 3, 3, 4, 4, 4, 5, 4, 4, 4, 5    ; a-p
+        .byte 7, 2, 1, 2, 3, 3, 1, 2, 3, 1                      ; q-z
+        .byte 4, 7, 7, 1, 1, 2, 2, 3, 3, 4                      ; 0-9
+        .byte 7, 5, 5                                           ; space - .
+type_mask:
+        .byte $04, $10, $10, $04, $40, $20, $04, $20, $02, $04, $20, $04, $10, $80, $40, $02
+        .byte $40, $02, $20, $40, $40, $80, $02, $80, $02, $10
+        .byte $08, $01, $08, $01, $08, $01, $08, $01, $08, $01
+        .byte $10, $08, $10
+type_char:
+        .byte $41, $42, $43, $44, $45, $46, $47, $48, $49, $4A, $4B, $4C, $4D, $4E, $4F, $50
+        .byte $51, $52, $53, $54, $55, $56, $57, $58, $59, $5A
+        .byte $30, $31, $32, $33, $34, $35, $36, $37, $38, $39
+        .byte $20, $2D, $2E
 
 ; --- variables --------------------------------------------------------------------
 
@@ -2884,6 +3601,23 @@ rvs:        .res 1              ; $80 on the row being played
 cvs:        .res 1              ; $80 on a cell shown in reverse video
 lock:       .res 1              ; colour forced on a cell (yellow row, white cursor)
 ccol:       .res 1              ; colour for putc
+
+; The disk
+prompt:     .res 1              ; a name is being typed: 1 save, 2 open
+disk_req:   .res 1              ; ... and is done: the main loop's work
+disk_op:    .res 1
+msg:        .res 1              ; the message of the song screen (M_*)
+fname:      .res NAME_MAX       ; the file name (PETSCII) ...
+fname_len:  .res 1
+fcmd:       .res NAME_MAX+4     ; ... what goes to SETNAM ("s0:" + name...)
+fcmd_len:   .res 1
+errbuf:     .res ERR_MAX        ; the drive's message, as screen codes
+err_len:    .res 1
+hdr:        .res 12             ; the header of the song file
+cnt:        .res 2              ; bytes to read or write
+tmp2:       .res 2
+pnum:       .res 1
+pnum2:      .res 1
 
 ; The song
 song_len:   .res 1              ; positions

@@ -275,14 +275,18 @@ arithmetic itself. On the C64 it is instant.
 A music program for the C64 (PAL) with three screens: a piano to play live
 and edit the sound of 8 instruments, a tracker to write 32 patterns of up
 to 64 rows on the three SID voices, and a song screen that puts them in
-order (up to 64 positions, speed changes, a loop). It plays through
-`lib/sidplay.s`, the player of the games and demos. `return` goes to the
-next screen, `run/stop` back to BASIC.
+order (up to 64 positions, speed changes, a loop), saved on disk. It
+plays through `lib/sidplay.s`, the player of the games and demos, and
+`tools/sidpiano/song.py` turns a saved song into a `songs.s` for them, or
+their music into a file for the tracker. `return` goes to the next
+screen, `run/stop` back to BASIC.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · sidpiano: build* | `make sidpiano` | builds `build/sidpiano.prg` |
 | Tasks → *C64 · sidpiano: run in VICE* | `make sidpiano-run` | opens it in VICE |
+| Tasks → *C64 · sidpiano: a saved song to songs.s…* | `make sidpiano-asm FILE=… OUT=…` | a song saved by the tracker, for a game or a demo |
+| Tasks → *C64 · sidpiano: a song of a songs.s for the tracker…* | `make sidpiano-song SONGS=… SONG=… OUT=…` | the music of a game, for the tracker |
 
 On the real machine, copy `build/sidpiano.prg` to the Kung Fu Flash SD card
 and pick it from the menu.

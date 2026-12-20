@@ -203,6 +203,20 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · sidpiano: a saved song to songs.s…",
+      "type": "shell",
+      "command": "make sidpiano-asm FILE=\"${input:sidpianoFile}\" OUT=\"${input:sidpianoAsm}\"",
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
+      "label": "C64 · sidpiano: a song of a songs.s for the tracker…",
+      "type": "shell",
+      "command": "make sidpiano-song SONGS=\"${input:sidpianoSongs}\" SONG=\"${input:sidpianoSong}\" OUT=\"${input:sidpianoOut}\"",
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
       "label": "C64 · flappy: build",
       "type": "shell",
       "command": "make flappy",
@@ -361,6 +375,36 @@
   ],
 
   "inputs": [
+    {
+      "id": "sidpianoFile",
+      "type": "promptString",
+      "description": "Song saved by the SID piano (the file from the SD card, e.g. /Volumes/KFF/TUNE)",
+      "default": ""
+    },
+    {
+      "id": "sidpianoAsm",
+      "type": "promptString",
+      "description": "songs.s to write",
+      "default": "build/songs.s"
+    },
+    {
+      "id": "sidpianoSongs",
+      "type": "promptString",
+      "description": "songs.s to read a song from",
+      "default": "apps/flappy/songs.s"
+    },
+    {
+      "id": "sidpianoSong",
+      "type": "promptString",
+      "description": "The song: its number or its name (e.g. game)",
+      "default": "0"
+    },
+    {
+      "id": "sidpianoOut",
+      "type": "promptString",
+      "description": "Song file for the tracker (copy it to the SD card, without extension)",
+      "default": "build/tune"
+    },
     {
       "id": "word64Seq",
       "type": "promptString",

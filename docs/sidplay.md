@@ -102,6 +102,8 @@ The SID piano includes the player in a scope of its own (`.scope sidplay` around
 
 ## Next
 
-The SID piano's tracker plays its patterns and its song with this player (see
-[sid-piano.md](sid-piano.md)). Next: saving them on disk, and a script on the Mac that turns a
-saved song into a `songs.s` for the games and the demos, and back.
+The SID piano's tracker plays its patterns and its song with this player, saves them on disk,
+and `tools/sidpiano/song.py` turns a saved song into a `songs.s` for the games and the demos, and
+any song of a `songs.s` into a file the tracker opens (see [sid-piano.md](sid-piano.md)). A
+song written on the C64 goes into a game as it is, and the music of a game can be changed on
+the C64.
