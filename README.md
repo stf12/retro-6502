@@ -272,10 +272,12 @@ arithmetic itself. On the C64 it is instant.
 
 ## SID piano (C64)
 
-A music program for the C64 (PAL) with two screens: a piano to play live
-and edit the sound of 8 instruments, and a tracker to write a tune of up
-to 64 rows on the three SID voices and play it back. `return` switches
-screen, `run/stop` goes back to BASIC.
+A music program for the C64 (PAL) with three screens: a piano to play live
+and edit the sound of 8 instruments, a tracker to write 32 patterns of up
+to 64 rows on the three SID voices, and a song screen that puts them in
+order (up to 64 positions, speed changes, a loop). It plays through
+`lib/sidplay.s`, the player of the games and demos. `return` goes to the
+next screen, `run/stop` back to BASIC.
 
 | VS Code | Terminal | What it does |
 |---|---|---|
@@ -288,7 +290,7 @@ and pick it from the menu.
 ![The tracker screen while it plays: a pattern of 16 rows by 3 voices, row 10 being played in yellow and its notes lit on the piano keyboard, the cursor in white on row 00; the side panel shows PLAY, speed 06, row 09/16, octave 3, instrument 1, length 16, and the keys F1-F7 and CTRL 1-8](docs/images/sid-tracker.png)
 
 How to use it and how it is built (raster IRQ, keyboard matrix, SID
-envelopes, the pattern format that Flappy's music also uses):
+envelopes, the patterns and the song in the format of the shared player):
 [docs/sid-piano.md](docs/sid-piano.md).
 
 ## Flappy (C64 game)

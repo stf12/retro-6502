@@ -1,7 +1,7 @@
 # sidplay: the shared music player (C64)
 
 `lib/sidplay.s` is the music player of the C64 programs of this repo: Flappy, Defender of the
-Turtles (game and intro) and merry-christmas-26 all include it. It reads the format of the SID
+Turtles (game and intro), merry-christmas-26 and the SID piano's tracker all include it. It reads the format of the SID
 piano's tracker, so a pattern written for one of them plays the same in all the others.
 
 Before, each program had its own copy, grown from Flappy's: the turtles added layers and a
@@ -75,6 +75,7 @@ Then, from the raster interrupt, once per frame: `sfx_tick` (with effects) and `
 | `SIDPLAY_ON_PLAY` | the program's `on_play` runs when a song starts | Turtles |
 | `SIDPLAY_ON_PATTERN` | the program's `on_pattern` runs when a pattern starts, on the bar | Turtles (layers) |
 | `SIDPLAY_GET_CELL` | the program's `get_cell` gives each voice's cell, e.g. from a layer instead of the pattern | Turtles (layers) |
+| `SIDPLAY_ON_NOTE` | the program's `on_note` (A the semitone, X the voice) and `on_note_off` (X) run when a row starts or releases a note | the SID piano (lights the keys) |
 
 Without options the player is about 470 bytes (code and tables); `mus_song` always tells which song is playing
 (the Christmas demo moves the sleigh with it).
@@ -96,7 +97,11 @@ shared one writes exactly the same values, in the same order, on the same frames
 songs. A test with a small fault on purpose (the jaguar's layer switched off) is caught at
 once, on the two songs that use it.
 
+The SID piano includes the player in a scope of its own (`.scope sidplay` around the
+`.include`), because some of its names (`load_voice`, `play_note`, `vctrl`) are also the piano's.
+
 ## Next
 
-The SID piano's tracker will use the same player to play, get songs (a list of patterns, the
-speed and its changes) and export them as a `songs.s` for the games and the demos.
+The SID piano's tracker plays its patterns and its song with this player (see
+[sid-piano.md](sid-piano.md)). Next: saving them on disk, and a script on the Mac that turns a
+saved song into a `songs.s` for the games and the demos, and back.

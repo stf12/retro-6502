@@ -1,7 +1,10 @@
 # SID piano (Commodore 64, PAL)
 
-A music program for the C64 with two screens: a **piano** to play live and edit the sounds (8
-*instruments*), and a **tracker** to write a tune and play it back, each note with its instrument.
+A music program for the C64 with three screens: a **piano** to play live and edit the sounds (8
+*instruments*), a **tracker** to write the patterns of a tune (32 of them), each note with its
+instrument, and a **song** screen that puts the patterns in order. It plays through
+`lib/sidplay.s`, the music player of the games and demos of this repo (see
+[sidplay.md](sidplay.md)): what is heard here is what they play.
 
 Source: `apps/sidpiano/sidpiano.s`. Build with `make sidpiano`, try it with `make sidpiano-run`
 (VICE) or copy `build/sidpiano.prg` to the real machine and `RUN` it.
@@ -13,7 +16,8 @@ Source: `apps/sidpiano/sidpiano.s`. Build with `make sidpiano`, try it with `mak
 
 # 1. How to use the program
 
-The program starts on the piano screen. `return` switches between the two screens, `run/stop`
+The program starts on the piano screen. `return` goes to the next screen (piano, tracker, song,
+piano...), `run/stop`
 goes back to BASIC.
 
 ## 1.1 The piano screen
@@ -49,14 +53,16 @@ also digits).
 
 Parameters: instrument, waveform, attack, decay, sustain, release, pulse width, filter mode
 (off / low / band / high), cutoff, resonance, octave. Waveform to pulse width belong to the
-instrument; filter, cutoff, resonance and octave do not (see 1.3).
+instrument; filter, cutoff, resonance and octave do not (see 1.4).
 
 ## 1.2 The tracker screen
 
 ![The tracker screen while it plays: a pattern of 16 rows by 3 voices, row 10 being played in yellow and its notes lit on the piano keyboard, the cursor in white on row 00; the side panel shows PLAY, speed 06, row 09/16, octave 3, instrument 1, length 16, and the keys F1-F7 and CTRL 1-8](images/sid-tracker.png)
 
 A tracker is a table of notes that is played from top to bottom. Here the table (the *pattern*)
-has **3 columns**, one for each SID voice, and **16 to 64 rows** (it starts with 16). The program
+has **3 columns**, one for each SID voice, and **16 to 64 rows** (it starts with 16). There are
+**32 patterns**, `00` to `31`: the title says which one is on the screen, `:` and `;` show the
+previous and the next one. All of them have the same length. The program
 plays one row every 6 frames (0.12 s) to start with, and starts again from the top after the last
 row. The screen shows 16 rows at a time: a *page*. A pattern of 32 rows has two pages, and so on.
 
@@ -92,8 +98,9 @@ What is on the screen:
 | `+` `-` | octave of the notes you write (it is the octave of the piano screen) |
 | `ctrl` + `1` ... `8` | the instrument of the notes you write (shown in the panel) |
 | `f1` `f3` | faster / slower: 1 to 16 frames per row (6 at start; 1 frame is 0.02 s) |
-| `f5` `f7` | shorter / longer pattern: 16, 32, 48 or 64 rows |
-| `return` | go to the piano |
+| `f5` `f7` | shorter / longer patterns (all of them): 16, 32, 48 or 64 rows |
+| `:` `;` | the previous / next pattern (while it plays, the new one plays) |
+| `return` | go to the song screen |
 | `run/stop` | back to BASIC |
 
 The function keys do other things here than on the piano screen, where they choose the waveform.
@@ -122,11 +129,53 @@ longer one restarts the sound of that voice, it does not blend with it.
 
 - The instruments cannot be edited on the tracker screen: edit them on the piano screen.
 - The instrument of a cell cannot be changed without writing the note again.
-- The pattern is in memory only: it is lost when you leave the program.
+- The patterns and the song are in memory only: they are lost when you leave the program
+  (saving them on disk is the next step).
 - On the tracker screen the parameters of the sound cannot be edited, and the voices are silenced
   when you change screen.
 
-## 1.3 Instruments
+## 1.3 The song screen
+
+A song is the patterns in order: up to **64 positions**, each one a pattern. At the end the song
+goes back to a position (the *loop*) and goes on forever, or it stops. A position can also
+change the **speed**, from there on: a slower bridge, a faster finale.
+
+On the screen, a page of 16 positions:
+
+- **`POS`** the position, **`PAT`** its pattern, **`SPEED`** its new speed, or `--` for no
+  change. The cursor is a white block on the pattern or on the speed.
+- **`<- LOOP`** marks the position the end goes back to; **`END`** is after the last one
+  (`END STOP` if the song stops there).
+- **The position playing** is a yellow band, and the page follows it.
+- **The side panel**: `> PLAY` or `  STOP`, the speed at the start, the rows of the patterns,
+  the number of positions, the loop.
+
+| Keys | Action |
+|------|--------|
+| `space` | play / stop the song, from the cursor's position |
+| cursor keys | move the cursor: up and down the positions, left and right pattern / speed |
+| `+` `-` | the pattern (00-31) or the speed (`--`, 01-16) at the cursor |
+| `del` | delete the position |
+| `inst` (`shift` + `del`) | insert a copy of the position |
+| `f1` `f3` | faster / slower: the speed at the start (the same as the tracker's) |
+| `f5` `f7` | one position less / more at the end (the new one has the next pattern) |
+| `l` | the loop goes back to the cursor's position; again on the same position: the song stops |
+| `e` | edit the cursor's pattern: the tracker screen opens with it |
+| `return` | go to the piano |
+| `run/stop` | back to BASIC |
+
+A change to the song while it plays stops it: press `space` again.
+
+### Making a song
+
+1. Write the patterns on the tracker screen: `;` for a new one, `:` to go back.
+2. On the song screen, `f7` adds a position with the next pattern: 00, 01, 02... Change any of
+   them with `+` and `-`, add a repeat with `inst`.
+3. Put the loop where the music should start again with `l`: often after an intro.
+4. Need a change of tempo? Move the cursor to the speed column of a position and set it.
+5. `space` plays from the cursor's position: handy to listen to the end without waiting.
+
+## 1.4 Instruments
 
 An instrument is a sound: a waveform, an envelope (attack, decay, sustain, release) and the width of
 the pulse. There are 8. Each note in the pattern remembers its instrument (the digit after the
@@ -170,14 +219,15 @@ The program has two parts that run one after the other, never together:
   does not wait for it.
 
 The two parts talk through a small **shared state** in RAM: the parameters of the sound
-(`param_val`), the note on each voice (`voicekey`, `voicenote`), the pattern (`pat`), the cursor, the
-current screen, the instruments and the flags `dirty` and `redraw`.
+(`param_val`), the note on each voice (`voicekey`, `voicenote`), the patterns (`pats`), the song,
+the cursors, the current screen, the instruments and the flags `dirty` and `redraw`.
 
 ## 2.2 Memory
 
-The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 5.1 KB: roughly
-4 KB of code, 1.1 KB of constant data (`RODATA`: tables, texts, the starting pattern and
-instruments) and 570 bytes of variables (`BSS`), 384 of them for the pattern and 48 for the
+The program is loaded at `$0801` (a BASIC `SYS` line starts it) and takes about 7.9 KB: roughly
+6.4 KB of code (the music player of `lib/sidplay.s` included), 1.3 KB of constant data
+(`RODATA`: tables, texts, the starting pattern and instruments) and, after it, 12.7 KB of
+variables (`BSS`): 12 KB for the 32 patterns, about 500 bytes for the song and 48 for the
 instruments. The screen is the normal text screen at `$0400` with its colour RAM at `$D800`.
 
 ### Zero page pointers
@@ -262,9 +312,11 @@ The cursor keys have their own auto repeat (15 frames of delay, then one step ev
 
 ## 2.6 The tracker
 
-### The pattern
+### The patterns
 
-`pat` is up to 64 rows (`MAX_ROWS`) of 3 cells, 6 bytes per row, 2 bytes per cell. The length is
+`pats` holds the 32 patterns (`NPAT`), each with room for 64 rows (`MAX_ROWS`, 384 bytes:
+`PAT_BYTES`), 12 KB in all; `cur_base` is where the one on the tracker screen (`cur_pat`)
+starts. A pattern is up to 64 rows of 3 cells, 6 bytes per row, 2 bytes per cell. The length is
 `plen` rows, always a whole number of pages of 16 (`npages`, 1 to 4):
 
 | Byte | Meaning |
@@ -273,9 +325,11 @@ The cursor keys have their own auto repeat (15 frames of delay, then one step ev
 | instrument | 1 to 8, the instrument the note was written with (0 on an empty or note off cell) |
 
 A cell is at `row * 6 + voice * 2`. With 64 rows the offset does not fit in a byte, so the code
-does not index `pat` directly: the tables `pat_lo` and `pat_hi` give the address of each row, the
-routine puts it in a zero page pointer (`pp`) and reads the cell with `lda (pp),y`, where Y is the
-voice times 2. The IRQ uses `pp`, the drawing routines use their own `dpp`, for the reason given in
+does not index the pattern directly: the tables `rowoff_lo` and `rowoff_hi` give where each row
+starts, the routine adds `cur_base` and puts the address in a zero page pointer (`pp`), and reads
+the cell with `lda (pp),y`, where Y is the voice times 2. The cells are those of the shared
+player's format (see [sidplay.md](sidplay.md)), and so are the instruments: the player reads
+`inst_tab` as its `instruments`, and finds the patterns through `pattern_lo` / `pattern_hi`. The IRQ uses `pp`, the drawing routines use their own `dpp`, for the reason given in
 2.9.
 
 ### Instruments
@@ -296,34 +350,55 @@ table the same frame. `select_inst` (the `ctrl` + digit keys) sets `P_INST` and 
 
 On the tracker the table is the only source: `load_voice` (voice in X, instrument in A) reads one
 entry, sets `vctrl` for that voice and writes attack/decay, sustain/release and pulse width
-to the voice's registers. `play_row` calls it for each note with the instrument byte of the cell;
-`handle_notes` calls it with `inst_cur` for the note heard while writing.
+to the voice's registers. `handle_notes` calls it with `inst_cur` for the note heard while
+writing; the player has its own `load_voice`, which reads the same table.
 
 The `ctrl` + digit keys are in `handle_global`, so they work on both screens. While `ctrl` is down
 `ctrlflag` is set: `scan_piano` reports no key and `handle_notes` does nothing, so that `2 3 5 6 7`
 are not also notes. The matrix position of the digits is in `digit_col` and `digit_mask`.
 
-### The sequencer
+### Playing: the shared player
 
-`sequencer` runs every frame while the tracker screen is up. If `playing` is set it counts frames
-in `tick`; when `tick` reaches `speed` it goes to the next row (`prow`, back to 0 after row `plen - 1`), calls
-`play_row` and sets `dirty` so the yellow band moves.
+The tracker and the song are played by `lib/sidplay.s`, the player of the games and demos,
+included in a scope of its own (`.scope sidplay`), so that its names (`load_voice`, `play_note`,
+`vctrl`...) do not clash with the piano's: the program calls `sidplay::play_song`,
+`sidplay::music_tick`, `sidplay::stop_music`. It gives the player two zero page pointers
+(`$22`-`$25`), its instruments, its patterns, and two songs:
 
-`space` starts it with `prow = plen - 1` and `tick = speed - 1`: the very same frame advances to row 0, so
-there is no delay before the first row.
+- **song 0**, `song_buf`: the song of the song screen, built by `build_song` just before it plays;
+- **song 1**, `pat_song`: 5 bytes, one pattern in a loop: speed, rows, `cur_pat`, `SONG_LOOP`, 0.
+  `space` on the tracker plays it (`play_pattern`).
 
-`play_row` looks at the 3 cells of the row:
+`playing` says which one plays (1 the pattern, 2 the song). Every frame `sequencer` calls
+`music_tick`, then works out the row just played (`prow`: the one before the player's `mus_row`)
+and, for the song, the position playing (`spos_play`: the one whose pattern is at the player's
+`mus_pos`), and sets `dirty` when they change, so the yellow band moves. When a song without a
+loop ends, the player stops and `playing` goes back to 0.
 
-- empty: nothing, the voice goes on;
-- note off: the gate bit goes off, the release phase starts, `voicekey` becomes `$FF`;
-- note: the gate goes **off first**, then the voice gets the instrument of the cell
-  (`load_voice`), then `play_note` sets the frequency and the gate on again. The
-  gate must really go from 0 to 1 for the envelope to restart: a new note on a voice that was
-  still sounding would otherwise glide without a new attack. Between the two writes there is the
-  code that computes the frequency, which is plenty of time for the SID to see the edge.
+The player calls back the program (the option `SIDPLAY_ON_NOTE`): `on_note` when a row starts a
+note, `on_note_off` when it releases a voice. They keep `voicekey` and `voicenote` up to date, so
+the keyboard picture lights the notes that sound, as before.
 
-The tracker marks a voice busy with `voicekey = 0` (it has no piano key); the keyboard picture
-uses that to know which voices sound.
+The speed follows `f1` and `f3` at once while a pattern plays (the program writes the player's
+`mus_speed`). A new length (`f5` `f7`) stops the music, because the player counts on the length
+it started with.
+
+### The song
+
+The song is two tables of `song_len` positions: `ord_pat` (the pattern) and `ord_speed` (the new
+speed, 0 for no change), plus `song_loop` (the position the end goes back to, `$FF`: stop). Its
+speed at the start is the tracker's `speed`, its rows per pattern the tracker's `plen`.
+
+`build_song` turns them into a song of the player's format in `song_buf`: the speed, the rows,
+then for each position its pattern, with `SONG_SPEED` and the speed before it where the speed
+changes, and at the end `SONG_LOOP` and the loop's position, or `SONG_STOP`. If the speed changes
+anywhere, the loop's position always says its speed too, so that every turn of the loop starts
+at the same speed. On the way it notes where each position starts (`ent_off`), where its pattern
+is (`pat_off`) and its speed (`eff_speed`): `start_song` uses them to play from the cursor's
+position, and `sequencer` to know which position is playing.
+
+Building the song just before playing it keeps the editing simple: the screen changes only the
+two tables, and any change while the song plays stops it (`song_edit`).
 
 ### Editing
 
@@ -369,7 +444,7 @@ characters of the next screen.
 
 ## 2.8 Switching screens
 
-`return` toggles `screen`, silences the voices (`stop_voices`: gate off, sequencer stopped), sets
+`return` moves `screen` to the next one (piano, tracker, song), silences the voices (`stop_voices`: gate off, sequencer stopped), sets
 `redraw` and `patchdirty` (so that, on the piano screen, `apply_patch` gives the instrument being
 edited back to the voices after the tracker used other ones). The main loop sees `redraw`, calls `draw_screen` (the KERNAL clear-screen routine plus
 the fixed part of the new screen: titles, labels, help lines, colour RAM) and then draws the
@@ -442,14 +517,32 @@ and colour RAM read back after each frame:
   instruments in the same row), a note off with the waveform of its own voice, and the instrument
   being edited on the voices again after the tracker.
 
+- **Patterns and song** (with `tools/sidpiano/sidpiano_sim.py`, below): the pattern played in a
+  loop through the shared player and its row on the screen, `:` and `;`, notes written in pattern
+  01, positions added with `f7`, a speed change at a position, the loop, the song played from the
+  cursor's position, the song built in `song_buf`, and the loop going back to a position that
+  changes the speed (this found a bug in the shared player, fixed there: a loop could not start
+  with `SONG_SPEED`).
+
 The first version of the piano (without the keyboard picture) was also run in VICE and on a real
 C64 PAL.
+
+`tools/sidpiano/sidpiano_sim.py` is that simulation as a tool: it runs the program in py65 with a
+script of keys (`key space`, `keys shift+del`, `wait 30`), saves the screen as a picture (with a
+stand-in font: there is no character ROM) and prints variables by their name:
+
+```
+make sidpiano      # also writes build/sidpiano.lbl, the names
+.venv/bin/python tools/sidpiano/sidpiano_sim.py build/sidpiano.prg build/sidpiano.lbl \
+    script.txt build/sim
+```
 
 ---
 
 # Next steps
 
-- Saving and loading a pattern (disk, or the cartridge).
+- Saving and loading the patterns, the song and the instruments on disk, and a script on the Mac
+  that turns them into a `songs.s` for the games and demos (and back).
 - Edit the instruments on the tracker screen, and the filter per instrument (for example a
   cutoff that moves with the envelope).
 - Vibrato, pulse width modulation and a filter sweep driven by the IRQ.

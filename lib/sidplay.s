@@ -41,6 +41,11 @@
 ;   SIDPLAY_GET_CELL    the program's get_cell gives each voice's cell
 ;                       instead of the pattern (layers); it can end with a
 ;                       jmp to pattern_cell for the pattern's own
+;   SIDPLAY_ON_NOTE     the program's on_note (A = the semitone, X = the
+;                       voice) is called when a row starts a note, and
+;                       on_note_off (X = the voice) when it releases one;
+;                       both keep A and X (e.g. to light the keys of a
+;                       piano on the screen)
 ;
 ; Entry points: sound_init, play_song (A = song), stop_music, music_tick
 ; (once per frame); with options hold_music, play_sfx (A = effect),
@@ -139,8 +144,7 @@ start_pattern:
         clc
         adc #2
         sta mus_pos
-        tay
-        lda (songptr),y
+        jmp start_pattern       ; (it can start with a SONG_SPEED)
 @pattern:
         tax
 .ifdef SIDPLAY_ON_PATTERN
@@ -231,9 +235,16 @@ play_row:
         pla
         sec
         sbc #1
+.ifdef SIDPLAY_ON_NOTE
+        jsr on_note
+.endif
         jsr play_note
         jmp @next
-@off:   ldy voice_off,x
+@off:
+.ifdef SIDPLAY_ON_NOTE
+        jsr on_note_off
+.endif
+        ldy voice_off,x
         lda vctrl,x             ; gate off: the release starts
         sta SID+4,y
 @next:  inx

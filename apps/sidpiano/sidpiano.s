@@ -13,30 +13,45 @@
 ;   + -               octave up / down
 ;   cursor up/down    select a parameter     (with SHIFT: the other way)
 ;   cursor left/right change its value       (with SHIFT: the other way)
-;   return            switch between the piano and the tracker screen
+;   return            the next screen: piano, tracker, song, piano...
 ;   run/stop          back to BASIC
 ;
 ; Up to three notes sound at once, one per SID voice. A note is played with an
 ; instrument: waveform, ADSR and pulse width, 8 of them, edited on the piano
 ; screen. The filter is the same for every voice.
 ;
-; The tracker screen plays a pattern of 16 to 64 rows by 3 voices (one voice per
-; column), 6 frames per row to start with.  The pattern in RAM starts as a copy of the one in
-; the data (pattern_init) and is edited with the keyboard.
+; The tracker screen edits one of 32 patterns of 16 to 64 rows by 3 voices
+; (one voice per column), and plays it in a loop, 6 frames per row to start
+; with. Pattern 00 starts as a copy of the one in the data (pattern_init).
 ;   space             play / stop
+;   : ;               the previous / next pattern
 ;   cursor keys       move the cursor in the pattern (with SHIFT: up / left)
 ;   piano keys        write that note at the cursor and go down one row
 ;   =                 write a note off     del  clear the cell
 ;   + -               octave of the notes written
 ;   ctrl + 1-8        the instrument used for the notes written (also on the piano)
 ;   f1 f3             faster / slower (frames per row, 1-16)
-;   f5 f7             shorter / longer pattern (16, 32, 48 or 64 rows)
+;   f5 f7             shorter / longer patterns (16, 32, 48 or 64 rows)
+;
+; The song screen puts the patterns in order: up to 64 positions, each a
+; pattern and, if wanted, a new speed from there on; at the end the song
+; loops back to a position, or stops.
+;   space             play / stop the song, from the cursor's position
+;   cursor keys       move the cursor (with SHIFT: up / left)
+;   + -               the pattern, or the speed (-- = no change), at the cursor
+;   del  inst         delete the position / insert a copy of it
+;   f1 f3  f5 f7      faster / slower;  fewer / more positions
+;   l                 the loop goes back to the cursor's position (again: stop)
+;   e                 edit the cursor's pattern on the tracker screen
+;
+; The tracker and the song play through lib/sidplay.s, the music player of
+; the games and demos of this repo: what is heard here is what they play.
 ;
 ; Structure
 ;   - A raster IRQ at line 250 (once per PAL frame, 50 Hz) replaces the KERNAL
-;     IRQ: it scans the keyboard, handles the controls and drives the SID. On
-;     the tracker screen it also steps the sequencer, one row every `speed`
-;     frames.
+;     IRQ: it scans the keyboard, handles the controls and drives the SID.
+;     While a pattern or the song plays it also calls the player's
+;     music_tick.
 ;   - The main loop only redraws the current screen when something has changed.
 ;
 ; Build: make sidpiano  ->  build/sidpiano.prg   (then RUN in BASIC)
@@ -121,6 +136,13 @@ MAX_PAGES = 4
 MAX_ROWS = PAGE_ROWS*MAX_PAGES
 MAX_SPEED = 16                  ; frames per row, at most
 TROW0   = 3                     ; screen row of the first pattern row
+NPAT    = 32                    ; patterns
+PAT_BYTES = MAX_ROWS*6          ; the room of one pattern
+MAX_POS = 64                    ; positions in the song
+SROW0   = 3                     ; screen row of the first song position
+SCR_PIANO = 0                   ; the screens
+SCR_TRACKER = 1
+SCR_SONG = 2
 C_TEXT  = 13                    ; light green
 C_HELP  = 12                    ; grey: the help lines recede
 
@@ -128,7 +150,26 @@ C_HELP  = 12                    ; grey: the help lines recede
 
         .segment "CODE"
 
-; BASIC's SYS jumps here: this must stay the first code of the program.
+; BASIC's SYS jumps here: this must stay the first code of the program. The
+; player comes next (its scope must be known before the code that uses it).
+        jmp start
+
+; --- the music player ------------------------------------------------------------
+
+; lib/sidplay.s, in a scope of its own (sidplay::play_song, ...): its names
+; do not clash with the piano's (load_voice, play_note, vctrl...). Its
+; instruments are ours (inst_tab, the same 6 bytes), its patterns ours, its
+; songs song_buf and pat_song.
+songptr = $22                   ; BASIC's temporary pointers, unused here
+patptr  = $24
+SIDPLAY_ON_NOTE = 1             ; the player lights the keys (on_note)
+instruments = inst_tab
+        .segment "CODE"
+        .scope sidplay
+        .include "sidplay.s"
+        .endscope
+
+
 start:
         ; silence the SID
         ldx #$18
@@ -164,20 +205,40 @@ start:
         sta npages              ; one page of 16 rows
         lda #PAGE_ROWS
         sta plen
-        lda #0                  ; an empty pattern ...
-        tax
-@c1:    sta pat,x
-        inx
+        lda #<pats              ; 32 empty patterns ...
+        sta dst
+        lda #>pats
+        sta dst+1
+        ldx #>(NPAT*PAT_BYTES)  ; 48 pages
+        lda #0
+        tay
+@c1:    sta (dst),y
+        iny
         bne @c1
-        ldx #MAX_ROWS*6-256-1
-@c2:    sta pat+256,x
+        inc dst+1
         dex
-        bpl @c2
-        ldx #PAGE_ROWS*6-1      ; ... with the one in ROM on the first page
+        bne @c1
+        ldx #PAGE_ROWS*6-1      ; ... pattern 00 with the one in ROM
 @pat:   lda pattern_init,x
-        sta pat,x
+        sta pats,x
         dex
         bpl @pat
+        lda #0                  ; pattern 00 on the tracker screen
+        sta cur_pat
+        jsr set_base
+        ldx #MAX_POS-1          ; the song: one position, pattern 00, loop
+@ord:   lda #0
+        sta ord_pat,x
+        sta ord_speed,x
+        dex
+        bpl @ord
+        lda #1
+        sta song_len
+        lda #0
+        sta song_loop
+        sta spos
+        sta scol
+        sta spos_play
         lda #1
         sta dirty
         lda #$FF
@@ -207,8 +268,9 @@ start:
         lda #0
         sta VIC_BORDER
         sta VIC_BACKGROUND
+        jsr sidplay::sound_init ; the player's state (and a silent SID) ...
         jsr draw_screen
-        jsr apply_patch
+        jsr apply_patch         ; ... then our filter and volume
 
         ; take over the IRQ: one raster interrupt per frame, no CIA timer
         sei
@@ -250,13 +312,18 @@ main:
         lda #0
         sta dirty
         lda screen
-        bne @tracker
+        cmp #SCR_TRACKER
+        beq @tracker
+        cmp #SCR_SONG
+        beq @song
         jsr draw_params
         jsr draw_voices
         jsr draw_keys
         jmp main
 @tracker:
         jsr draw_tracker
+        jmp main
+@song:  jsr draw_song
         jmp main
 
 ; Back to BASIC: stop our IRQ, silence the SID, let the KERNAL reset the
@@ -292,14 +359,19 @@ frame:
         jsr scan_keys
         jsr handle_global
         lda screen
-        bne @tracker
+        cmp #SCR_TRACKER
+        beq @tracker
+        cmp #SCR_SONG
+        beq @song
         jsr handle_ui
         jsr scan_piano
         jsr update_voices
         jmp @edge
 @tracker:
         jsr handle_tracker
-        jsr sequencer
+        jmp @seq
+@song:  jsr handle_song
+@seq:   jsr sequencer
 @edge:  ldx #7                  ; remember this frame's keys for edge detection
 @prev:  lda keys,x
         sta prev,x
@@ -391,9 +463,12 @@ handle_global:
         bpl @dig
 @noctrl:
         SKIP_UNLESS_NEW 0, $02, @noreturn
-        lda screen
-        eor #1
-        sta screen
+        ldx screen              ; piano -> tracker -> song -> piano
+        inx
+        cpx #3
+        bcc @scr
+        ldx #SCR_PIANO
+@scr:   stx screen
         jsr stop_voices         ; nothing keeps sounding across screens
         lda #1
         sta redraw
@@ -611,21 +686,25 @@ handle_tracker:
         SKIP_UNLESS_NEW 7, $10, @nospace        ; space: play / stop
         lda playing
         bne @stop
-        lda #1
-        sta playing
-        lda plen                ; the first step lands on row 0 ...
-        sec
-        sbc #1
-        sta prow
-        lda speed
-        sec
-        sbc #1
-        sta tick                ; ... at once, in this very frame
+        jsr play_pattern
         jmp @chg
 @stop:  jsr stop_voices
 @chg:   lda #1
         sta dirty
 @nospace:
+        SKIP_UNLESS_NEW 5, $20, @nocolon        ; ':' the previous pattern
+        lda cur_pat
+        beq @nocolon
+        dec cur_pat
+        jsr pattern_changed
+@nocolon:
+        SKIP_UNLESS_NEW 6, $04, @nosemi         ; ';' the next pattern
+        lda cur_pat
+        cmp #NPAT-1
+        bcs @nosemi
+        inc cur_pat
+        jsr pattern_changed
+@nosemi:
         jsr handle_cursor
 
         SKIP_UNLESS_NEW 0, $01, @nodel          ; del: clear the cell
@@ -659,24 +738,31 @@ handle_tracker:
         jsr longer
 @nof7:  jmp handle_notes
 
-; Speed is the number of frames per row: faster means fewer.
+; Speed is the number of frames per row: faster means fewer. A pattern
+; playing follows at once (the song takes it at its next start).
 faster:
         lda speed
         cmp #2
         bcc @r
         dec speed
-        lda #1
-        sta dirty
+        jmp new_speed
 @r:     rts
 
 slower:
         lda speed
         cmp #MAX_SPEED
-        bcs @r
-        inc speed
-        lda #1
+        bcc @up
+        rts
+@up:    inc speed
+new_speed:
+        lda playing
+        cmp #1
+        bne @d
+        lda speed
+        sta sidplay::mus_speed
+@d:     lda #1
         sta dirty
-@r:     rts
+        rts
 
 ; The pattern is 1 to 4 pages of 16 rows.
 shorter:
@@ -695,8 +781,10 @@ longer:
         jmp set_length
 @r:     rts
 
-; plen = rows in the pattern. The cursor and the row being played stay inside.
+; plen = rows in every pattern. The cursor stays inside; a pattern or the
+; song playing stops (the player counts on the old length).
 set_length:
+        jsr stop_voices
         lda npages
         asl
         asl
@@ -787,9 +875,12 @@ put_cell:
         sta enote
         sty einst
         ldx crow                ; pp = the cursor's row in the pattern
-        lda pat_lo,x
+        lda rowoff_lo,x
+        clc
+        adc cur_base
         sta pp
-        lda pat_hi,x
+        lda rowoff_hi,x
+        adc cur_base+1
         sta pp+1
         lda cvoice              ; a cell is 2 bytes
         asl
@@ -863,77 +954,114 @@ handle_notes:
         bpl @k
         rts
 
-; Called every frame while the tracker screen is up: count frames, and every
-; `speed` frames play the next row.
+; --- playing: through the shared player (lib/sidplay.s) -------------------------
+
+; Every frame: while a pattern (playing = 1) or the song (2) plays, the
+; player's tick; then the row being played (prow) and, for the song, its
+; position (spos_play), for the screen.
 sequencer:
         lda playing
+        bne @tick
+        rts
+@tick:  jsr sidplay::music_tick
+        lda sidplay::mus_playing
+        bne @on
+        lda #0                  ; the song stopped by itself (no loop)
+        sta playing
+        lda #1
+        sta dirty
+        rts
+@on:    lda sidplay::mus_row    ; the row played last: the one before mus_row
+        bne @r
+        lda sidplay::mus_rows
+@r:     sec
+        sbc #1
+        cmp prow
+        beq @pos
+        sta prow
+        lda #1
+        sta dirty
+@pos:   lda playing
+        cmp #2
+        bne @done
+        ldx #0                  ; the position whose pattern is at mus_pos
+@f:     lda pat_off,x
+        cmp sidplay::mus_pos
+        beq @got
+        inx
+        cpx song_len
+        bcc @f
+        rts
+@got:   cpx spos_play
         beq @done
-        inc tick
-        lda tick
-        cmp speed
-        bcc @done
-        lda #0
-        sta tick
-        inc prow
-        lda prow
-        cmp plen
-        bcc @row
-        lda #0                  ; back to the top after the last row
-@row:   sta prow
-        jsr play_row
+        stx spos_play
         lda #1
         sta dirty
 @done:  rts
 
-; Play row prow: each of the 3 columns is a voice. A cell is a note byte
-; (0 empty, $FF note off, else semitone + 1 above C0) and an instrument byte
-; (not used yet: step 4).
-play_row:
-        ldx prow                ; pp = this row in the pattern
-        lda pat_lo,x
-        sta pp
-        lda pat_hi,x
-        sta pp+1
-        ldx #0                  ; voice
-        ldy #0                  ; offset of its cell in the row
-@voice: sty poff
-        lda (pp),y
-        beq @next               ; empty: the voice goes on
-        cmp #$FF
-        beq @off
-        sec
-        sbc #1                  ; absolute semitone
-        pha
-        ldy voice_off,x
-        lda vctrl,x             ; gate off first, so the envelope restarts
-        sta SID+4,y
-        ldy poff                ; the instrument of the cell goes to the voice
-        iny
-        lda (pp),y
-        sec
-        sbc #1
-        and #NINST-1
-        jsr load_voice
-        pla
-        jsr play_note
+; Play the tracker's pattern in a loop: song 1 of the player is made of it
+; (speed, rows, the pattern, back to it).
+play_pattern:
+        lda speed
+        sta pat_song
+        lda plen
+        sta pat_song+1
+        lda cur_pat
+        sta pat_song+2
+        lda #sidplay::SONG_LOOP
+        sta pat_song+3
         lda #0
-        sta voicekey,x          ; busy (the tracker has no piano key)
-        beq @next               ; always taken
-@off:   lda #$FF
-        sta voicekey,x
-        ldy voice_off,x
-        lda vctrl,x             ; gate off: the release phase starts
-        sta SID+4,y
-@next:  ldy poff
-        iny
-        iny
-        inx
-        cpx #3
-        bne @voice
+        sta pat_song+4
+        lda #1
+        jsr sidplay::play_song  ; the first row plays in this frame
+        lda #1
+        sta playing
         rts
 
-; Gate off on the three voices, forget what they played, stop the sequencer.
+; The tracker shows another pattern.
+pattern_changed:
+        jsr set_base
+        lda #1
+        sta dirty
+        lda playing             ; playing: go on with the new one
+        beq @r
+        jmp play_pattern
+@r:     rts
+
+; cur_base = where pattern cur_pat starts.
+set_base:
+        ldx cur_pat
+        lda pattern_lo,x
+        sta cur_base
+        lda pattern_hi,x
+        sta cur_base+1
+        rts
+
+; The player calls these (SIDPLAY_ON_NOTE): a row starts note A on voice X,
+; or releases voice X. They light the keys and the voices on the screen.
+; Keep A and X.
+on_note:
+        sta voicenote,x
+        pha
+        lda #0
+        sta voicekey,x          ; busy (the tracker has no piano key)
+        lda #1
+        sta dirty
+        pla
+        rts
+
+on_note_off:
+        pha
+        lda #$FF
+        sta voicekey,x
+        lda #1
+        sta dirty
+        pla
+        rts
+
+; Gate off on the three voices, forget what they played, stop the player.
 stop_voices:
+        jsr sidplay::stop_music
         ldx #2
 @v:     lda #$FF
         sta voicekey,x
@@ -948,6 +1076,320 @@ stop_voices:
         sta audkey
         lda #1
         sta dirty
+        rts
+
+; --- song -------------------------------------------------------------------------
+
+; The song is ord_pat / ord_speed: for each of song_len positions, a pattern
+; and a new speed (0: no change). song_loop is the position the end goes
+; back to, $FF: the song stops. Its speed at the start is the tracker's
+; (speed), its rows per pattern the tracker's too (plen).
+
+; Song screen controls.
+handle_song:
+        SKIP_UNLESS_NEW 7, $10, @nospace        ; space: play / stop
+        lda playing
+        beq @play
+        jsr stop_voices
+        jmp @chg
+@play:  jsr start_song
+@chg:   lda #1
+        sta dirty
+@nospace:
+        jsr song_cursor
+        SKIP_UNLESS_NEW 5, $01, @noplus         ; + and -: the value at the cursor
+        lda #1
+        jsr song_value
+@noplus:
+        SKIP_UNLESS_NEW 5, $08, @nominus
+        lda #$FF
+        jsr song_value
+@nominus:
+        SKIP_UNLESS_NEW 0, $01, @nodel          ; del: delete, inst: insert
+        lda shiftflag
+        beq @del
+        jsr insert_pos
+        jmp @nodel
+@del:   jsr delete_pos
+@nodel:
+        SKIP_UNLESS_NEW 0, $10, @nof1           ; f1 f3: speed, f5 f7: positions
+        jsr faster
+@nof1:  SKIP_UNLESS_NEW 0, $20, @nof3
+        jsr slower
+@nof3:  SKIP_UNLESS_NEW 0, $40, @nof5
+        jsr fewer_pos
+@nof5:  SKIP_UNLESS_NEW 0, $08, @nof7
+        jsr more_pos
+@nof7:  SKIP_UNLESS_NEW 5, $04, @nol            ; l: the loop
+        jsr song_edit
+        lda song_loop
+        cmp spos
+        bne @setl
+        lda #$FF                ; already there: the song stops instead
+        bne @l
+@setl:  lda spos
+@l:     sta song_loop
+@nol:   SKIP_UNLESS_NEW 1, $40, @noe            ; e: edit the pattern
+        jsr stop_voices
+        ldx spos
+        lda ord_pat,x
+        sta cur_pat
+        jsr set_base
+        lda #SCR_TRACKER
+        sta screen
+        lda #1
+        sta redraw
+@noe:   rts
+
+; Any change to the song stops it (the player has a copy of it).
+song_edit:
+        lda playing
+        beq @r
+        jsr stop_voices
+@r:     lda #1
+        sta dirty
+        rts
+
+; Cursor keys, with auto repeat: up/down the positions, left/right the two
+; columns (pattern, speed).
+song_cursor:
+        lda keys
+        and #$84
+        beq @done
+        sta tmp
+        lda prev
+        and #$84
+        eor #$FF
+        and tmp
+        beq @held
+        lda #15
+        sta repeat
+        bne @fire
+@held:  dec repeat
+        bne @done
+        lda #3
+        sta repeat
+@fire:  lda keys
+        and #$80
+        beq @lr
+        lda shiftflag
+        bne @up
+        ldx spos                ; down: the last position goes to the first
+        inx
+        cpx song_len
+        bcc @st
+        ldx #0
+        beq @st
+@up:    ldx spos                ; up: the first goes to the last
+        bne @dec
+        ldx song_len
+@dec:   dex
+@st:    stx spos
+        jmp @moved
+@lr:    lda scol
+        eor #1
+        sta scol
+@moved: lda #1
+        sta dirty
+@done:  rts
+
+; Add A (+1 or -1) to the pattern (0 to NPAT-1) or the speed (0 = no
+; change, to MAX_SPEED) at the cursor.
+song_value:
+        sta tmp
+        jsr song_edit
+        ldx spos
+        lda scol
+        bne @speed
+        lda ord_pat,x
+        clc
+        adc tmp
+        bmi @r                  ; below 0
+        cmp #NPAT
+        bcs @r
+        sta ord_pat,x
+@r:     rts
+@speed: lda ord_speed,x
+        clc
+        adc tmp
+        bmi @r
+        cmp #MAX_SPEED+1
+        bcs @r
+        sta ord_speed,x
+        rts
+
+; Delete the cursor's position (a song keeps one at least).
+delete_pos:
+        jsr song_edit
+        lda song_len
+        cmp #2
+        bcc @r
+        ldx spos
+@sh:    lda ord_pat+1,x         ; the following ones move up
+        sta ord_pat,x
+        lda ord_speed+1,x
+        sta ord_speed,x
+        inx
+        cpx song_len
+        bcc @sh
+        dec song_len
+        lda song_loop           ; the loop follows its position
+        cmp #$FF
+        beq @fix
+        cmp spos
+        beq @fix
+        bcc @fix
+        dec song_loop
+@fix:   jmp fix_song
+@r:     rts
+
+; Insert a copy of the cursor's position before it.
+insert_pos:
+        jsr song_edit
+        lda song_len
+        cmp #MAX_POS
+        bcs @r
+        ldx song_len
+@sh:    lda ord_pat-1,x         ; the following ones move down
+        sta ord_pat,x
+        lda ord_speed-1,x
+        sta ord_speed,x
+        dex
+        cpx spos
+        beq @done
+        bcs @sh
+@done:  inc song_len
+        lda song_loop
+        cmp #$FF
+        beq @r
+        cmp spos
+        bcc @r
+        inc song_loop
+@r:     rts
+
+; f5: one position less, at the end. f7: one more, the pattern after the
+; last one.
+fewer_pos:
+        jsr song_edit
+        lda song_len
+        cmp #2
+        bcc @r
+        dec song_len
+        jmp fix_song
+@r:     rts
+
+more_pos:
+        jsr song_edit
+        ldx song_len
+        cpx #MAX_POS
+        bcs @r
+        lda ord_pat-1,x
+        clc
+        adc #1
+        cmp #NPAT
+        bcc @p
+        lda #NPAT-1
+@p:     sta ord_pat,x
+        lda #0
+        sta ord_speed,x
+        inc song_len
+@r:     rts
+
+; The cursor and the loop stay inside the song.
+fix_song:
+        lda spos
+        cmp song_len
+        bcc @l
+        ldx song_len
+        dex
+        stx spos
+@l:     lda song_loop
+        cmp #$FF
+        beq @r
+        cmp song_len
+        bcc @r
+        ldx song_len
+        dex
+        stx song_loop
+@r:     rts
+
+; Build the song for the player in song_buf: speed, rows per pattern, the
+; positions (SONG_SPEED and the speed where it changes), and the end:
+; SONG_LOOP or SONG_STOP. If the speed changes anywhere, the loop's
+; position also says its speed, so that every turn sounds the same.
+; ent_off[i] is where position i starts in song_buf, pat_off[i] where its
+; pattern is, eff_speed[i] its speed.
+build_song:
+        lda speed
+        sta song_buf
+        sta effsp
+        lda plen
+        sta song_buf+1
+        lda #0                  ; any change of speed?
+        ldx song_len
+        dex
+@any:   ora ord_speed,x
+        dex
+        bpl @any
+        sta changes
+        ldy #2
+        ldx #0
+@p:     tya
+        sta ent_off,x
+        lda ord_speed,x
+        beq @nosp
+        sta effsp
+        bne @emit               ; always taken
+@nosp:  lda changes
+        beq @pat
+        cpx song_loop
+        bne @pat
+@emit:  lda #sidplay::SONG_SPEED
+        sta song_buf,y
+        iny
+        lda effsp
+        sta song_buf,y
+        iny
+@pat:   lda effsp
+        sta eff_speed,x
+        tya
+        sta pat_off,x
+        lda ord_pat,x
+        sta song_buf,y
+        iny
+        inx
+        cpx song_len
+        bne @p
+        lda song_loop
+        cmp #$FF
+        beq @stop
+        tax
+        lda #sidplay::SONG_LOOP
+        sta song_buf,y
+        iny
+        lda ent_off,x           ; the player counts from the first pattern
+        sec
+        sbc #2
+        sta song_buf,y
+        rts
+@stop:  lda #sidplay::SONG_STOP
+        sta song_buf,y
+        rts
+
+; Play the song from the cursor's position.
+start_song:
+        jsr build_song
+        lda #0
+        jsr sidplay::play_song
+        ldx spos                ; jump to the cursor's position, at its speed
+        stx spos_play
+        lda ent_off,x
+        sta sidplay::mus_pos
+        lda eff_speed,x
+        sta sidplay::mus_speed
+        jsr sidplay::start_pattern
+        lda #2
+        sta playing
         rts
 
 ; --- SID ------------------------------------------------------------------------
@@ -1195,10 +1637,14 @@ help_colour:
 draw_screen:
         jsr K_CLRSCR
         lda screen
-        bne @tracker
+        cmp #SCR_TRACKER
+        beq @tracker
+        cmp #SCR_SONG
+        beq @song
         jmp draw_static
 @tracker:
         jmp draw_static_tracker
+@song:  jmp draw_static_song
 
 ; Everything that never changes on the piano screen.
 draw_static:
@@ -1273,7 +1719,7 @@ draw_static_tracker:
         HELP 23, 1, k_space, 5, a_playstop
         HELP 23, 18, k_crsr, 4, a_move
         HELP 23, 29, k_del, 3, a_clear
-        HELP 24, 1, k_return, 6, a_piano
+        HELP 24, 1, k_return, 6, a_song
         HELP 24, 15, k_plus, 3, a_oct
         HELP 24, 24, k_eq, 1, a_off
         HELP 24, 31, k_stop, 4, a_quit
@@ -1283,6 +1729,7 @@ draw_static_tracker:
         HELP 14, 30, k_f7, 2, a_longer
         HELP 15, 30, k_ctrl, 4, a_18
         PUTS 16, 30, s_instrument
+        HELP 17, 30, k_colon, 3, a_pat
         lda #C_HELP             ; the keys of the panel are passive too
         ldx #9
 @g:     sta COLORRAM+11*40+30,x
@@ -1291,9 +1738,272 @@ draw_static_tracker:
         sta COLORRAM+14*40+30,x
         sta COLORRAM+15*40+30,x
         sta COLORRAM+16*40+30,x
+        sta COLORRAM+17*40+30,x
         dex
         bpl @g
         jmp draw_kbd
+
+; Everything that never changes on the song screen.
+draw_static_song:
+        ldx #0                  ; colour RAM: light green text
+        lda #C_TEXT
+@col:   sta COLORRAM,x
+        sta COLORRAM+$100,x
+        sta COLORRAM+$200,x
+        sta COLORRAM+$300,x
+        inx
+        bne @col
+        lda #1                  ; white title
+        ldx #39
+@title: sta COLORRAM,x
+        dex
+        bpl @title
+        lda #1                  ; white values in the side panel
+        ldx #3
+@val:   sta COLORRAM+5*40+36,x
+        sta COLORRAM+6*40+36,x
+        sta COLORRAM+7*40+36,x
+        sta COLORRAM+8*40+36,x
+        dex
+        bpl @val
+        PUTS 0, 7, s_stitle
+        PUTS 2, 1, s_shead
+        PUTS 5, 28, s_speed
+        PUTS 6, 28, s_rows
+        PUTS 7, 28, s_length
+        PUTS 8, 28, s_loop
+        lda #C_HELP             ; the help: rows 22 to 24, and the panel's keys
+        ldx #119
+@h:     sta COLORRAM+22*40,x
+        dex
+        bpl @h
+        ldx #11
+@g:     sta COLORRAM+11*40+28,x
+        sta COLORRAM+12*40+28,x
+        sta COLORRAM+13*40+28,x
+        sta COLORRAM+14*40+28,x
+        dex
+        bpl @g
+        HELP 11, 28, k_f1, 2, a_faster
+        HELP 12, 28, k_f3, 2, a_slower
+        HELP 13, 28, k_f5, 2, a_fewer
+        HELP 14, 28, k_f7, 2, a_more
+        HELP 22, 1, k_space, 5, a_playstop
+        HELP 22, 18, k_crsr, 4, a_move
+        HELP 22, 29, k_plus, 3, a_value
+        HELP 23, 1, k_instdel, 8, a_pos
+        HELP 23, 15, k_l, 1, a_loop
+        HELP 23, 23, k_e, 1, a_edit
+        HELP 24, 1, k_return, 6, a_piano
+        HELP 24, 31, k_stop, 4, a_quit
+        rts
+
+; The song screen: the positions, a page of 16, and the side panel.
+draw_song:
+        lda spos                ; the page of the cursor, or of the
+        ldx playing             ; position playing while the song plays
+        cpx #2
+        bne @page
+        lda spos_play
+@page:  and #$F0
+        sta dbase
+        lda #0
+        sta pidx
+@row:   lda dbase
+        clc
+        adc pidx
+        sta prr
+        lda pidx
+        clc
+        adc #SROW0
+        tay
+        lda row_lo,y
+        sta dst
+        sta cdst
+        lda row_hi,y
+        sta dst+1
+        clc
+        adc #>(COLORRAM - SCREEN)
+        sta cdst+1
+        lda #0                  ; a clean line, columns 1 to 25
+        sta cvs
+        sta lock
+        lda #C_TEXT
+        sta ccol
+        ldy #1
+@cl:    lda #$20
+        jsr putc
+        cpy #26
+        bne @cl
+        lda prr
+        cmp song_len
+        bcc @pos
+        bne @nextj
+        jmp @end                ; the line after the last position
+@nextj: jmp @next
+
+@pos:   lda #0                  ; the position playing: a yellow band
+        sta rvs
+        lda playing
+        cmp #2
+        bne @num
+        lda prr
+        cmp spos_play
+        bne @num
+        lda #$80
+        sta rvs
+        sta cvs
+        lda #KEY_ON
+        sta lock
+        ldy #1
+@band:  lda #$20
+        jsr putc
+        cpy #13
+        bne @band
+@num:   lda rvs                 ; the position's number, white
+        sta cvs
+        lda #1
+        sta ccol
+        lda prr
+        jsr dec2
+        pha
+        txa
+        ldy #1
+        jsr putc
+        pla
+        jsr putc
+        lda #0                  ; the pattern, column 0 of the cursor
+        jsr field
+        ldx prr
+        lda ord_pat,x
+        jsr dec2
+        pha
+        txa
+        ldy #6
+        jsr putc
+        pla
+        jsr putc
+        lda #1                  ; the speed, column 1: "--" if no change
+        jsr field
+        ldy #10
+        ldx prr
+        lda ord_speed,x
+        bne @sp
+        lda #$2D
+        jsr putc
+        lda #$2D
+        jsr putc
+        jmp @loopm
+@sp:    jsr dec2
+        pha
+        txa
+        jsr putc
+        pla
+        jsr putc
+@loopm: lda prr                 ; "<- loop" where the end goes back to
+        cmp song_loop
+        bne @next
+        lda #0
+        sta cvs
+        sta lock
+        lda #3
+        sta ccol
+        ldx #0
+        ldy #14
+@lm:    lda s_loopmark,x
+        beq @next
+        jsr putc
+        inx
+        bne @lm
+        jmp @next
+
+@end:   lda #0                  ; "end  loop" or "end  stop", grey
+        sta cvs
+        sta lock
+        lda #C_HELP
+        sta ccol
+        ldx #0
+        ldy #1
+@e:     lda s_endline,x
+        beq @e2
+        jsr putc
+        inx
+        bne @e
+@e2:    lda song_loop
+        cmp #$FF
+        bne @next
+        ldx #0
+        ldy #6
+@e3:    lda s_endstop,x
+        beq @next
+        jsr putc
+        inx
+        bne @e3
+
+@next:  inc pidx
+        lda pidx
+        cmp #PAGE_ROWS
+        beq @panel
+        jmp @row
+
+@panel: lda playing             ; "> play" in yellow, "  stop" in grey
+        cmp #2
+        beq @on
+        PUTS 3, 28, s_stop
+        lda #C_HELP
+        bne @pc                 ; always taken
+@on:    PUTS 3, 28, s_play
+        lda #KEY_ON
+@pc:    ldx #5
+@pcl:   sta COLORRAM+3*40+28,x
+        dex
+        bpl @pcl
+        lda speed
+        jsr dec2
+        stx SCREEN+5*40+37
+        sta SCREEN+5*40+38
+        lda plen
+        jsr dec2
+        stx SCREEN+6*40+37
+        sta SCREEN+6*40+38
+        lda song_len
+        jsr dec2
+        stx SCREEN+7*40+37
+        sta SCREEN+7*40+38
+        lda song_loop
+        cmp #$FF
+        bne @lp
+        lda #$2D                ; no loop: "--"
+        sta SCREEN+8*40+37
+        sta SCREEN+8*40+38
+        rts
+@lp:    jsr dec2
+        stx SCREEN+8*40+37
+        sta SCREEN+8*40+38
+        rts
+
+; Before drawing column A of the row prr: the cursor makes it a white block,
+; the band of the position playing a yellow one, else plain (ccol).
+field:
+        sta dtmp
+        lda rvs
+        sta cvs
+        beq @plain
+        lda #KEY_ON
+@plain: sta lock
+        lda #C_TEXT
+        sta ccol
+        lda prr
+        cmp spos
+        bne @r
+        lda dtmp
+        cmp scol
+        bne @r
+        lda #$80
+        sta cvs
+        lda #1
+        sta lock
+@r:     rts
 
 ; The tracker screen: pattern, side panel and keyboard.
 draw_tracker:
@@ -1313,8 +2023,13 @@ dec2:
         adc #$30
         rts
 
-; Side panel: play state, speed, current row.
+; Side panel: play state, speed, current row; the pattern's number in the
+; title.
 draw_panel:
+        lda cur_pat
+        jsr dec2
+        stx SCREEN+29
+        sta SCREEN+30
         lda playing             ; "> play" in yellow, "  stop" in grey
         bne @on
         PUTS 3, 30, s_stop
@@ -1439,9 +2154,12 @@ draw_pattern:
 
 @voices:
         ldx prr                 ; dpp = this row in the pattern
-        lda pat_lo,x
+        lda rowoff_lo,x
+        clc
+        adc cur_base
         sta dpp
-        lda pat_hi,x
+        lda rowoff_hi,x
+        adc cur_base+1
         sta dpp+1
         lda #0
         sta dpoff
@@ -1863,14 +2581,29 @@ row_hi:
         .byte >(SCREEN + r*40)
         .endrepeat
 
-pat_lo:                         ; the address of each row of the pattern
+rowoff_lo:                      ; where each row starts in a pattern
         .repeat MAX_ROWS, r
-        .byte <(pat + r*6)
+        .byte <(r*6)
         .endrepeat
-pat_hi:
+rowoff_hi:
         .repeat MAX_ROWS, r
-        .byte >(pat + r*6)
+        .byte >(r*6)
         .endrepeat
+
+; For the player (lib/sidplay.s): the address of each pattern, and the two
+; songs it plays: 0 the song (built in song_buf), 1 one pattern in a loop.
+pattern_lo:
+        .repeat NPAT, n
+        .byte <(pats + n*PAT_BYTES)
+        .endrepeat
+pattern_hi:
+        .repeat NPAT, n
+        .byte >(pats + n*PAT_BYTES)
+        .endrepeat
+song_lo:
+        .byte <song_buf, <pat_song
+song_hi:
+        .byte >song_buf, >pat_song
 
 name_off:
         .repeat NPARAMS, i
@@ -2065,6 +2798,24 @@ s_empty:
         STR k_ctrl, "ctrl"
         STR a_18, "1-8"
         STR a_inst18, "inst 1-8"
+        STR a_song, "song"
+        STR k_colon, ":/;"
+        STR a_pat, "pat"
+        STR s_stitle, "sid tracker - song"
+        STR s_shead, "pos  pat  speed"
+        STR s_rows, "rows"
+        STR s_loop, "loop"
+        STR s_loopmark, "<- loop"
+        STR s_endline, "end"
+        STR s_endstop, "stop"
+        STR a_fewer, "fewer"
+        STR a_more, "more"
+        STR a_value, "value"
+        STR k_instdel, "inst/del"
+        STR a_pos, "pos"
+        STR k_l, "l"
+        STR a_loop, "loop"
+        STR k_e, "e"
 
 ; --- variables --------------------------------------------------------------------
 
@@ -2107,8 +2858,9 @@ tick:       .res 1              ; frames since the last row
 prow:       .res 1              ; the row being played
 poff:       .res 1              ; play_row: offset of the cell in the pattern
 
-pat:        .res MAX_ROWS*6     ; the pattern being edited: rows of 3 cells of 2 bytes
-npages:     .res 1              ; its length in pages of 16 rows ...
+cur_pat:    .res 1              ; the pattern on the tracker screen ...
+cur_base:   .res 2              ; ... and where it starts
+npages:     .res 1              ; the patterns' length in pages of 16 rows ...
 plen:       .res 1              ; ... and in rows
 crow:       .res 1              ; cursor: pattern row
 cvoice:     .res 1              ; cursor: voice (column)
@@ -2132,3 +2884,22 @@ rvs:        .res 1              ; $80 on the row being played
 cvs:        .res 1              ; $80 on a cell shown in reverse video
 lock:       .res 1              ; colour forced on a cell (yellow row, white cursor)
 ccol:       .res 1              ; colour for putc
+
+; The song
+song_len:   .res 1              ; positions
+song_loop:  .res 1              ; the position the end goes back to, $FF: stop
+spos:       .res 1              ; cursor: position ...
+scol:       .res 1              ; ... and column (0 pattern, 1 speed)
+spos_play:  .res 1              ; the position playing
+changes:    .res 1              ; build_song: the speed changes somewhere
+effsp:      .res 1              ; build_song: the speed so far
+ord_pat:    .res MAX_POS        ; each position's pattern ...
+ord_speed:  .res MAX_POS        ; ... and its new speed (0: no change)
+ent_off:    .res MAX_POS        ; where each position starts in song_buf ...
+pat_off:    .res MAX_POS        ; ... where its pattern is ...
+eff_speed:  .res MAX_POS        ; ... and its speed
+song_buf:   .res 2 + MAX_POS*3 + 2 ; the song for the player: song 0
+pat_song:   .res 5              ; one pattern in a loop: song 1
+
+; The 32 patterns: rows of 3 cells of 2 bytes, PAT_BYTES each (64 rows)
+pats:       .res NPAT*PAT_BYTES
