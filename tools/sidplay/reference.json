@@ -1,0 +1,46 @@
+{
+ "flappy/0": {
+  "writes": 4667,
+  "sha256": "43dc46c5983dcf04428161e1c3de948bf355e9d10262d8c1d1edca192f28e7f0"
+ },
+ "flappy/1": {
+  "writes": 5759,
+  "sha256": "c1d2d1e3db5a5ff76f849424f6d1481c3d46ff47538212c761825b02bddc4b56"
+ },
+ "flappy/2": {
+  "writes": 725,
+  "sha256": "5ea615211d9f12330f3f6a05175c6838abe6298d9f4698be9d99d707f7c203a0"
+ },
+ "turtles/0": {
+  "writes": 4933,
+  "sha256": "d858781ddc977783e0554906927d5852b914d641da1b64d79b9f83cbc4d8d10f"
+ },
+ "turtles/1": {
+  "writes": 6902,
+  "sha256": "05f4431885c4075b9b012a86a0e7de0e7ae92460b44640cd7f081f5abb69ab8d"
+ },
+ "turtles/2": {
+  "writes": 468,
+  "sha256": "ef4e3b4a1f530bb79a790fd3d620471bb19c58bcdab417a1bd5c2a1f6f00b234"
+ },
+ "turtles/3": {
+  "writes": 603,
+  "sha256": "99182f575f5d110c9b12a0ac5f94ae3e37327516b6ce4f9774552020069c69e6"
+ },
+ "turtles/4": {
+  "writes": 500,
+  "sha256": "440b4837b32e5743a778dd47a211a17610c8f3f3f8ed518de2091f2ec379ef20"
+ },
+ "merry/0": {
+  "writes": 5331,
+  "sha256": "c5ff6ec23fbbb78ff15693e951a07b7724a4d734508647d78ba4468a6dabcc19"
+ },
+ "merry/1": {
+  "writes": 3345,
+  "sha256": "32220cd655e9d431133c9abdcaa5b26e55d3953fec34b3cc1e870dba5f0a7369"
+ },
+ "merry/2": {
+  "writes": 3782,
+  "sha256": "2e0bffa1911da06b522fc95b70773b1449a7fa6536b88846a8331f398e5f8c9d"
+ }
+}

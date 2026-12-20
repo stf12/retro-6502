@@ -18,7 +18,7 @@ goes back to BASIC.
 
 ## 1.1 The piano screen
 
-![The SID piano on a C64 PAL: the chord Z C B is held, its three keys are yellow and the voices show G-3, C-3 and E-3](images/sid-piano.png)
+![The SID piano on a C64 PAL: the parameters of instrument 1 (pulse waveform, attack, decay, sustain, release, pulse width, filter, cutoff, resonance, octave) with their values and green bars, the three voices silent, the piano keyboard and the help lines](images/sid-piano.png)
 
 - The **parameters** of the sound, each with its value and a bar. The first one is the
   **instrument** (1 to 8): the other six that follow it (waveform to pulse width) are the sound of
@@ -53,7 +53,7 @@ instrument; filter, cutoff, resonance and octave do not (see 1.3).
 
 ## 1.2 The tracker screen
 
-![The tracker screen: a pattern of 16 rows by 3 voices, the row being played in yellow, the cursor in white, the side panel and the piano keyboard](images/sid-tracker.png)
+![The tracker screen while it plays: a pattern of 16 rows by 3 voices, row 10 being played in yellow and its notes lit on the piano keyboard, the cursor in white on row 00; the side panel shows PLAY, speed 06, row 09/16, octave 3, instrument 1, length 16, and the keys F1-F7 and CTRL 1-8](images/sid-tracker.png)
 
 A tracker is a table of notes that is played from top to bottom. Here the table (the *pattern*)
 has **3 columns**, one for each SID voice, and **16 to 64 rows** (it starts with 16). The program

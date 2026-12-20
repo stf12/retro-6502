@@ -10,31 +10,31 @@
 #
 # Commodore 64 only: sprites, raster IRQ, scrolling, joystick and keyboard matrix.
 
-FLAPPY_SRC = apps/flappy/flappy.s apps/flappy/sound.s apps/flappy/songs.s apps/flappy/scenery.s apps/flappy/logo.s
+FLAPPY_SRC = apps/flappy/flappy.s apps/flappy/sound.s lib/sidplay.s apps/flappy/songs.s apps/flappy/scenery.s apps/flappy/logo.s
 
 build/flappy.prg: $(FLAPPY_SRC)
 	@mkdir -p build
-	ca65 -t c64 -g -I apps/flappy -l build/flappy.lst -o build/flappy.o $<
+	ca65 -t c64 -g -I lib -I apps/flappy -l build/flappy.lst -o build/flappy.o $<
 	ld65 -C c64-asm.cfg -u __EXEHDR__ -m build/flappy.map --dbgfile build/flappy.dbg \
 		-o $@ build/flappy.o c64.lib
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
 build/flappy-demo.prg: $(FLAPPY_SRC)
 	@mkdir -p build
-	ca65 -t c64 -I apps/flappy -D AUTOPLAY -o build/flappy-demo.o $<
+	ca65 -t c64 -I lib -I apps/flappy -D AUTOPLAY -o build/flappy-demo.o $<
 	ld65 -C c64-asm.cfg -u __EXEHDR__ -o $@ build/flappy-demo.o c64.lib
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
-build/flappy.sid: apps/flappy/flappy-sid.s apps/flappy/flappy-sid.cfg apps/flappy/sound.s apps/flappy/songs.s
+build/flappy.sid: apps/flappy/flappy-sid.s apps/flappy/flappy-sid.cfg apps/flappy/sound.s lib/sidplay.s apps/flappy/songs.s
 	@mkdir -p build
-	ca65 -I apps/flappy -o build/flappy-sid.o $<
+	ca65 -I lib -I apps/flappy -o build/flappy-sid.o $<
 	ld65 -C apps/flappy/flappy-sid.cfg -o $@ build/flappy-sid.o
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
 # The demo with debug labels, for tools/flappy/flappy_profile.py
 build/flappy-demo-g.prg: $(FLAPPY_SRC)
 	@mkdir -p build
-	ca65 -t c64 -g -I apps/flappy -D AUTOPLAY -o build/flappy-demo-g.o $<
+	ca65 -t c64 -g -I lib -I apps/flappy -D AUTOPLAY -o build/flappy-demo-g.o $<
 	ld65 -C c64-asm.cfg -u __EXEHDR__ -Ln build/flappy-demo-g.lbl -o $@ build/flappy-demo-g.o c64.lib
 
 flappy: build/flappy.prg

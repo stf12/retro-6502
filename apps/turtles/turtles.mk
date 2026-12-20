@@ -14,13 +14,13 @@
 # Commodore 64 only: sprites, raster IRQ, multicolour characters, joystick and
 # keyboard matrix.
 
-TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s apps/turtles/sound.s apps/turtles/songs.s \
+TURTLES_SRC = apps/turtles/turtles.s apps/turtles/gfx.s apps/turtles/sound.s lib/sidplay.s apps/turtles/songs.s \
 	apps/turtles/voice.s
 TURTLES_CFG = apps/turtles/turtles.cfg
 
 build/turtles.prg: $(TURTLES_SRC) $(TURTLES_CFG)
 	@mkdir -p build
-	ca65 -t c64 -g -I apps/turtles -l build/turtles.lst -o build/turtles.o $<
+	ca65 -t c64 -g -I lib -I apps/turtles -l build/turtles.lst -o build/turtles.o $<
 	ld65 -C $(TURTLES_CFG) -u __EXEHDR__ -m build/turtles.map --dbgfile build/turtles.dbg \
 		-Ln build/turtles.lbl -o $@ build/turtles.o c64.lib
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"

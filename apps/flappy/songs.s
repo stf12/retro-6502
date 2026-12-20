@@ -9,8 +9,9 @@
 ;   an instrument = 6 bytes: waveform (0 triangle, 1 sawtooth, 2 pulse,
 ;     3 noise), attack, decay, sustain, release (0-15), pulse width (0-15,
 ;     8 = square).
-; Flappy adds songs: a speed (frames per row), a list of 16-row patterns,
-; and an end: SONG_LOOP to a position, or SONG_STOP.
+; A song: speed (frames per row), rows per pattern (16), a list of
+; patterns, and an end: SONG_LOOP to a position, or SONG_STOP (see
+; lib/sidplay.s, the player).
 
 .enum
         N_C
@@ -36,9 +37,6 @@
         .byte $FF, 0
 .endmacro
 
-SONG_LOOP = $FF                 ; followed by the position to go back to
-SONG_STOP = $FE
-
 ; The 8 instruments: waveform, attack, decay, sustain, release, pulse width
 instruments:
         .byte 2, 0, 7, 5, 3, 6       ; 1  bass: pulse, short
@@ -57,17 +55,17 @@ SONG_OVER  = 2
 song_lo: .byte <song_title, <song_game, <song_over
 song_hi: .byte >song_title, >song_game, >song_over
 song_title:
-        .byte 8                 ; frames per row
+        .byte 8, 16             ; frames per row, rows per pattern
         .byte P_T1, P_T2, P_T3, P_T4, P_T1, P_T2, P_T7, P_T8
         .byte SONG_LOOP, 0
 song_game:
-        .byte 6                 ; frames per row
+        .byte 6, 16             ; frames per row, rows per pattern
         .byte P_INTRO1, P_INTRO2, P_A1, P_A2, P_A3, P_A4, P_A1, P_A2
         .byte P_A7, P_A8, P_B1, P_B2, P_B3, P_B4, P_B5, P_B6
         .byte P_B7, P_B8
         .byte SONG_LOOP, 2
 song_over:
-        .byte 7                 ; frames per row
+        .byte 7, 16             ; frames per row, rows per pattern
         .byte P_J1, P_J2
         .byte SONG_STOP
 

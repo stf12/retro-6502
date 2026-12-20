@@ -11,13 +11,13 @@
 # The intro loads TURTLES from the drive it came from, so it runs from the
 # disk, not alone.
 
-INTRO_SRC = apps/turtles/intro/intro.s apps/turtles/intro/art.s apps/turtles/sound.s \
+INTRO_SRC = apps/turtles/intro/intro.s apps/turtles/intro/art.s apps/turtles/sound.s lib/sidplay.s \
 	apps/turtles/songs.s
 INTRO_CFG = apps/turtles/intro/intro.cfg
 
 build/turtles_intro.prg: $(INTRO_SRC) $(INTRO_CFG)
 	@mkdir -p build
-	ca65 -t c64 -g -I apps/turtles -I apps/turtles/intro -l build/turtles_intro.lst \
+	ca65 -t c64 -g -I lib -I apps/turtles -I apps/turtles/intro -l build/turtles_intro.lst \
 		-o build/turtles_intro.o $<
 	ld65 -C $(INTRO_CFG) -u __EXEHDR__ -m build/turtles_intro.map \
 		-Ln build/turtles_intro.lbl -o $@ build/turtles_intro.o c64.lib

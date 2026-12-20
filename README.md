@@ -11,7 +11,7 @@ chiplab/     Chiplab board: hello.s, chiplab.cfg (memory map), io.s, gfx.s, chip
              and the GFX chip's demos: gfxtest.s, window.s, photo.s, bench.s
 c64/         Commodore 64:  hello.s, io.s, c64.mk
 apple1/      Apple I:       hello.s, apple1.cfg, apple1.mk, programs/
-lib/         library interfaces shared by all machines: gfx.inc
+lib/         shared by the programs: gfx.inc (all machines), sidplay.s (the C64's music player)
 apps/        the applications, for one machine or more
   calc/      16-bit calculator, Chiplab + C64: portable code + calc.mk
   sidpiano/  SID piano, C64: sidpiano.s + sidpiano.mk
@@ -24,7 +24,8 @@ tools/       host tools in Python: running, emulating, converting, measuring
   flappy/    ... the ones that serve only Flappy
   turtles/   ... only Defender of the Turtles
   word64/    ... only Word64 (see Tools below)
-  merry-christmas-26/  ... and only the Christmas demo
+  merry-christmas-26/  ... only the Christmas demo
+  sidplay/   ... and the music player's check (make sidplay-check)
 docs/        notes, e.g. the Chiplab programming model, the GFX chip, the C64 programs
 Makefile     includes the .mk files above; run make from this folder
 ```
@@ -284,7 +285,7 @@ screen, `run/stop` goes back to BASIC.
 On the real machine, copy `build/sidpiano.prg` to the Kung Fu Flash SD card
 and pick it from the menu.
 
-![The tracker screen: a pattern of 16 rows by 3 voices, the row being played in yellow, the cursor in white, the side panel and the piano keyboard](docs/images/sid-tracker.png)
+![The tracker screen while it plays: a pattern of 16 rows by 3 voices, row 10 being played in yellow and its notes lit on the piano keyboard, the cursor in white on row 00; the side panel shows PLAY, speed 06, row 09/16, octave 3, instrument 1, length 16, and the keys F1-F7 and CTRL 1-8](docs/images/sid-tracker.png)
 
 How to use it and how it is built (raster IRQ, keyboard matrix, SID
 envelopes, the pattern format that Flappy's music also uses):

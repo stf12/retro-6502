@@ -10,8 +10,10 @@ an emulator: no timing, no badlines, no character ROM (the letters are
 drawn with a stand-in font).
 
     snapshot.py build/merry-christmas-26.prg build/merry.lbl out.png FRAME [FRAME ...]
+    snapshot.py --scale 1 ...       real size: 384 x 272, as a VICE screenshot
 
 With several frames, several pictures: out-0100.png, out-0400.png, ...
+The pictures are twice the real size unless --scale says otherwise.
 Needs py65 and pillow.
 """
 
@@ -26,6 +28,7 @@ PALETTE = [(0, 0, 0), (255, 255, 255), (136, 57, 50), (103, 182, 189),
            (139, 84, 41), (87, 66, 0), (184, 105, 98), (80, 80, 80),
            (120, 120, 120), (148, 224, 137), (120, 105, 196), (159, 159, 159)]
 BORDER_X, BORDER_Y = 32, 35             # border around the 320 x 200 window
+BORDER_BOTTOM = 37                      # 384 x 272, as VICE's PAL screenshots
 
 
 def labels(path):
@@ -97,7 +100,7 @@ class Demo:
         d018 = mem[0xD018]
         screen = bank + (d018 >> 4) * 0x400
         charset = bank + ((d018 >> 1) & 7) * 0x800
-        img = Image.new("RGB", (320 + 2 * BORDER_X, 200 + 2 * BORDER_Y))
+        img = Image.new("RGB", (320 + 2 * BORDER_X, 200 + BORDER_Y + BORDER_BOTTOM))
         px = img.load()
         for row in range(25):
             regs = self.band if row == 24 else [mem[0xD000 + r] for r in range(0x2F)]
@@ -168,8 +171,12 @@ class Demo:
 
 
 def main():
-    prg, lbl, out = sys.argv[1:4]
-    frames = sorted(int(f) for f in sys.argv[4:]) or [100]
+    args = sys.argv[1:]
+    scale = 2
+    if args[:1] == ["--scale"]:
+        scale, args = int(args[1]), args[2:]
+    prg, lbl, out = args[:3]
+    frames = sorted(int(f) for f in args[3:]) or [100]
     demo = Demo(prg, lbl)
     done = 0
     for f in frames:
@@ -177,7 +184,8 @@ def main():
             demo.frame()
             done += 1
         name = out if len(frames) == 1 else out.replace(".png", "-%04d.png" % f)
-        demo.picture().resize((768, 544), Image.NEAREST).save(name)
+        pic = demo.picture()
+        pic.resize((pic.width * scale, pic.height * scale), Image.NEAREST).save(name)
         print("Wrote", name)
 
 

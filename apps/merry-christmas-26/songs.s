@@ -12,12 +12,7 @@
 ;     3 noise), attack, decay, sustain, release, pulse width.
 ; A song: speed (frames per row), rows per pattern, pattern numbers, then
 ; SONG_NEXT and the song that follows; SONG_SPEED s changes the speed
-; between two patterns.
-
-SONG_LOOP = $FF                 ; followed by the position to go back to
-SONG_STOP = $FE
-SONG_NEXT = $FD                 ; followed by the next song
-SONG_SPEED = $FC                ; followed by the new frames per row
+; between two patterns (see lib/sidplay.s, the player).
 
 instruments:
         .byte 2, 0, 8, 6, 4, 6   ; 1  bass: pulse

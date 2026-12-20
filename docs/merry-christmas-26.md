@@ -31,7 +31,7 @@ player, and `make merry-wav` renders it to a WAV file (see *The music*).
 | File | What it is |
 |---|---|
 | `apps/merry-christmas-26/merry.s` | the program: interrupts, snow, sleigh, gifts, scroller |
-| `apps/merry-christmas-26/sound.s` | the music player (Flappy's, with two additions) |
+| `apps/merry-christmas-26/sound.s` | the music: the shared player (`lib/sidplay.s`) and the songs |
 | `apps/merry-christmas-26/songs.s` | the music, **generated** by `compose.py` |
 | `apps/merry-christmas-26/scene.s` | the picture and the sprites, **generated** by `scene.py` |
 | `tools/merry-christmas-26/compose.py` | the arrangement of the medley |
@@ -175,8 +175,10 @@ and now and then a red flash.
 
 ![The medley over about two minutes: Jingle Bells in 4/4 (intro, chorus, verse, half a chorus), the bridge, We Wish You a Merry Christmas in 3/4 (intro, A, B, A one tone higher, coda). Below, the tempo bar by bar: about 125 for Jingle Bells, slowing down to 75 at its end, speeding up through the bridge to 150 for the waltz, slowing down at its end.](images/merry-medley.svg)
 
-The player is Flappy's (the format of the SID piano's tracker: patterns of rows, each row a
-note and an instrument for each of the three voices), with two additions for a medley:
+The player is the one shared by the programs of this repo, `lib/sidplay.s` (see
+[sidplay.md](sidplay.md)): the format of the SID piano's tracker, patterns of rows, each row a
+note and an instrument for each of the three voices. The demo uses two of its features, which
+were born here for the medley:
 
 - every song says **how many rows its patterns have**: 16 for Jingle Bells in 4/4, 12 for the
   waltz in 3/4, a row being a sixteenth note;

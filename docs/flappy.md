@@ -25,7 +25,7 @@ A Flappy Bird style game for the C64, built one step at a time.
   start and written when a record falls; R on the title screen, twice, resets them. The first
   level is now called Training.
 
-Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects), `songs.s`
+Source: `apps/flappy/flappy.s`, with `sound.s` (the sound effects; the music player is the shared `lib/sidplay.s`), `songs.s`
 (the music), `scenery.s` (the skyline characters and the cloud sprites) and `logo.s` (the
 title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or copy
 `build/flappy.prg` to the real machine (Kung Fu Flash, disk) and `RUN` it.
@@ -559,7 +559,7 @@ the score, and with the music playing. So it speaks to the eye and to the ear at
 - **The border flashes white** for 4 frames: it is seen out of the corner of the eye.
 - **A fanfare** on a sawtooth (brighter than the square wave of the point's ding): C6, E6, G6,
   C7, each note struck again with a frame of gate off, then E7 held with a slight vibrato, 0.7 s.
-  So that it is heard, **the music holds** for 40 frames (`hold_music` in `sound.s`): voices 1
+  So that it is heard, **the music holds** for 40 frames (`hold_music` in `lib/sidplay.s`): voices 1
   and 2 are released, the song waits and then goes on from the row where it was.
 - The score still flashes yellow for a second, as before.
 
@@ -596,11 +596,12 @@ registers at the right moment, once per frame, from the raster interrupt.
 The macros `NOTE`, `EMPTY` and `OFF` in `songs.s` are the tracker's: a pattern copied from one
 source file to the other works unchanged.
 
-**The player** (`sound.s`) is the tracker's `play_row` with songs added. `music_tick` counts
+**The player** (`lib/sidplay.s`, shared by the programs of this repo: see
+[sidplay.md](sidplay.md)) is the tracker's `play_row` with songs added. `music_tick` counts
 frames; every `speed` frames it plays a row: for each voice, a note means gate off (so the
 envelope starts again), load the instrument, set the frequency, gate on. The frequency comes from
 a table of the 12 notes of octave 7, shifted right once per octave below, as in the tracker. After
-16 rows it moves to the next pattern of the song. A row costs at most about 1,300 cycles.
+the song's rows per pattern (16 for all of Flappy's) it moves to the next pattern of the song. A row costs at most about 1,300 cycles.
 
 **The tunes**, all original and all in C major, so that they sound like one game:
 
@@ -861,8 +862,8 @@ that is what makes a held button flap once.
 
 1. **Polish**: the ground and the skyline scrolling on the title screen, messages that do
    not cut holes in the pipes.
-2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
-   and compose new tunes there.
+2. **Tunes from the tracker**: the player is now shared (`lib/sidplay.s`); next, the SID
+   piano's tracker gets songs and can export them, and new tunes can be composed there.
 
 ## One more little thing…
 

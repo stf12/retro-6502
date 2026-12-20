@@ -4,9 +4,6 @@
 
         .segment "HIDATA"        ; runs above $8000, see turtles.cfg
 
-SONG_LOOP = $FF                 ; followed by the position to go back to
-SONG_STOP = $FE
-
 ; The 8 instruments: waveform, attack, decay, sustain, release, pulse width
 instruments:
         .byte 2, 0, 7, 6, 3, 6       ; 1  bass
@@ -26,25 +23,25 @@ SONG_OVER   = 4
 song_lo: .byte <song_night, <song_day, <song_intro, <song_sunup, <song_over
 song_hi: .byte >song_night, >song_day, >song_intro, >song_sunup, >song_over
 song_night:
-        .byte 8                 ; frames per row
+        .byte 8, 16             ; frames per row, rows per pattern
         .byte 0, 1, 2, 3, 4, 5, 6, 7
         .byte 8, 9, 10, 11, 4, 5, 6, 7
         .byte SONG_LOOP, 0
 song_day:
-        .byte 6                 ; frames per row
+        .byte 6, 16             ; frames per row, rows per pattern
         .byte 12, 13, 14, 15, 16, 17, 18, 19
         .byte 12, 13, 14, 15
         .byte SONG_LOOP, 0
 song_intro:
-        .byte 7                 ; frames per row
+        .byte 7, 16             ; frames per row, rows per pattern
         .byte 20
         .byte SONG_STOP
 song_sunup:
-        .byte 6                 ; frames per row
+        .byte 6, 16             ; frames per row, rows per pattern
         .byte 21, 22
         .byte SONG_STOP
 song_over:
-        .byte 9                 ; frames per row
+        .byte 9, 16             ; frames per row, rows per pattern
         .byte 23, 24
         .byte SONG_STOP
 

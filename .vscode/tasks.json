@@ -309,6 +309,13 @@
       "problemMatcher": []
     },
     {
+      "label": "C64 · music player: check that every song plays the same",
+      "type": "shell",
+      "command": "make sidplay-check",
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "problemMatcher": []
+    },
+    {
       "label": "Apple I · hello: build",
       "type": "shell",
       "command": "make apple1",

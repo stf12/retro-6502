@@ -14,9 +14,9 @@ $(MERRY_DIR)/songs.s: tools/merry-christmas-26/compose.py
 	python3 $<
 
 build/merry-christmas-26.sid: $(MERRY_DIR)/merry-sid.s $(MERRY_DIR)/merry-sid.cfg \
-		$(MERRY_DIR)/sound.s $(MERRY_DIR)/songs.s
+		$(MERRY_DIR)/sound.s $(MERRY_DIR)/songs.s lib/sidplay.s
 	@mkdir -p build
-	ca65 -I $(MERRY_DIR) -o build/merry-sid.o $<
+	ca65 -I lib -I $(MERRY_DIR) -o build/merry-sid.o $<
 	ld65 -C $(MERRY_DIR)/merry-sid.cfg -o $@ build/merry-sid.o
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
 
@@ -35,14 +35,14 @@ merry-wav: build/merry-christmas-26.wav
 #   make merry              build/merry-christmas-26.prg
 #   make merry-run          open it in VICE
 
-MERRY_SRC = $(MERRY_DIR)/merry.s $(MERRY_DIR)/sound.s $(MERRY_DIR)/songs.s $(MERRY_DIR)/scene.s
+MERRY_SRC = $(MERRY_DIR)/merry.s $(MERRY_DIR)/sound.s lib/sidplay.s $(MERRY_DIR)/songs.s $(MERRY_DIR)/scene.s
 
 $(MERRY_DIR)/scene.s: tools/merry-christmas-26/scene.py
 	python3 $<
 
 build/merry-christmas-26.prg: $(MERRY_SRC)
 	@mkdir -p build
-	ca65 -t c64 -g -I $(MERRY_DIR) -l build/merry.lst -o build/merry.o $<
+	ca65 -t c64 -g -I lib -I $(MERRY_DIR) -l build/merry.lst -o build/merry.o $<
 	ld65 -C c64-asm.cfg -u __EXEHDR__ -m build/merry.map -Ln build/merry.lbl \
 		-o $@ build/merry.o c64.lib
 	@echo "Built $@ ($$(wc -c < $@ | tr -d ' ') bytes)"
@@ -64,7 +64,7 @@ merry-figures:
 	python3 tools/merry-christmas-26/merry_figures.py
 
 merry-screenshot: build/merry-christmas-26.prg $(PY)
-	$(PY) tools/merry-christmas-26/snapshot.py $< build/merry.lbl \
+	$(PY) tools/merry-christmas-26/snapshot.py --scale 1 $< build/merry.lbl \
 		docs/images/merry-christmas-26.png 2400
 
 .PHONY: merry-figures merry-screenshot

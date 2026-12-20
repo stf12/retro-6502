@@ -44,8 +44,17 @@ $(PY):
 	python3 -m venv .venv
 	.venv/bin/pip install --quiet $(PY_PACKAGES)
 
+# The shared music player (lib/sidplay.s): does every song of every program
+# still play the same, SID write by SID write? See docs/sidplay.md.
+sidplay-check: $(PY)
+	$(PY) tools/sidplay/sidplay_check.py --check tools/sidplay/reference.json
+
+# After a change to the music on purpose: record the new reference.
+sidplay-ref: $(PY)
+	$(PY) tools/sidplay/sidplay_check.py --save tools/sidplay/reference.json
+
 clean:
 	rm -rf build
 
-.PHONY: all setup clean
+.PHONY: all setup clean sidplay-check sidplay-ref
 .PRECIOUS: build/%.o

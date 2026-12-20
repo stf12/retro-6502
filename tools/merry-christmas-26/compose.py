@@ -316,12 +316,7 @@ def build():
     w(";     3 noise), attack, decay, sustain, release, pulse width.")
     w("; A song: speed (frames per row), rows per pattern, pattern numbers, then")
     w("; SONG_NEXT and the song that follows; SONG_SPEED s changes the speed")
-    w("; between two patterns.")
-    w("")
-    w("SONG_LOOP = $FF                 ; followed by the position to go back to")
-    w("SONG_STOP = $FE")
-    w("SONG_NEXT = $FD                 ; followed by the next song")
-    w("SONG_SPEED = $FC                ; followed by the new frames per row")
+    w("; between two patterns (see lib/sidplay.s, the player).")
     w("")
     w("instruments:")
     for i, (desc, v) in enumerate(INSTRUMENTS):
