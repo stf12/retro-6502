@@ -19,8 +19,11 @@ A Flappy Bird style game for the C64, built one step at a time.
   crossed by the six stripes of the old rainbow logos, changed by raster interrupts.
 - **Step 8: a livelier title.** The logo's colours cycle down its stripes, and
   FIRE TO FLY blinks on a line of its own, under the menu.
-- **Step 9: HARDER (this version).** When Training gets harder, the word HARDER rises over the
+- **Step 9: HARDER.** When Training gets harder, the word HARDER rises over the
   pipes in changing colours, the border flashes, and a fanfare plays alone while the music waits.
+- **Step 10: best scores on disk (this version).** The best scores are read from the disk at the
+  start and written when a record falls; R on the title screen, twice, resets them. The first
+  level is now called Training.
 
 Source: `apps/flappy/flappy.s`, with `sound.s` (music player and sound effects), `songs.s`
 (the music), `scenery.s` (the skyline characters and the cloud sprites) and `logo.s` (the
@@ -39,6 +42,7 @@ title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or c
 | `space` | flap |
 | title screen: joystick up / down, or `1` `2` `3` | choose the level (there, up does not flap) |
 | `S` | music on / off (the sound effects stay) |
+| title screen: `R`, then `R` again within 3 s | clear the best scores of the three levels |
 | `run/stop` | back to BASIC |
 
 - **Choose your level**: the bird hovers and bobs gently over the menu. The chosen level is black
@@ -55,14 +59,18 @@ title logo). Build with `make flappy`, try it with `make flappy-run` (VICE) or c
   keep it flying: only pressing it again counts. The bird cannot leave the top of the screen, and
   it cannot fly over the pipes either: they reach up into the border.
 - **Score**: one point for every pipe passed, shown in big digits at the top.
+- **Best scores**: kept on the disk the game was loaded from, in the file `flap64-best` (see
+  *Best scores on disk*): a new record is written at the game over, and the next time the game
+  starts the menu shows them again. `R` on the title screen asks "press r again to clear best
+  scores" on the hint line; a second `R` within 3 seconds sets the three to 0 (and writes that).
 - **Game over**: touching a pipe stops the scrolling and the bird drops to the grass; touching the
-  grass ends the round at once. The screen shows the score and the best score of the level since
-  the program was started. After a short pause (0.8 s, so that a late flap does not restart by mistake) a new
+  grass ends the round at once. The screen shows the score and the best score of the level (kept
+  on disk, see *Best scores*). After a short pause (0.8 s, so that a late flap does not restart by mistake) a new
   press goes back to *get ready*.
 
 ![Game over: the bird on the grass between two pipes, the score 20 at the top, and the messages GAME OVER, SCORE 20 BEST 20, FIRE OR SPACE TO TRY AGAIN](images/flappy-gameover.png)
 
-![The title screen: the FLAP 64 logo in rainbow stripes with a black outline, the bird hovering, and the menu: Training, Normal with an arrow, Champion, each with its best score; below, FIRE TO FLY, then one line of hints for the level and the music](images/flappy-title.png)
+![The title screen: the FLAP 64 logo in rainbow stripes with a black outline, the bird hovering, and the menu: Training, Normal with an arrow, Champion, each with its best score; below, FIRE TO FLY, then one line of hints: 1-3 level, S music, R clear best](images/flappy-title.png)
 
 A joystick in port 1 also works for fire, by accident of the hardware: port 1 shares its lines
 with the keyboard rows, and its fire line is the same row as `space`.
@@ -304,6 +312,45 @@ scroll moves all of them. It is a **sprite** instead, which the scrolling does n
 
 On the game over screen the score and the best are printed as text by `put_number` (three
 characters, leading zeros as spaces) into the line "score ... best ...".
+
+### Best scores on disk
+
+The best scores live in a file of 11 bytes, `flap64-best`, on the drive the game was loaded from:
+the KERNAL keeps that device number at `$BA`, and the game uses it if it is 8 or more (a disk
+drive), else 8. On the real C64 that is the Kung Fu Flash or an SD2IEC; in VICE, a disk image or
+a folder of the host.
+
+| Bytes | What |
+|---|---|
+| 0-3 | `F64` and the version, 1: the file is ours |
+| 4-6 | the best of Training, Normal, Champion: tens and units (BCD, as `best_lo`) |
+| 7-9 | the same: hundreds (`best_hi`) |
+| 10 | the sum of bytes 0-9, low byte |
+
+It is an ordinary program file (the KERNAL's `SAVE` and `LOAD`, with the two bytes of a load
+address in front), the simplest thing every drive and the Kung Fu Flash understand.
+
+- **At the start** (`load_best`), while the KERNAL's interrupt still runs, `LOAD` reads the file
+  into `$C000`, a free area, not over the scores themselves. The scores are taken only if the
+  file is exactly 11 bytes, starts with `F64` 1 and the sum is right; no drive, no file, a read
+  error or someone else's file leaves them at 0. `SETMSG` 0 first keeps the KERNAL from printing
+  "SEARCHING" or an error over the screen.
+- **When a record falls**, `game_over` only sets `best_dirty` (a score equal to the best is no
+  record). The main loop, never in flight, then calls `save_best`: it fills an 11-byte buffer,
+  switches off our raster interrupt and the volume, scratches the old file (`S0:FLAP64-BEST` on
+  the command channel: the 1541's `@0:` replace has a known bug) and `SAVE`s the new one, then
+  switches everything back on. With the Kung Fu Flash or an SD2IEC it is a moment; a 1541 would
+  stop the screen for a few seconds, at the game over, where nothing moves anyway. Errors are
+  ignored: without a drive the scores simply stay in memory until the C64 is switched off.
+- **Why the interrupt goes off**: the KERNAL talks to the drive on the serial bus with its own
+  timing, and our raster interrupt, with the music and the scroll, does not belong in the middle
+  of it. The screen stays as it was, without the logo's stripes, for the time of the save.
+- **R resets** (`reset_key`, called by `read_controls` every frame, only on the title screen): the
+  first press sets `rconfirm` to 150 frames, and the main loop prints line 6, "press r again
+  to clear best scores", over the hint line; a second press within those 3 seconds sets the three
+  best scores to 0, redraws the menu, plays the point sound and sets `best_dirty`, so the zeros
+  are written too. When the time runs out the hints come back. R is column 2, row 1 of the
+  keyboard matrix, read like `S`: on the edge, so a held key counts once.
 
 ### Scrolling
 
@@ -607,7 +654,7 @@ How much of the 6502 does the game use? One PAL frame lasts 312 raster lines of 
 whatever the interrupt leaves is spent by the main loop waiting for a message to print. So the
 question is: how many cycles does `frame` take, frame after frame?
 
-![Where the 6502's time goes, Champion: a coarse scroll frame takes 14,922 cycles on average, 76 % of a frame, almost all of it scrolling; a frame that rotates the skyline 6,353 (32 %); a fine scroll frame 1,076 (5 %). The worst frame measured: 16,262 (83 %), the first frame of a game. Over a whole game the CPU is busy 37 % of the time: scrolling 17.6 %, parallax 14.3 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 46 %, rotate_skyline 35 %, then move_clouds.](images/flappy-performance.svg)
+![Where the 6502's time goes, Champion: a coarse scroll frame takes 15,014 cycles on average, 76 % of a frame, almost all of it scrolling; a frame that rotates the skyline 6,399 (33 %); a fine scroll frame 1,130 (6 %). The worst frame measured: 16,077 (82 %), the first frame of a game. Over a whole game the CPU is busy 37 % of the time: scrolling 17.6 %, parallax 14.3 %, game 3 %, music and effects 0.7 %. The routines that take the most: shift_playfield 46 %, rotate_skyline 35 %, then move_clouds.](images/flappy-performance.svg)
 
 **How it is measured.** `make flappy-profile` builds the demo with debug labels and runs it in
 py65, a 6502 emulator in Python (`tools/flappy/flappy_profile.py`): the program in 64 KB of memory,
@@ -618,10 +665,10 @@ crossings included) added to the routine it belongs to. The demo plays Normal an
 
 | Frame, Champion | Mean | Worst | What takes the time |
 |---|---|---|---|
-| flying, coarse scroll (1 frame in 4) | 14,922 | 15,482 | `shift_playfield`: 13,700 |
-| flying, skyline rotation (1 frame in 2) | 6,353 | 7,432 | `rotate_skyline`: about 5,300 |
-| flying, fine scroll (1 frame in 4) | 1,076 | 1,297 | controls, physics, collisions, clouds: about 800 |
-| new game or first flap (clears rows 0-20, draws the skyline) | about 13,300 | 16,262 | `clear_playfield`, `draw_band` |
+| flying, coarse scroll (1 frame in 4) | 15,014 | 15,590 | `shift_playfield`: 13,700 |
+| flying, skyline rotation (1 frame in 2) | 6,399 | 7,475 | `rotate_skyline`: about 5,300 |
+| flying, fine scroll (1 frame in 4) | 1,130 | 1,352 | controls, physics, collisions, clouds: about 850 |
+| new game or first flap (clears rows 0-20, draws the skyline) | about 13,300 | 16,077 | `clear_playfield`, `draw_band` |
 | title, game over, falling | 200-350 | | |
 
 Normal gives the same numbers within a few cycles: the levels change the pipes, not the work.
@@ -647,7 +694,7 @@ an effect frame a few dozen. The parallax added in step 6 takes about a third: `
   bird, the two score sprites and the clouds, about 100 cycles while the interrupt runs (it runs
   mostly in the border and below the clouds); about 200 more for the 1.2 seconds of HARDER.
 
-So the worst flying frame is about 15,482 + 54 + 600 + 300 ≈ 16,450 cycles on the real machine,
+So the worst flying frame is about 15,590 + 54 + 600 + 300 ≈ 16,550 cycles on the real machine,
 **84 % of a frame**: some 3,200 cycles (50 lines) are still free even then, and on average the
 CPU is idle almost two thirds of the time.
 
@@ -669,7 +716,7 @@ and the band of colour on the screen is the time it took, a raster line per 63 c
 
 How big is the game, and how much of the C64 does it take?
 
-![Above, the 8,387 bytes of build/flappy.prg part by part: code 4,180 bytes (50 %), of which the game 3,619 and the music player 561; data 4,193 bytes (50 %), of which the music 2,442, the skyline and the clouds 512, the title logo 368, the bird, pipes, ground and score digits 280, the texts 231, the sound effects 221, other tables 139. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 11,222 bytes used (17 %), 32,809 bytes of RAM still free.](images/flappy-memory.svg)
+![Above, the 8,861 bytes of build/flappy.prg part by part: code 4,586 bytes (52 %), of which the game 4,025 and the music player 561; data 4,261 bytes (48 %), of which the music 2,442, the skyline and the clouds 512, the title logo 368, the bird, pipes, ground and score digits 280, the texts 270, the sound effects 221, other tables 168. Below, the 64 KB of the C64 as 64 squares of 1 KB while the game runs: 11,713 bytes used (18 %), 32,318 bytes of RAM still free.](images/flappy-memory.svg)
 
 **How it is measured.** `make flappy` asks ca65 and ld65 for a debug file
 (`build/flappy.dbg`, `-g` and `--dbgfile`; the program does not change by a byte): it tells, for
@@ -678,22 +725,22 @@ every byte of the program, the source file and the line it comes from. `make fla
 by label), prints the table and writes `docs/images/flappy-memory.json` for the figure. So the
 numbers follow the code, step after step.
 
-**The file: 8,387 bytes**, 34 blocks of the 664 on a 1541 disk.
+**The file: 8,861 bytes**, 35 blocks of the 664 on a 1541 disk.
 
 | Part | Bytes | Share |
 |---|---|---|
 | BASIC line `SYS 2061` and load address | 14 | 0.2 % |
-| game code (`flappy.s`) | 3,619 | 43.2 % |
-| music and effects player (`sound.s`) | 561 | 6.7 % |
-| music: three songs (`songs.s`) | 2,442 | 29.1 % |
-| skyline and clouds (`scenery.s`) | 512 | 6.1 % |
-| title logo (`logo.s`) | 368 | 4.4 % |
-| bird, pipes, ground, score digits | 280 | 3.3 % |
-| texts and their tables | 231 | 2.8 % |
-| sound effects and note table (`sound.s`) | 221 | 2.6 % |
-| other tables: stages, rows, clouds, stripes, HARDER | 139 | 1.7 % |
+| game code (`flappy.s`) | 4,025 | 45.4 % |
+| music and effects player (`sound.s`) | 561 | 6.3 % |
+| music: three songs (`songs.s`) | 2,442 | 27.6 % |
+| skyline and clouds (`scenery.s`) | 512 | 5.8 % |
+| title logo (`logo.s`) | 368 | 4.2 % |
+| bird, pipes, ground, score digits | 280 | 3.2 % |
+| texts and their tables | 270 | 3.0 % |
+| sound effects and note table (`sound.s`) | 221 | 2.5 % |
+| other tables: stages, rows, clouds, stripes, HARDER, file names | 168 | 1.9 % |
 
-- **A third of the game is music.** The 24 patterns are stored as they are, 96 bytes each, in
+- **More than a quarter of the game is music.** The 24 patterns are stored as they are, 96 bytes each, in
   the tracker's format: simple to play and to edit, not compact. A packed format (only the rows
   that change something) could make them much smaller, if room were ever needed.
 - **The graphics are tiny**, because the C64 does much of the work: the letters come from the
@@ -712,14 +759,15 @@ sprite frames and the charset are built at start and never loaded.
 | `$0000-$03FF` | zero page, stack, KERNAL and BASIC work area | 1,024 |
 | `$0400-$07FF` | screen (40 × 25) and sprite pointers | 1,024 |
 | `$0801-$080C` | BASIC line `SYS 2061` | 12 |
-| `$080D-$1860` | code (the game, then the sound) | 4,180 |
-| `$1861-$28C1` | data: music, effects, texts, tables, skyline, logo, cloud and bird frames, characters | 4,193 |
-| `$28C2-$2936` | variables | 117 |
+| `$080D-$19F6` | code (the game, then the sound) | 4,586 |
+| `$19F7-$2A9B` | data: music, effects, texts, tables, skyline, logo, cloud and bird frames, characters | 4,261 |
+| `$2A9C-$2B21` | variables | 134 |
 | `$3000-$307F` | bird frames, copied here at start | 128 |
 | `$3080-$30BF` | score sprite, drawn by `render_score` | 64 |
 | `$30C0-$317F` | cloud frames, copied here at start | 192 |
 | `$3180-$31FF` | HARDER, built by `make_harder` from the charset | 128 |
 | `$3800-$3C9F` | charset: 64 characters from the ROM, 8 for the pipes and the ground, 40 for the skyline, 36 for the logo | 1,184 |
+| `$C000-$C00A` | the best scores file, loaded here at the start and checked (then free again) | 11 |
 | `$22-$23` | zero page pointer for `check_hit` (IRQ); BASIC's, unused while the game runs | |
 | `$24-$29` | zero page pointers for the song, the pattern row and the sound effect (IRQ) | |
 | `$FB-$FE` | zero page pointers for `print` (main loop) | |
@@ -729,8 +777,8 @@ Some data is there twice: the bird and cloud frames are in the program and in th
 64 bytes in its bank, so the program copies them where it wants them. The cost is 320 bytes;
 the gain is a program that can grow without moving anything.
 
-**What is left.** 11,222 bytes are the game's, 17 % of the 64 KB. Free RAM: 32,809 bytes, in four
-places: `$2937-$2FFF` (1.7 KB, where the program can grow without moving the sprites), `$3200-$37FF`,
+**What is left.** 11,713 bytes are the game's, 18 % of the 64 KB. Free RAM: 32,318 bytes, in four
+places: `$2B22-$2FFF` (1.2 KB, where the program can grow without moving the sprites), `$3200-$37FF`,
 `$3CA0-$9FFF` (25 KB) and `$C000-$CFFF` (4 KB). And that is without touching the 20 KB of RAM
 under the BASIC and KERNAL ROMs, that a game could switch in. There is room for many more songs,
 levels and pictures before memory becomes a problem; the CPU time (see *Performance*) will run
@@ -745,6 +793,7 @@ out long before.
 | joystick 2 | write `$FF` to `$DC00` (no keyboard column selected), read `$DC00` | bit 0 up, bit 1 down, bit 4 fire |
 | `1`, `2`, `space`, `run/stop` | write `$7F` to `$DC00` (column 7), read `$DC01` | row 0 `1`, row 3 `2`, row 4 space, row 7 run/stop |
 | `3`, `S` | write `$FD` to `$DC00` (column 1), read `$DC01` | row 0 `3`, row 5 `S` |
+| `R` | write `$FB` to `$DC00` (column 2), read `$DC01` | row 1 `R` |
 
 `S` is in row 5 on purpose: a joystick in port 1 pulls rows 0-4 low, and with `M` (row 4) its
 fire button would switch the music at every flap.
@@ -795,6 +844,14 @@ that is what makes a held button flap once.
     HARDER appears at 50 points, the border is white in its first frames and black after, the
     colours change, and the game goes on. The fanfare and the held music were not listened to in
     the emulator: to be heard on the real machine.
+  - Step 10: VICE with device 8 on a folder of the host (`-virtualdev8 -iecdevice8 -fs8`): a
+    demo build in Champion wrote `flap64-best` at its records (13 bytes on the host: the load
+    address, `F64` 1, the scores, the sum; the Champion best was 21); started again, the title
+    menu showed CHAMPION BEST 21. With no drive at all (`-drive8type 0`) the game ran 80 million
+    cycles through many game overs without a stop. `R` in py65 (the keyboard row poked into
+    `$DC01`): the first press asks for 150 frames, the second resets and sets `best_dirty`, a
+    press after the 3 seconds only asks again, a held key counts once, and R does nothing in
+    flight. Not yet tried: the real Kung Fu Flash and SD2IEC, and a 1541.
 - **VICE monitor**: the game over screenshot was taken by a breakpoint on `do_dead`, 15 frames
   after the bird landed (`-moncommands` with `break`, `ignore` and a `screenshot` command).
 - **sidplayfp** (reSID, 6581): `build/flappy.sid` rendered to audio, song by song; and the whole
@@ -803,7 +860,7 @@ that is what makes a held button flap once.
 ## Next steps
 
 1. **Polish**: the ground and the skyline scrolling on the title screen, messages that do
-   not cut holes in the pipes, best scores that survive a reset (saved to disk).
+   not cut holes in the pipes.
 2. **Shared player**: move `sound.s` to `lib/` when the tracker has songs and can export them,
    and compose new tunes there.
 
@@ -814,9 +871,9 @@ and a program of a few megabytes? FLAP 64 in numbers, all measured on our own bu
 
 | | FLAP 64 |
 |---|---|
-| Size | 8,387 bytes |
-| On 1541 disks | 34 blocks: 19 copies on one disk |
-| In C64 memory | 17 % of one C64: 11,222 bytes of 64 KB, with the screen, the sprites and the charset built at start |
+| Size | 8,861 bytes |
+| On 1541 disks | 35 blocks: 18 copies on one disk |
+| In C64 memory | 18 % of one C64: 11,713 bytes of 64 KB, with the screen, the sprites and the charset built at start |
 | Written in | several steps, and a lot of fun |
 | Disclaimer | if it gets too addictive, there is a power switch on the right side |
 | To play it | a breadbin, a joystick, and a tape of patience |

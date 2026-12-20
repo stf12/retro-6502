@@ -25,12 +25,16 @@
 ; Step 9: HARDER. When Training steps up, HARDER rises over the pipes in
 ; rainbow colours (sprites 6 and 7), the border flashes, and a fanfare plays
 ; alone while the music holds.
+; Step 10: the best scores on disk. The game reads them at the start from the
+; file "flap64-best" on the drive it was loaded from, and writes them when a
+; record falls; R on the title screen, pressed twice, resets them.
 ;
 ; Controls
 ;   joystick in port 2: fire or up      flap
 ;   space                               flap
 ;   title screen: up / down, 1 2 3      choose the level (up does not flap)
 ;   S                                   music on / off
+;   title screen: R, then R again       reset the best scores
 ;   run/stop                            back to BASIC
 ;
 ; Structure
@@ -124,6 +128,14 @@ K_CLRSCR   = $E544
 K_IOINIT   = $FF84
 K_RESTOR   = $FF8A
 K_CINT     = $FF81
+K_SETMSG   = $FF90              ; disk I/O through the KERNAL (step 10)
+K_SETLFS   = $FFBA
+K_SETNAM   = $FFBD
+K_OPEN     = $FFC0
+K_CLOSE    = $FFC3
+K_LOAD     = $FFD5
+K_SAVE     = $FFD8
+K_DEVICE   = $BA                ; the last device used: the one we came from
 
 ; Free zero page locations: $FB-$FE for print (main loop), $22-$23 for the
 ; collision test (IRQ), $24-$29 for the sound (IRQ, see sound.s). $22-$29
@@ -257,6 +269,10 @@ M_NONE   = $FF
 M_READY  = 0
 M_OVER   = 1
 
+BEST_FILE_LEN = 11              ; "F64", version, 3 x best lo, 3 x best hi, sum
+LOADBUF = $C000                 ; the file is loaded here and checked first
+RESET_FRAMES = 150              ; 3 s to press R a second time
+
 ; --- code ---------------------------------------------------------------------
 
         .segment "CODE"
@@ -292,11 +308,17 @@ start:
         bpl @clr
         sta score
         sta score+1
-        ldx #NLEVELS-1          ; no best scores yet
+        ldx #NLEVELS-1          ; no best scores yet ...
 @best:  sta best_lo,x
         sta best_hi,x
         dex
         bpl @best
+        sta best_dirty
+        sta rconfirm
+        sta rkey
+        jsr K_SETMSG            ; (A = 0) the KERNAL prints no messages
+        jsr load_best           ; ... unless the disk has them
+        lda #0
         sta joyprev
         sta flash
         sta logo_on             ; no logo yet
@@ -423,12 +445,28 @@ main:
         bne leave
         lda msg
         cmp msg_shown
-        beq @menu
+        beq @save
         jsr show_message
         jmp main
-@menu:  cmp #M_READY            ; the title: redraw the menu when the level
-        bne main                ; changes
-        lda level
+@save:  lda best_dirty          ; a new record, or a reset: on the disk,
+        beq @menu               ; never while flying
+        lda state
+        cmp #ST_PLAY
+        beq @menu
+        jsr save_best
+        jmp main
+@menu:  lda msg_shown           ; the title: redraw the menu when the level
+        cmp #M_READY            ; changes, and the hint line when R asks
+        bne main                ; for its confirmation
+        ldx #5                  ; line 5: the hints; 6: "press r again"
+        lda rconfirm
+        beq @hint
+        inx
+@hint:  cpx rshown
+        beq @level
+        stx rshown
+        jsr print
+@level: lda level
         cmp menu_shown
         beq main
         jsr draw_menu
@@ -852,6 +890,13 @@ read_controls:
         lda CIA1_PRB
         eor #$FF
         sta col1
+        ; keyboard column 2: R is row 1
+        lda #$FB
+        sta CIA1_PRA
+        lda CIA1_PRB
+        lda CIA1_PRB
+        eor #$FF
+        sta col2
         lda #$FF
         sta CIA1_PRA            ; release the columns again
         lda col7
@@ -859,6 +904,7 @@ read_controls:
         beq @noquit
         sta quit
 @noquit:
+        jsr reset_key
         lda col1                ; S went down: music on / off
         and #$20
         tax
@@ -1041,8 +1087,9 @@ do_ready:
 start_play:
         lda #ST_PLAY
         sta state
-        lda #0                  ; no logo, no stripes
+        lda #0                  ; no logo, no stripes, no reset to confirm
         sta logo_on
+        sta rconfirm
         lda #M_NONE
         sta msg
         lda #C_PIPE
@@ -1173,10 +1220,13 @@ game_over:
         lda score
         cmp best_lo,x
         bcc @msg
+        beq @msg                ; the same score is no record
 @new:   lda score
         sta best_lo,x
         lda score+1
         sta best_hi,x
+        lda #1                  ; main writes it on the disk
+        sta best_dirty
 @msg:   lda #M_OVER
         sta msg
         rts
@@ -1192,6 +1242,181 @@ do_dead:
         jsr new_game
         jsr set_scroll
 @wait:  rts
+
+; --- best scores on disk (step 10) -------------------------------------------------
+
+; The file "flap64-best", 11 bytes: "F64", version 1, the best scores (lo of
+; the three levels, then hi, BCD as in best_lo/best_hi), then the sum of the
+; first 10 bytes. It goes on the drive the game was loaded from ($BA), or 8.
+
+; Which drive: the last one used, if it is a disk drive, else 8.
+disk_device:
+        lda K_DEVICE
+        cmp #8
+        bcs @ok
+        lda #8
+@ok:    sta disk_dev
+        rts
+
+; At the start, still with the KERNAL's interrupt: load the file at LOADBUF
+; and take the scores only if it is ours (length, "F64", version, sum).
+; No drive, no file, an error: the scores stay 0.
+load_best:
+        jsr disk_device
+        tax
+        lda #1
+        ldy #0                  ; secondary address 0: load at X/Y
+        jsr K_SETLFS
+        lda #BEST_NAME_LEN
+        ldx #<best_name
+        ldy #>best_name
+        jsr K_SETNAM
+        lda #0                  ; 0 = load (not verify)
+        ldx #<LOADBUF
+        ldy #>LOADBUF
+        jsr K_LOAD
+        bcs @no                 ; an error
+        cpx #<(LOADBUF + BEST_FILE_LEN)
+        bne @no                 ; X/Y = the end: the length must be ours
+        cpy #>(LOADBUF + BEST_FILE_LEN)
+        bne @no
+        ldx #3
+@magic: lda LOADBUF,x
+        cmp best_magic,x
+        bne @no
+        dex
+        bpl @magic
+        jsr best_sum            ; A = sum of LOADBUF[0..9]
+        cmp LOADBUF + BEST_FILE_LEN - 1
+        bne @no
+        ldx #NLEVELS*2 - 1      ; best_lo and best_hi follow each other
+@copy:  lda LOADBUF + 4,x
+        sta best_lo,x
+        dex
+        bpl @copy
+@no:    rts
+
+; A = the sum of the first 10 bytes at LOADBUF (save_best adds its own).
+best_sum:
+        lda #0
+        clc
+        ldx #BEST_FILE_LEN - 2
+@add:   adc LOADBUF,x
+        dex
+        bpl @add
+        rts
+
+; Write the file. Called by main (never in flight): our interrupt stops,
+; the sound goes quiet, the KERNAL talks to the drive, then all goes on.
+; With the Kung Fu Flash or an SD2IEC it takes a moment; with a 1541 a few
+; seconds, the screen still. Errors (no drive, a full disk) are ignored:
+; the scores stay in memory.
+save_best:
+        lda #0
+        sta best_dirty
+        ldx #3                  ; the buffer: magic, scores, sum
+@magic: lda best_magic,x
+        sta savebuf,x
+        dex
+        bpl @magic
+        ldx #NLEVELS*2 - 1
+@copy:  lda best_lo,x
+        sta savebuf + 4,x
+        dex
+        bpl @copy
+        lda #0
+        clc
+        ldx #BEST_FILE_LEN - 2
+@add:   adc savebuf,x
+        dex
+        bpl @add
+        sta savebuf + BEST_FILE_LEN - 1
+        sei                     ; our interrupt off, the sound quiet
+        lda #0
+        sta VIC_IRQMASK
+        sta SID_VOL
+        lda #$FF
+        sta VIC_IRQFLAG
+        cli                     ; (no interrupt source is left on)
+        jsr disk_device
+        ; scratch the old file ("@0:" has a bug on the 1541): open 15,dev,15
+        lda #SCRATCH_LEN
+        ldx #<scratch_cmd
+        ldy #>scratch_cmd
+        jsr K_SETNAM
+        lda #15
+        ldx disk_dev
+        ldy #15
+        jsr K_SETLFS
+        jsr K_OPEN
+        lda #15
+        jsr K_CLOSE
+        ; save savebuf
+        lda #BEST_NAME_LEN
+        ldx #<best_name
+        ldy #>best_name
+        jsr K_SETNAM
+        lda #1
+        ldx disk_dev
+        ldy #0
+        jsr K_SETLFS
+        lda #<savebuf
+        sta dst
+        lda #>savebuf
+        sta dst+1
+        lda #dst                ; A = zero page pointer to the start
+        ldx #<(savebuf + BEST_FILE_LEN)
+        ldy #>(savebuf + BEST_FILE_LEN)
+        jsr K_SAVE
+        sei                     ; all back on
+        lda #$0F
+        sta SID_VOL
+        lda #$FF
+        sta VIC_IRQFLAG
+        lda #$01
+        sta VIC_IRQMASK
+        cli
+        rts
+
+; R on the title screen (from read_controls, every frame): the first press
+; asks for a confirmation for RESET_FRAMES frames, the second resets the
+; best scores of the three levels and has them written on the disk.
+reset_key:
+        lda col2
+        and #$02
+        tax
+        eor rkey
+        beq @tick               ; no change
+        stx rkey
+        txa
+        beq @tick               ; released
+        lda state
+        cmp #ST_READY
+        bne @tick
+        lda msg_shown
+        cmp #M_READY
+        bne @tick
+        lda rconfirm
+        bne @reset
+        lda #RESET_FRAMES       ; first press: ask
+        sta rconfirm
+        rts
+@reset: lda #0
+        sta rconfirm
+        ldx #NLEVELS*2 - 1
+@zero:  sta best_lo,x
+        dex
+        bpl @zero
+        lda #$FF                ; the menu shows the new scores
+        sta menu_shown
+        lda #1
+        sta best_dirty
+        lda #SFX_POINT
+        jmp play_sfx
+@tick:  lda rconfirm            ; the confirmation runs out
+        beq @done
+        dec rconfirm
+@done:  rts
 
 ; --- collisions and score ---------------------------------------------------------
 
@@ -1615,6 +1840,8 @@ show_message:
         lda msg_shown
         cmp #M_READY
         bne @over
+        lda #5                  ; the hint line is on screen
+        sta rshown
         jsr draw_logo
         jmp draw_menu
 @over:  cmp #M_OVER
@@ -1796,7 +2023,9 @@ L3_TXT: scrcode "  normal       best"
         .byte 0
 L4_TXT: scrcode "  champion     best"
         .byte 0
-L5_TXT: scrcode "up/down or 1-3: level   s: music"
+L5_TXT: scrcode "1-3: level  s: music  r: clear best"
+        .byte 0
+L6_TXT: scrcode "press r again to clear best scores "
         .byte 0
 L7_TXT: scrcode "game over"
         .byte 0
@@ -1816,7 +2045,8 @@ L1_SCR = SCREEN + 9*40 + (40-17)/2
 L2_SCR = SCREEN + MENU_ROW*40 + MENU_COL
 L3_SCR = SCREEN + (MENU_ROW+2)*40 + MENU_COL
 L4_SCR = SCREEN + (MENU_ROW+4)*40 + MENU_COL
-L5_SCR = SCREEN + 19*40 + (40-32)/2
+L5_SCR = SCREEN + 19*40 + (40-35)/2
+L6_SCR = L5_SCR                 ; in place of the hints, same length
 L0_SCR = SCREEN + FIRE_ROW*40 + (40-FIRE_LEN)/2
 L7_SCR = SCREEN + MSG_ROW*40 + (40-9)/2
 L8_SCR = SCREEN + (MSG_ROW+2)*40 + (40-20)/2
@@ -1826,15 +2056,22 @@ SCORE_AT = 6                    ; "score " is 6 characters
 BEST_AT  = 17                   ; "score 000   best " is 17
 
 lines_scr_lo: .byte <L0_SCR, <L1_SCR, <L2_SCR, <L3_SCR, <L4_SCR
-              .byte <L5_SCR, 0, <L7_SCR, <L8_SCR, <L9_SCR
+              .byte <L5_SCR, <L6_SCR, <L7_SCR, <L8_SCR, <L9_SCR
 lines_scr_hi: .byte >L0_SCR, >L1_SCR, >L2_SCR, >L3_SCR, >L4_SCR
-              .byte >L5_SCR, 0, >L7_SCR, >L8_SCR, >L9_SCR
+              .byte >L5_SCR, >L6_SCR, >L7_SCR, >L8_SCR, >L9_SCR
 lines_txt_lo: .byte <L0_TXT, <L1_TXT, <L2_TXT, <L3_TXT, <L4_TXT
-              .byte <L5_TXT, 0, <L7_TXT, <L8_TXT, <L9_TXT
+              .byte <L5_TXT, <L6_TXT, <L7_TXT, <L8_TXT, <L9_TXT
 lines_txt_hi: .byte >L0_TXT, >L1_TXT, >L2_TXT, >L3_TXT, >L4_TXT
-              .byte >L5_TXT, 0, >L7_TXT, >L8_TXT, >L9_TXT
+              .byte >L5_TXT, >L6_TXT, >L7_TXT, >L8_TXT, >L9_TXT
 menu_lo:      .byte <L2_SCR, <L3_SCR, <L4_SCR
 menu_hi:      .byte >L2_SCR, >L3_SCR, >L4_SCR
+
+; The best scores file
+best_name:    .byte "flap64-best"   ; ca65 -t c64 makes it PETSCII: FLAP64-BEST
+BEST_NAME_LEN = * - best_name
+scratch_cmd:  .byte "s0:flap64-best"
+SCRATCH_LEN = * - scratch_cmd
+best_magic:   .byte "F64", 1        ; checked when loading: our file, version 1
 
 ; Difficulty stages. Training starts at stage 0 and climbs every 50 points
 ; up to stage 2 (= Normal); Normal is stage 2; Champion stage 3.
@@ -2017,6 +2254,13 @@ joy:        .res 1              ; joystick 2: up, down, fire (1 = pushed)
 joyprev:    .res 1              ; up and down in the frame before
 col7:       .res 1              ; keyboard column 7, 1 = key down
 col1:       .res 1              ; keyboard column 1
+col2:       .res 1              ; keyboard column 2
+rkey:       .res 1              ; R was down
+rconfirm:   .res 1              ; frames left to press R again (0: not asked)
+rshown:     .res 1              ; hint line on screen: 5 hints, 6 "press r again"
+best_dirty: .res 1              ; 1: the best scores must go to the disk
+disk_dev:   .res 1
+savebuf:    .res BEST_FILE_LEN
 menu_shown: .res 1              ; the level the menu shows
 menu_k:     .res 1
 numcol:     .res 1              ; put_number's colour

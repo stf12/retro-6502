@@ -301,7 +301,8 @@ original tunes in the SID tracker's format, sound effects), the levels
 skyline at half speed and clouds passing behind the pipes) and the title
 logo (step 7: rainbow stripes made with raster interrupts; step 8: the
 colours cycle and FIRE TO FLY blinks), and HARDER with a fanfare when
-Training gets harder (step 9).
+Training gets harder (step 9), and best scores saved on disk, with R to
+reset them (step 10).
 
 | VS Code | Terminal | What it does |
 |---|---|---|

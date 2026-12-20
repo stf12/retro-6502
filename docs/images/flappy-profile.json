@@ -2,10 +2,10 @@
  "normal": {
   "share": {
    "irq": 0.5,
-   "scroll": 17.5,
+   "scroll": 17.6,
    "parallax": 14.3,
-   "game": 3.1,
-   "sound": 0.8,
+   "game": 3.4,
+   "sound": 0.7,
    "demo": 0.3
   },
   "frames": 6000,
@@ -18,28 +18,28 @@
     "max": 86
    },
    "scroll": {
-    "mean": 13698,
-    "max": 14147
+    "mean": 13736,
+    "max": 14185
    },
    "parallax": {
     "mean": 386,
     "max": 521
    },
    "game": {
-    "mean": 629,
-    "max": 1021
+    "mean": 684,
+    "max": 1099
    },
    "sound": {
     "mean": 60,
     "max": 239
    },
    "demo": {
-    "mean": 65,
+    "mean": 64,
     "max": 72
    },
    "total": {
-    "mean": 14925,
-    "max": 15480
+    "mean": 15017,
+    "max": 15594
    }
   },
   "rotation": {
@@ -48,28 +48,28 @@
     "max": 91
    },
    "scroll": {
-    "mean": 31,
-    "max": 31
+    "mean": 32,
+    "max": 32
    },
    "parallax": {
-    "mean": 5323,
-    "max": 5350
+    "mean": 5316,
+    "max": 5343
    },
    "game": {
-    "mean": 605,
-    "max": 635
+    "mean": 659,
+    "max": 687
    },
    "sound": {
-    "mean": 238,
-    "max": 1316
+    "mean": 236,
+    "max": 1312
    },
    "demo": {
-    "mean": 65,
+    "mean": 64,
     "max": 72
    },
    "total": {
-    "mean": 6353,
-    "max": 7441
+    "mean": 6399,
+    "max": 7484
    }
   },
   "fine_music_row": {
@@ -108,42 +108,47 @@
     "max": 86
    },
    "scroll": {
-    "mean": 31,
-    "max": 51
+    "mean": 32,
+    "max": 52
    },
    "parallax": {
     "mean": 237,
     "max": 302
    },
    "game": {
-    "mean": 605,
-    "max": 635
+    "mean": 659,
+    "max": 687
    },
    "sound": {
-    "mean": 54,
+    "mean": 53,
     "max": 158
    },
    "demo": {
-    "mean": 65,
+    "mean": 64,
     "max": 72
    },
    "total": {
-    "mean": 1078,
-    "max": 1249
+    "mean": 1132,
+    "max": 1303
    }
   },
-  "play_mean": 7178,
-  "worst": 16250,
+  "play_mean": 7237,
+  "worst": 16065,
   "routines": [
    [
     "shift_playfield",
-    19937596,
-    46.5
+    19994292,
+    46.2
    ],
    [
     "rotate_skyline",
-    15472040,
-    36.1
+    15451152,
+    35.7
+   ],
+   [
+    "read_controls",
+    1200707,
+    2.8
    ],
    [
     "move_clouds",
@@ -152,18 +157,13 @@
    ],
    [
     "test_row",
-    1063121,
+    1062304,
     2.5
-   ],
-   [
-    "read_controls",
-    1044707,
-    2.4
    ],
    [
     "frame",
     494696,
-    1.2
+    1.1
    ],
    [
     "check_hit",
@@ -171,13 +171,13 @@
     1.1
    ],
    [
-    "autopilot",
-    389841,
+    "next_column",
+    388611,
     0.9
    ],
    [
-    "next_column",
-    388611,
+    "autopilot",
+    384122,
     0.9
    ],
    [
@@ -207,7 +207,7 @@
    ],
    [
     "music_tick",
-    191187,
+    191179,
     0.4
    ]
   ]
@@ -217,7 +217,7 @@
    "irq": 0.5,
    "scroll": 17.6,
    "parallax": 14.3,
-   "game": 3.1,
+   "game": 3.4,
    "sound": 0.8,
    "demo": 0.3
   },
@@ -231,28 +231,28 @@
     "max": 86
    },
    "scroll": {
-    "mean": 13702,
-    "max": 14133
+    "mean": 13740,
+    "max": 14171
    },
    "parallax": {
     "mean": 382,
     "max": 463
    },
    "game": {
-    "mean": 628,
-    "max": 1022
+    "mean": 683,
+    "max": 1099
    },
    "sound": {
     "mean": 59,
     "max": 239
    },
    "demo": {
-    "mean": 65,
+    "mean": 64,
     "max": 72
    },
    "total": {
-    "mean": 14922,
-    "max": 15482
+    "mean": 15014,
+    "max": 15590
    }
   },
   "rotation": {
@@ -261,28 +261,28 @@
     "max": 91
    },
    "scroll": {
-    "mean": 31,
-    "max": 31
+    "mean": 32,
+    "max": 32
    },
    "parallax": {
-    "mean": 5321,
-    "max": 5350
+    "mean": 5314,
+    "max": 5343
    },
    "game": {
-    "mean": 604,
-    "max": 635
+    "mean": 658,
+    "max": 687
    },
    "sound": {
-    "mean": 241,
-    "max": 1298
+    "mean": 239,
+    "max": 1294
    },
    "demo": {
-    "mean": 65,
+    "mean": 64,
     "max": 72
    },
    "total": {
-    "mean": 6353,
-    "max": 7432
+    "mean": 6399,
+    "max": 7475
    }
   },
   "fine_music_row": {
@@ -321,42 +321,47 @@
     "max": 86
    },
    "scroll": {
-    "mean": 31,
-    "max": 51
+    "mean": 32,
+    "max": 52
    },
    "parallax": {
     "mean": 236,
     "max": 302
    },
    "game": {
-    "mean": 605,
-    "max": 635
+    "mean": 659,
+    "max": 687
    },
    "sound": {
-    "mean": 54,
+    "mean": 53,
     "max": 158
    },
    "demo": {
-    "mean": 65,
+    "mean": 64,
     "max": 72
    },
    "total": {
-    "mean": 1076,
-    "max": 1297
+    "mean": 1130,
+    "max": 1352
    }
   },
-  "play_mean": 7186,
-  "worst": 16262,
+  "play_mean": 7245,
+  "worst": 16077,
   "routines": [
    [
     "shift_playfield",
-    16262771,
-    45.2
+    16309017,
+    44.9
    ],
    [
     "rotate_skyline",
-    12583995,
-    35.0
+    12567006,
+    34.6
+   ],
+   [
+    "read_controls",
+    1196765,
+    3.3
    ],
    [
     "move_clouds",
@@ -364,13 +369,8 @@
     3.1
    ],
    [
-    "read_controls",
-    1040765,
-    2.9
-   ],
-   [
     "test_row",
-    864261,
+    863382,
     2.4
    ],
    [
@@ -385,7 +385,7 @@
    ],
    [
     "autopilot",
-    338139,
+    333629,
     0.9
    ],
    [
@@ -401,16 +401,16 @@
    [
     "update_sprite",
     234000,
-    0.7
+    0.6
    ],
    [
     "play_note",
     199590,
-    0.6
+    0.5
    ],
    [
     "music_tick",
-    185888,
+    185936,
     0.5
    ],
    [
