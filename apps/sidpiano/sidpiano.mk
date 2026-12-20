@@ -20,7 +20,7 @@ sidpiano-run: build/sidpiano.prg
 # --- songs: the tracker's files and the songs.s of the games and demos ---------
 #   make sidpiano-asm FILE=/Volumes/KFF/tune OUT=build/songs.s
 #                       a song saved by the tracker -> a songs.s (lib/sidplay.s)
-#   make sidpiano-song SONGS=apps/flappy/songs.s SONG=game OUT=build/game
+#   make sidpiano-song SONGS=apps/flappy/songs.s SONG=game OUT=build/GAME
 #                       a song of a songs.s -> a file the tracker opens
 #                       (copy it to the SD card, without extension)
 #   make sidpiano-info FILE=...      what is in a song file

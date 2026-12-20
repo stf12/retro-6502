@@ -14,7 +14,9 @@ With DISKDIR, a stand-in for drive 8: the KERNAL's file calls (SETLFS,
 SETNAM, OPEN, CLOSE, CHKIN, CHKOUT, CLRCHN, CHRIN, CHROUT) are done in
 Python, the files are those of DISKDIR (sequential files only), the
 command channel scratches ("S0:NAME") and answers like a 1541
-("00, OK,00,00", "62,FILE NOT FOUND,00,00").
+("00, OK,00,00", "62,FILE NOT FOUND,00,00"). Like the Kung Fu Flash and
+an SD2IEC, every file is a PRG: opened as a SEQ it answers
+"64,FILE TYPE MISMATCH".
 
 SCRIPT: one step per line:
     wait N             N frames, no key
@@ -118,7 +120,14 @@ class Drive:
             return True
         parts = self.name.split(b",")
         name, mode = parts[0], (parts[2] if len(parts) > 2 else b"R")
+        ftype = parts[1] if len(parts) > 1 else b"P"
         f = self.path(name)
+        if mode != b"W" and ftype != b"P" and os.path.exists(f):
+            # like the Kung Fu Flash and the SD2IEC: a file on the card has
+            # no type, and is a PRG
+            self.files[lf] = {"cmd": False, "data": b"", "pos": 0}
+            self.msg = b"64,FILE TYPE MISMATCH,00,00\r"
+            return True
         if mode == b"W":
             self.files[lf] = {"cmd": False, "w": f, "data": bytearray()}
             self.msg = b"00, OK,00,00\r"

@@ -403,7 +403,7 @@
       "id": "sidpianoOut",
       "type": "promptString",
       "description": "Song file for the tracker (copy it to the SD card, without extension)",
-      "default": "build/tune"
+      "default": "build/TUNE"
     },
     {
       "id": "word64Seq",

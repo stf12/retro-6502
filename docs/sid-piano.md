@@ -183,12 +183,14 @@ file is something else, `DRIVE 8 IS NOT ANSWERING`.
 ### From the tracker to a game, and back
 
 On the Mac, `tools/sidpiano/song.py` turns a saved song into a `songs.s` for a game or a demo,
-and a song of any `songs.s` into a file for the tracker:
+and a song of any `songs.s` into a file for the tracker. On the SD card a song saved by the
+tracker has the name typed on the C64, in capitals, and no extension; give the same kind of
+name to a file going the other way (`GAME`, not `game.spt`):
 
 | VS Code | Terminal | What it does |
 |---|---|---|
 | Tasks → *C64 · sidpiano: a saved song to songs.s…* | `make sidpiano-asm FILE=/Volumes/KFF/tune OUT=build/songs.s` | the song, its patterns and instruments, ready for `lib/sidplay.s` |
-| Tasks → *C64 · sidpiano: a song of a songs.s for the tracker…* | `make sidpiano-song SONGS=apps/flappy/songs.s SONG=game OUT=build/game` | copy `build/game` to the SD card and open `GAME` on the C64 |
+| Tasks → *C64 · sidpiano: a song of a songs.s for the tracker…* | `make sidpiano-song SONGS=apps/flappy/songs.s SONG=game OUT=build/GAME` | copy `build/GAME` to the SD card and open `GAME` on the C64 |
 | | `make sidpiano-info FILE=...` | what is in a song file |
 
 So the music of Flappy, of Defender of the Turtles or of the Christmas demo can be opened in the
@@ -475,6 +477,9 @@ The name is typed in the IRQ (`handle_prompt`, with a table of the keys of lette
 `type_col`, `type_mask`, `type_char`); the disk work is done by the main loop (`do_disk`), with
 the raster interrupt switched off meanwhile: the KERNAL's serial bus needs no interrupt, and so
 nothing touches the keyboard, the SID or the song while a file is read or written. Opening
+asks for a SEQ file first and, if the drive answers `64, FILE TYPE MISMATCH`, once more as a
+PRG: on the SD card of a Kung Fu Flash or an SD2IEC a file has no type, and is listed as PRG,
+both one copied there from the Mac and one the tracker saved there (Word64 does the same). It
 reads the header first and checks it (`check_header`): only a song file replaces the song. A
 file that ends too early keeps what was read and says so.
 

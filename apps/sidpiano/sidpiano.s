@@ -1620,9 +1620,18 @@ load_song:
         jsr open_cmd
         bcc @drive
         jmp not_answering
-@drive: jsr fcmd_name_only      ; name + ",s,r"
-        lda #<s_read
-        ldy #>s_read
+@drive: lda #$53                ; SEQ first ...
+        sta rtype
+@again: jsr fcmd_name_only      ; name + ",s,r" (or ",p,r")
+        lda #$2C
+        sta rmode
+        sta rmode+2
+        lda rtype
+        sta rmode+1
+        lda #$52
+        sta rmode+3
+        lda #<rmode
+        ldy #>rmode
         ldx #4
         jsr fcmd_add
         jsr open_file
@@ -1630,7 +1639,21 @@ load_song:
         jmp not_answering
 @o:     jsr read_err
         bcc @r
-        jmp show_err            ; 62, file not found...
+        lda errbuf              ; 64, file type mismatch: a PRG. A file
+        cmp #$36                ; copied from the Mac to the SD card of the
+        bne @err                ; Kung Fu Flash or an SD2IEC has no type,
+        lda errbuf+1            ; and the drive lists it as PRG; one saved
+        cmp #$34                ; there by the tracker too.
+        bne @err
+        lda rtype
+        cmp #$50
+        beq @err
+        lda #LF_FILE            ; ... then PRG
+        jsr CLOSE
+        lda #$50
+        sta rtype
+        jmp @again
+@err:   jmp show_err            ; 62, file not found...
 @r:     ldx #LF_FILE
         jsr CHKIN
         bcc @r2
@@ -3513,8 +3536,6 @@ s_scratch:
         .byte $53, $30, $3A             ; "S0:"
 s_write:
         .byte $2C, $53, $2C, $57        ; ",S,W"
-s_read:
-        .byte $2C, $53, $2C, $52        ; ",S,R"
 
 ; The keys of a file name: matrix column, row mask, PETSCII character
 NTYPE = 39
@@ -3614,6 +3635,8 @@ fcmd_len:   .res 1
 errbuf:     .res ERR_MAX        ; the drive's message, as screen codes
 err_len:    .res 1
 hdr:        .res 12             ; the header of the song file
+rmode:      .res 4              ; ",S,R" or ",P,R"
+rtype:      .res 1              ; $53 S or $50 P
 cnt:        .res 2              ; bytes to read or write
 tmp2:       .res 2
 pnum:       .res 1
